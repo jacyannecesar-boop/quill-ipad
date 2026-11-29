@@ -12312,12 +12312,20 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
             }
             for (const plan of deletions) if (fs.existsSync(plan.target)) fs.unlinkSync(plan.target);
           } catch (restoreError) {
+            const stuck = [];
             for (const rel of affected) {
               const target2 = path5.resolve(resolved.projectDir, rel);
               const original = before.get(rel);
-              if (original === null) {
-                if (fs.existsSync(target2)) fs.unlinkSync(target2);
-              } else atomicWriteFileSync(target2, original, "utf8");
+              try {
+                if (original === null) {
+                  if (fs.existsSync(target2)) fs.unlinkSync(target2);
+                } else if (!fs.existsSync(target2) || fs.readFileSync(target2, "utf8") !== original) atomicWriteFileSync(target2, original, "utf8");
+              } catch {
+                stuck.push(rel);
+              }
+            }
+            if (stuck.length) {
+              throw new Error(`Restore failed, and ${stuck.length === 1 ? "this file" : "these files"} could not be put back: ${stuck.join(", ")}. Their earlier text is in the safety backup ${path5.basename(safetyDir)}. (${restoreError.message})`);
             }
             throw new Error(`Restore failed; current files were put back: ${restoreError.message}`);
           }
@@ -21083,7 +21091,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-11-29T21:50:52.292Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-11-29T22:10:24.662Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

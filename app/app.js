@@ -4257,76 +4257,66 @@ ${fileContext}`
   const monthTitle = (monthKey, todayKey) => monthKey.slice(0, 4) === String(todayKey || '').slice(0, 4)
     ? monthName(monthKey) : `${monthName(monthKey)} ${monthKey.slice(0, 4)}`
 
+  // One month, plainly: the month with arrows, its words and change, one line of habits, and a
+  // note only when there's something worth saying. Detail lives in tooltips.
   function renderMonthCompare(month, monthly, index) {
     if (!month) return ''
     const months = monthly.months || []
     const today = monthly.today
     const before = month.vs
-    const thisName = monthTitle(month.key, today), lastName = monthTitle(before.key, today)
+    const lastName = monthTitle(before.key, today)
     // "by Oct 29" for this month; "in October" for a finished one.
     const against = month.current
       ? `by ${shortDate(`${before.key}-${String(before.daysElapsed).padStart(2, '0')}`)}`
       : `in ${lastName}`
-    const change = fmtMonthChange(month.change.written)
     const lastHad = before.written > 0 || month.previousTotal > 0
-    const headline = lastHad
-      ? `<span class="month-change ${change.cls}">${esc(change.text)}</span> vs ${esc(before.written.toLocaleString())} ${esc(against)}`
-      : `Nothing logged in ${esc(lastName)}${month.written ? ' — every word was a gain.' : '.'}`
+    const badge = pct => {
+      if (!lastHad) return ''
+      const c = fmtMonthChange(pct)
+      return ` <span class="month-change ${c.cls}">${esc(c.text)}</span>`
+    }
+    const vsLine = lastHad
+      ? `${badge(month.change.written)} <span class="month-vs">vs ${esc(before.written.toLocaleString())} ${esc(against)}</span>`
+      : ` <span class="month-vs">nothing in ${esc(lastName)}</span>`
 
     let note = ''
-    if (month.isBestMonth) {
-      note = month.bestBefore
-        ? `🏆 ${month.current ? 'Your best month yet' : 'A record month at the time'} — past ${esc(monthTitle(month.bestBefore.key, today))}’s ${esc(month.bestBefore.written.toLocaleString())}.`
-        : month.current ? '' : '🌱 Your first month on record.'
-    } else if (month.current && month.previousTotal > month.written) {
+    if (month.isBestMonth && month.bestBefore) note = `🏆 ${month.current ? 'Your best month yet' : 'A record month at the time'}.`
+    else if (month.isBestMonth && !month.current) note = '🌱 Your first month on record.'
+    else if (month.current && month.previousTotal > month.written) {
       const gap = month.previousTotal - month.written
       // Today is still a writing day, so it counts among the days left.
       const daysLeft = monthLength(month.key) - month.daysElapsed + 1
-      note = `${gap.toLocaleString()} words to pass all of ${esc(lastName)} — ${daysLeft === 1
-        ? 'today is the last day to do it.'
-        : `about ${Math.ceil(gap / daysLeft).toLocaleString()} a day through ${esc(monthName(month.key))} ${monthLength(month.key)}.`}`
-    } else if (month.current && month.written > 0 && month.previousTotal > 0) note = `You’ve already passed all of ${esc(lastName)}.`
+      note = `${gap.toLocaleString()} words to pass ${esc(monthName(before.key))}${daysLeft > 1 ? ` — about ${Math.ceil(gap / daysLeft).toLocaleString()} a day` : ' — last day today'}.`
+    } else if (month.current && month.written > 0 && month.previousTotal > 0) note = `You’ve passed all of ${esc(monthName(before.key))}.`
 
-    const cell = (label, value, sub, pct) => {
-      const c = pct === false ? null : fmtMonthChange(pct)
-      return `<div class="history-pill month-cell">
-        <div class="history-pill-lbl">${esc(label)}</div>
-        <div class="history-pill-num">${esc(value)}${c && lastHad ? ` <span class="month-change ${c.cls}">${esc(c.text)}</span>` : ''}</div>
-        <div class="history-pill-sub">${sub}</div>
-      </div>`
-    }
-    const pct = value => `${Math.round(value * 100)}%`
     // Focused time was kept for a year before Quill started keeping it longer, so older
-    // months have none on record. Say so rather than show 0m.
+    // months have none on record. Leave it out rather than show 0m.
     const focusSince = monthly.allTime?.focusSince || ''
     const focusTracked = Boolean(focusSince) && month.key >= focusSince
-    const focusBeforeTracked = Boolean(focusSince) && before.key >= focusSince
-    const prev = index > 0, next = index < months.length - 1
+    const focusCompared = focusTracked && before.key >= focusSince
+    const habits = [
+      `<span title="${esc(`${Math.round(month.consistency * 100)}% of days · ${before.writingDays} ${against}`)}"><b>${month.writingDays}</b> writing day${month.writingDays === 1 ? '' : 's'}${badge(month.change.writingDays)}</span>`,
+      `<span title="${esc(`${before.goalDays} ${against}`)}"><b>${month.goalDays}</b> goal day${month.goalDays === 1 ? '' : 's'}${badge(month.change.goalDays)}</span>`,
+      focusTracked ? `<span title="${esc(focusCompared ? `${fmtDashboardDuration(before.focusSeconds)} ${against}` : 'not tracked the month before')}"><b>${esc(fmtDashboardDuration(month.focusSeconds))}</b> focused${focusCompared ? badge(month.change.focusSeconds) : ''}</span>` : '',
+    ].filter(Boolean).join('<span class="month-sep" aria-hidden="true">·</span>')
+    const detail = [
+      `${month.net.toLocaleString()} new + ${month.cut.toLocaleString()} cut in revision`,
+      month.bestDay ? `best day ${shortDate(month.bestDay.date)}: ${month.bestDay.words.toLocaleString()}` : '',
+      month.current && month.previousTotal ? `all of ${lastName}: ${month.previousTotal.toLocaleString()}` : '',
+    ].filter(Boolean).join(' · ')
+
     return `
       <div class="month-nav">
-        <button class="dash-text-btn month-step" type="button" data-step="-1" ${prev ? '' : 'disabled'} aria-label="Previous month">‹</button>
-        <div class="month-nav-title">
-          <span class="history-chart-head month-nav-head">${esc(thisName)} vs ${esc(lastName)}</span>
-          <span class="history-chart-head-peak">${month.current ? 'compared to the same day last month' : `month ${index + 1} of ${months.length}`}</span>
-        </div>
-        ${month.current ? '' : '<button class="dash-text-btn month-today" type="button">This month</button>'}
-        <button class="dash-text-btn month-step" type="button" data-step="1" ${next ? '' : 'disabled'} aria-label="Next month">›</button>
+        <button class="month-step" type="button" data-step="-1" ${index > 0 ? '' : 'disabled'} aria-label="Previous month">‹</button>
+        <span class="month-nav-title">${esc(monthTitle(month.key, today))}</span>
+        <button class="month-step" type="button" data-step="1" ${index < months.length - 1 ? '' : 'disabled'} aria-label="Next month">›</button>
+        ${month.current ? '' : '<button class="dash-text-btn month-today" type="button">Back to this month</button>'}
       </div>
-      <div class="month-hero">
-        <div class="month-hero-num">${esc(month.written.toLocaleString())} <span class="month-hero-unit">words${month.current ? ' so far' : ''}</span></div>
-        <div class="month-hero-vs">${headline}</div>
-        <div class="month-hero-sub">${esc(month.net.toLocaleString())} new + ${esc(month.cut.toLocaleString())} cut in revision${month.current && month.previousTotal ? ` · all of ${esc(lastName)}: ${esc(month.previousTotal.toLocaleString())} words` : ''}</div>
+      <div class="month-hero" title="${esc(detail)}">
+        <span class="month-hero-num">${esc(month.written.toLocaleString())}</span>
+        <span class="month-hero-unit">words${month.current ? ' so far' : ''}</span>${vsLine}
       </div>
-      <div class="history-pills month-grid">
-        ${cell('Writing days', `${month.writingDays} of ${month.daysElapsed}`, `${pct(month.consistency)} of days · ${before.writingDays} ${esc(against)}`, month.change.writingDays)}
-        ${cell('Goal days', String(month.goalDays), `${before.goalDays} ${esc(against)}`, month.change.goalDays)}
-        ${focusTracked
-          ? cell('Focused time', fmtDashboardDuration(month.focusSeconds), focusBeforeTracked ? `${esc(fmtDashboardDuration(before.focusSeconds))} ${esc(against)}` : `not tracked ${esc(against)}`, focusBeforeTracked ? month.change.focusSeconds : false)
-          : cell('Focused time', '—', 'not tracked yet', false)}
-        ${cell('Avg / writing day', month.avgPerWritingDay.toLocaleString(), `${esc(before.avgPerWritingDay.toLocaleString())} ${esc(against)}`, false)}
-        ${cell('Best day', month.bestDay ? month.bestDay.words.toLocaleString() : '0', month.bestDay ? `words on ${esc(shortDate(month.bestDay.date))}` : 'no words yet', false)}
-        ${cell(`${monthName(before.key)}’s best`, before.bestDay ? before.bestDay.words.toLocaleString() : '0', before.bestDay ? `words on ${esc(shortDate(before.bestDay.date))}` : 'no words', false)}
-      </div>
+      <div class="month-habits">${habits}</div>
       ${note ? `<p class="month-note">${note}</p>` : ''}`
   }
 
@@ -4362,15 +4352,10 @@ ${fileContext}`
 
   function renderAllTime(allTime) {
     if (!allTime?.written) return ''
-    const parts = [
-      `<b>${esc(allTime.written.toLocaleString())}</b> words written since ${esc(allTime.sinceLabel)}`,
-      `${esc(allTime.writingDays.toLocaleString())} writing day${allTime.writingDays === 1 ? '' : 's'}`,
-      allTime.focusSeconds ? `${esc(fmtDashboardDuration(allTime.focusSeconds))} focused` : '',
-      `about ${esc(allTime.avgPerMonth.toLocaleString())} a month`,
-      allTime.bestMonth ? `best month ${esc(allTime.bestMonth.label)} (${esc(allTime.bestMonth.written.toLocaleString())})` : '',
-      allTime.bestDay ? `best day ${esc(new Date(allTime.bestDay.date + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }))} (${esc(allTime.bestDay.words.toLocaleString())})` : '',
-    ].filter(Boolean)
-    return `<p class="month-alltime">${parts.join(' · ')}</p>`
+    const since = new Date(`${allTime.since}-15T12:00:00`).toLocaleDateString('en-US', { month:'short', year:'numeric' })
+    const best = allTime.bestMonth
+      ? ` · best month ${esc(new Date(`${allTime.bestMonth.key}-15T12:00:00`).toLocaleDateString('en-US', { month:'short', year:'numeric' }))} (${esc(allTime.bestMonth.written.toLocaleString())})` : ''
+    return `<p class="month-alltime"><b>${esc(allTime.written.toLocaleString())}</b> words since ${esc(since)}${best}</p>`
   }
 
   // The comparison card and the month chart share one selected month.
@@ -4397,7 +4382,8 @@ ${fileContext}`
         btn.classList.toggle('active', btn.dataset.range === range)
         btn.setAttribute('aria-pressed', String(btn.dataset.range === range))
       })
-      chart.querySelector('.month-trend-body').innerHTML = renderMonthTrend(monthly, range, month.key, fmt)
+      chart.querySelector('.month-trend-body').innerHTML = (range === 'all' ? renderAllTime(monthly.allTime) : '')
+        + renderMonthTrend(monthly, range, month.key, fmt)
       chart.querySelectorAll('.month-bar[data-month]').forEach(btn => {
         btn.onclick = () => select(months.findIndex(m => m.key === btn.dataset.month))
       })
@@ -4416,8 +4402,8 @@ ${fileContext}`
       btn.onclick = () => { range = btn.dataset.range; draw() }
     })
     // Months with more than a year of history get the All time view.
-    const rangeCtl = chart?.querySelector('.month-range')
-    if (rangeCtl) rangeCtl.hidden = months.length <= 12
+    const rangeCtl = chart?.querySelector('.month-range-row')
+    if (rangeCtl) rangeCtl.hidden = months.length <= 12 || !hasHistory
     card.addEventListener('keydown', e => {
       if (e.key === 'ArrowLeft') { e.preventDefault(); select(index - 1) }
       if (e.key === 'ArrowRight') { e.preventDefault(); select(index + 1) }
@@ -4469,56 +4455,24 @@ ${fileContext}`
     overlay.innerHTML = `
       <div class="modal history-modal">
         <h3>Your writing history</h3>
-        <p>This month against last, every month back to your first, and your last 30 days, plus some summary numbers. Style Lab reps are tracked separately.</p>
+        <p class="history-stat-line">${[
+          [fmt(totals.thisWeek), `this week (${fmt(totals.lastWeek)} last)`],
+          [fmt(totals.last30), 'in 30 days'],
+          [`${stats.streak || 0}-day`, `streak (best ${stats.longestStreak || 0})`],
+        ].map(([value, label]) => `<span><b>${esc(value)}</b> ${esc(label)}</span>`).join('<span class="month-sep" aria-hidden="true">·</span>')}</p>
 
-        <div class="history-pills">
-          <div class="history-pill">
-            <div class="history-pill-lbl">This week</div>
-            <div class="history-pill-num">${fmt(totals.thisWeek)}</div>
-            <div class="history-pill-sub">words</div>
-          </div>
-          <div class="history-pill">
-            <div class="history-pill-lbl">Last week</div>
-            <div class="history-pill-num">${fmt(totals.lastWeek)}</div>
-            <div class="history-pill-sub">words</div>
-          </div>
-          <div class="history-pill">
-            <div class="history-pill-lbl">This month</div>
-            <div class="history-pill-num">${fmt(totals.thisMonth)}</div>
-            <div class="history-pill-sub">words (calendar)</div>
-          </div>
-          <div class="history-pill">
-            <div class="history-pill-lbl">Last 30 days</div>
-            <div class="history-pill-num">${fmt(totals.last30)}</div>
-            <div class="history-pill-sub">words total</div>
-          </div>
-          <div class="history-pill">
-            <div class="history-pill-lbl">Current streak</div>
-            <div class="history-pill-num">${stats.streak || 0}</div>
-            <div class="history-pill-sub">day${stats.streak === 1 ? '' : 's'}</div>
-          </div>
-          <div class="history-pill">
-            <div class="history-pill-lbl">Longest streak</div>
-            <div class="history-pill-num">${stats.longestStreak || 0}</div>
-            <div class="history-pill-sub">day${stats.longestStreak === 1 ? '' : 's'}</div>
-          </div>
-        </div>
-
-        <div class="month-compare" id="history-month-compare"></div>
-        <div class="month-history" id="history-month-trend">
-          <div class="history-chart-head month-trend-head">
-            <span>Month by month</span>
-            <span class="history-facts-controls">
+        <section class="month-section" aria-label="Month by month">
+          <div class="month-compare" id="history-month-compare"></div>
+          <div class="month-history" id="history-month-trend">
+            <div class="month-range-row">
               <span class="seg month-range" role="group" aria-label="Months shown">
                 <button type="button" data-range="recent" class="active" aria-pressed="true">12 months</button>
                 <button type="button" data-range="all" aria-pressed="false">All time</button>
               </span>
-            </span>
+            </div>
+            <div class="month-trend-body"></div>
           </div>
-          ${renderAllTime(stats.monthly?.allTime)}
-          <div class="month-trend-body"></div>
-          <p class="month-trend-hint">Click a month to compare it with the one before.</p>
-        </div>
+        </section>
 
         <div class="history-facts-block" id="history-facts-block" hidden>
           <div class="history-chart-head history-facts-head">
