@@ -5706,6 +5706,164 @@ ${raw}` : raw;
     }
   });
 
+  // monthly-stats.js
+  var require_monthly_stats = __commonJS({
+    "monthly-stats.js"(exports, module) {
+      (function(root2, factory) {
+        const api = factory();
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillMonthlyStats = api;
+      })(typeof self !== "undefined" ? self : globalThis, function() {
+        const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const TREND_MONTHS = 12;
+        const pad = (n) => String(n).padStart(2, "0");
+        const isDay = (key) => /^\d{4}-\d{2}-\d{2}$/.test(key);
+        const num2 = (value) => Math.max(0, Number(value) || 0);
+        const daysInMonth = (monthKey) => {
+          const [y, m] = monthKey.split("-").map(Number);
+          return new Date(Date.UTC(y, m, 0)).getUTCDate();
+        };
+        const monthLabel = (monthKey) => {
+          const [y, m] = monthKey.split("-").map(Number);
+          return `${MONTHS[m - 1]} ${y}`;
+        };
+        const shiftMonth = (monthKey, amount) => {
+          const [y, m] = monthKey.split("-").map(Number);
+          const index = y * 12 + (m - 1) + amount;
+          return `${String(Math.floor(index / 12)).padStart(4, "0")}-${pad(index % 12 + 1)}`;
+        };
+        function dayTable(stats) {
+          const s = stats && typeof stats === "object" ? stats : {};
+          const days = {};
+          const at = (key) => days[key] || (days[key] = { added: 0, cut: 0, focus: 0, wrote: false, goal: false });
+          for (const [key, words2] of Object.entries(s.wordsAddedByDay || {})) if (isDay(key)) at(key).added = num2(words2);
+          for (const [key, words2] of Object.entries(s.wordsCutByDay || {})) if (isDay(key)) at(key).cut = num2(words2);
+          for (const project of Object.values(s.projectProgress || {})) {
+            for (const [key, seconds] of Object.entries(project?.timeSecondsByDay || {})) if (isDay(key)) at(key).focus += num2(seconds);
+          }
+          for (const key of Array.isArray(s.writeDays) ? s.writeDays : []) if (isDay(key)) at(key).wrote = true;
+          for (const key of Array.isArray(s.goalMetDays) ? s.goalMetDays : []) if (isDay(key)) at(key).goal = true;
+          for (const day of Object.values(days)) if (day.added > 0 || day.cut > 0) day.wrote = true;
+          return days;
+        }
+        function summarize(days, monthKey, lastDay) {
+          const out = {
+            key: monthKey,
+            label: monthLabel(monthKey),
+            written: 0,
+            net: 0,
+            cut: 0,
+            writingDays: 0,
+            daysElapsed: lastDay,
+            consistency: 0,
+            goalDays: 0,
+            bestDay: null,
+            avgPerWritingDay: 0,
+            focusSeconds: 0
+          };
+          for (let d = 1; d <= lastDay; d++) {
+            const key = `${monthKey}-${pad(d)}`;
+            const day = days[key];
+            if (!day) continue;
+            const written = day.added + day.cut;
+            out.net += day.added;
+            out.cut += day.cut;
+            out.written += written;
+            out.focusSeconds += day.focus;
+            if (day.wrote) out.writingDays++;
+            if (day.goal) out.goalDays++;
+            if (written > 0 && (!out.bestDay || written > out.bestDay.words)) out.bestDay = { date: key, words: written };
+          }
+          out.consistency = lastDay ? out.writingDays / lastDay : 0;
+          out.avgPerWritingDay = out.writingDays ? Math.round(out.written / out.writingDays) : 0;
+          return out;
+        }
+        const change = (now, before) => before > 0 ? Math.round((now - before) / before * 100) : null;
+        function compute(stats, today, { months = TREND_MONTHS } = {}) {
+          const todayKey = String(today || "").slice(0, 10);
+          if (!isDay(todayKey)) return null;
+          const days = dayTable(stats);
+          const thisKey = todayKey.slice(0, 7);
+          const lastKey = shiftMonth(thisKey, -1);
+          const dayOfMonth = Number(todayKey.slice(8, 10));
+          const thisMonth = summarize(days, thisKey, dayOfMonth);
+          const lastMonth = summarize(days, lastKey, daysInMonth(lastKey));
+          const lastMonthToDate = summarize(days, lastKey, Math.min(dayOfMonth, daysInMonth(lastKey)));
+          const trend = [];
+          for (let i2 = Math.max(1, months) - 1; i2 >= 0; i2--) {
+            const key = shiftMonth(thisKey, -i2);
+            const m = summarize(days, key, key === thisKey ? dayOfMonth : daysInMonth(key));
+            trend.push({ key, label: m.label, written: m.written, writingDays: m.writingDays, focusSeconds: m.focusSeconds, current: key === thisKey });
+          }
+          const firstKey = Object.keys(days).filter((key) => {
+            const day = days[key];
+            return key.slice(0, 7) <= thisKey && (day.added || day.cut || day.focus || day.wrote || day.goal);
+          }).sort()[0]?.slice(0, 7) || thisKey;
+          const history = [];
+          for (let key = firstKey; key <= thisKey; key = shiftMonth(key, 1)) {
+            const current2 = key === thisKey;
+            const month = current2 ? thisMonth : summarize(days, key, daysInMonth(key));
+            const vs = current2 ? lastMonthToDate : history[history.length - 1]?.month || summarize(days, shiftMonth(key, -1), daysInMonth(shiftMonth(key, -1)));
+            history.push({ month, vs, current: current2 });
+          }
+          let bestSoFar = null;
+          const allMonths = history.map(({ month, vs, current: current2 }) => {
+            const isBestMonth = Boolean(month.written > 0 && (!bestSoFar || month.written > bestSoFar.written));
+            const entry = {
+              ...month,
+              current: current2,
+              isBestMonth,
+              bestBefore: bestSoFar,
+              vs: { key: vs.key, label: vs.label, toDate: current2, ...pickTotals(vs) },
+              previousTotal: current2 ? lastMonth.written : vs.written,
+              change: changes(month, vs)
+            };
+            if (!current2 && month.written > 0 && (!bestSoFar || month.written > bestSoFar.written)) {
+              bestSoFar = { key: month.key, label: month.label, written: month.written };
+            }
+            return entry;
+          });
+          const bestMonth = bestSoFar;
+          let bestDay = null;
+          const allTime = { since: firstKey, sinceLabel: monthLabel(firstKey), months: allMonths.length, written: 0, net: 0, cut: 0, writingDays: 0, goalDays: 0, focusSeconds: 0 };
+          for (const month of allMonths) {
+            for (const field of ["written", "net", "cut", "writingDays", "goalDays", "focusSeconds"]) allTime[field] += month[field];
+            if (month.bestDay && (!bestDay || month.bestDay.words > bestDay.words)) bestDay = month.bestDay;
+          }
+          allTime.bestDay = bestDay;
+          allTime.focusSince = Object.keys(days).filter((key) => days[key].focus > 0).sort()[0]?.slice(0, 7) || "";
+          const peak = allMonths.reduce((top, month) => month.written > (top?.written || 0) ? month : top, null);
+          allTime.bestMonth = peak ? { key: peak.key, label: peak.label, written: peak.written } : null;
+          allTime.avgPerMonth = allMonths.length ? Math.round(allTime.written / allMonths.length) : 0;
+          return {
+            today: todayKey,
+            thisMonth,
+            lastMonth,
+            lastMonthToDate,
+            change: changes(thisMonth, lastMonthToDate),
+            trend,
+            months: allMonths,
+            allTime,
+            records: { bestMonth, isBestMonth: allMonths[allMonths.length - 1].isBestMonth }
+          };
+        }
+        function pickTotals(month) {
+          const { written, net, cut, writingDays, daysElapsed, consistency, goalDays, bestDay, avgPerWritingDay, focusSeconds } = month;
+          return { written, net, cut, writingDays, daysElapsed, consistency, goalDays, bestDay, avgPerWritingDay, focusSeconds };
+        }
+        function changes(now, before) {
+          return {
+            written: change(now.written, before.written),
+            writingDays: change(now.writingDays, before.writingDays),
+            goalDays: change(now.goalDays, before.goalDays),
+            focusSeconds: change(now.focusSeconds, before.focusSeconds)
+          };
+        }
+        return { compute, monthLabel, shiftMonth, daysInMonth };
+      });
+    }
+  });
+
   // structure.js
   var require_structure = __commonJS({
     "structure.js"(exports, module) {
@@ -10561,6 +10719,7 @@ ${line}`;
       var Achievements = require_achievements();
       var FunFacts = require_funfacts();
       var JournalStats = require_journal_stats();
+      var MonthlyStats = require_monthly_stats();
       var Structure = require_structure();
       var CaseKit = require_case();
       var Bridge = require_bridge();
@@ -13616,6 +13775,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           longestSprint: stats.longestSprint || 0,
           projectProgress,
           heatmap,
+          monthly: MonthlyStats.compute(stats, todayKey),
           statsError
         };
       });
@@ -14014,7 +14174,7 @@ ${tags}`);
         updateProjectProgress(stats, projects, today);
         const days = new Set(stats.writeDays || []);
         if (delta > 0 || stats.wordsCutByDay[today] > 0 || stats.wordsAddedByDay[today] > 0) days.add(today);
-        stats.writeDays = Array.from(days).slice(-365);
+        stats.writeDays = Array.from(days).sort().slice(-3650);
         if (stats.broughtIn && days.has(today)) {
           const here = (key) => (Number(stats[key][today]) || 0) - (Number(stats.broughtIn[key]?.[today]) || 0);
           const own = delta > 0 || here("wordsAddedByDay") > 0 || here("wordsCutByDay") > 0;
@@ -14185,7 +14345,7 @@ ${tags}`);
         const existing = stats.projectProgress[identity.projectId] || {};
         const timeSecondsByDay = existing.timeSecondsByDay || {};
         timeSecondsByDay[today] = Math.max(0, Number(timeSecondsByDay[today]) || 0) + increment;
-        const cutoff = localDateKey(addLocalDays(/* @__PURE__ */ new Date(), -365));
+        const cutoff = localDateKey(addLocalDays(/* @__PURE__ */ new Date(), -3650));
         Object.keys(timeSecondsByDay).forEach((date) => {
           if (date < cutoff) delete timeSecondsByDay[date];
         });
@@ -20923,7 +21083,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-11-27T06:42:36.972Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-11-29T21:50:52.292Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
