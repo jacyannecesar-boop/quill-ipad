@@ -6522,3 +6522,18 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 .stuck-home-where .dash-text-btn { padding: 0; font-weight: 600; }
 .stuck-names { margin-top: var(--sp-3); }
 @media (max-width: 600px) { .stuck-home { grid-template-columns: 1fr; gap: var(--sp-1); } }
+
+/* ── What's new (help.js, release-notes.js) ─────────────────── */
+#more-btn.has-news { position: relative; }
+#more-btn.has-news::after { content: ''; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--accent); }
+/* The menu's ::after normally holds the shortcut keys, with left padding; the dot needs none. */
+#more-news.has-news::after { content: ''; flex: none; width: 7px; height: 7px; padding: 0; border-radius: var(--r-pill); background: var(--accent); margin-left: auto; }
+.news-list { display: flex; flex-direction: column; }
+.news-entry { padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
+.news-entry:last-child { border-bottom: 0; }
+.news-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
+.news-head h4 { margin: 0; font: 600 var(--fs-md)/1.4 var(--ui); color: var(--text); }
+.news-head time { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.news-entry.is-new .news-head h4::before { content: 'New'; font: 600 var(--fs-xs)/1 var(--ui); color: var(--accent); margin-right: var(--sp-2); }
+.news-entry ul { margin: var(--sp-2) 0 0; padding-left: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-1); }
+.news-entry li { font-size: var(--fs-sm); line-height: 1.55; color: var(--text); }

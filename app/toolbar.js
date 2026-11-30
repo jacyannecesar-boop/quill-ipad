@@ -138,6 +138,8 @@ window.Toolbar = (() => {
     document.getElementById('more-shortcuts').addEventListener('click', () => QuillHelp.open('shortcuts'))
     document.getElementById('more-guide').addEventListener('click', () => QuillHelp.open('guide'))
     document.getElementById('more-stuck')?.addEventListener('click', () => QuillHelp.open('stuck'))
+    document.getElementById('more-news')?.addEventListener('click', () => QuillHelp.open('news'))
+    QuillHelp.refreshNewsDot?.()
   }
 
   return { init, update, setKind, closeMenu }

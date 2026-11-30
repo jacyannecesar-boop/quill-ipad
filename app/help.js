@@ -11,6 +11,7 @@ window.QuillHelp = (() => {
   // One line per tool: what it's for, so a writer can tell similar-sounding things apart.
   const GUIDE = [
     ['Stuck?', [
+      ['What’s new', 'The latest changes, newest first, in the ⋯ menu and the Help menu. A dot on ⋯ means there’s something you haven’t seen.'],
       ['I’m stuck…', 'In the ⋯ menu and the Help menu. Pick what’s blocking you (don’t know what happens next, the middle sags, can’t face the page…) and it opens the tool that helps, with a tab that shows where each kind of note belongs.'],
     ]],
     ['Writing', [
@@ -107,7 +108,8 @@ window.QuillHelp = (() => {
     const novel = base ? base.split('/')[0] : ''
     if (!novel || (await meta(novel)).folder_type !== 'novel') return { novel: '', chapter: '', scene: '' }
     const scene = file.endsWith('.md') && file.startsWith(`${novel}/`) ? file : ''
-    const isChapter = async rel => rel && rel !== novel && rel.includes('/') && (await meta(rel)).folder_type === 'novel'
+    // Quill types chapters 'novel' (like the novel root); 'chapter' is accepted too.
+    const isChapter = async rel => rel && rel !== novel && rel.includes('/') && ['novel', 'chapter'].includes((await meta(rel)).folder_type)
     let chapter = ''
     if (scene && await isChapter(scene.split('/').slice(0, -1).join('/'))) chapter = scene.split('/').slice(0, -1).join('/')
     else if (!scene && await isChapter(folder)) chapter = folder
@@ -252,7 +254,38 @@ window.QuillHelp = (() => {
     })
   }
 
-  function open(which) { which === 'guide' ? guide() : which === 'stuck' ? stuck() : shortcuts() }
+  // ── What's new ──────────────────────────────────────────────
+  // release-notes.js, newest first. The ⋯ button and the menu item carry a dot until the newest
+  // entry has been opened here; the date seen is kept per device.
+  const NEWS_SEEN_KEY = 'quill_news_seen'
+  const newsSeen = () => { try { return localStorage.getItem(NEWS_SEEN_KEY) || '' } catch { return '' } }
 
-  return { open }
+  function refreshNewsDot() {
+    const unseen = typeof QuillReleaseNotes !== 'undefined' && QuillReleaseNotes.hasUnseen(newsSeen())
+    document.getElementById('more-btn')?.classList.toggle('has-news', unseen)
+    document.getElementById('more-news')?.classList.toggle('has-news', unseen)
+  }
+
+  function news() {
+    if (typeof QuillReleaseNotes === 'undefined') return
+    const seen = newsSeen()
+    const day = date => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+    const body = QuillReleaseNotes.NOTES.map(note => `
+      <section class="news-entry${seen && note.date > seen ? ' is-new' : ''}">
+        <div class="news-head"><h4>${escapeHtml(note.title)}</h4><time datetime="${escapeHtml(note.date)}">${escapeHtml(day(note.date))}</time></div>
+        <ul>${note.items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+      </section>`).join('')
+    sheet('news', 'What’s new', `<div class="news-list">${body}</div>`)
+    try { localStorage.setItem(NEWS_SEEN_KEY, QuillReleaseNotes.latest()) } catch {}
+    refreshNewsDot()
+  }
+
+  function open(which) {
+    if (which === 'guide') guide()
+    else if (which === 'stuck') stuck()
+    else if (which === 'news') news()
+    else shortcuts()
+  }
+
+  return { open, refreshNewsDot }
 })()

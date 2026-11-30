@@ -1,0 +1,75 @@
+/* release-notes.js — What's new in Quill, newest first, in plain words. Shown from the ⋯ menu
+ * and the Help menu (renderer/help.js, QuillHelp.open('news')); the ⋯ button shows a dot until
+ * the newest entry has been seen.
+ *
+ * Add an entry with each change worth knowing about: what you can now do and where to find
+ * it, not how it was built. test/release-notes.test.js keeps the list in order.
+ *
+ * Loaded as a plain script in the renderer (window.QuillReleaseNotes) and required by tests.
+ */
+;(function (root, factory) {
+  const api = factory()
+  if (typeof module !== 'undefined' && module.exports) module.exports = api
+  else root.QuillReleaseNotes = api
+})(typeof self !== 'undefined' ? self : globalThis, function () {
+  const NOTES = [
+    { date: '2026-11-30', title: 'Fixes for the iPad, and this page', items: [
+      'I’m stuck… and Cast agendas now work on the iPad. They did nothing there before.',
+      'What’s new: this list, in the ⋯ menu and the Help menu. A dot on ⋯ means there’s something you haven’t seen.',
+    ] },
+    { date: '2026-11-29', title: 'Getting unstuck, and month by month', items: [
+      'I’m stuck… (⋯ menu, Help menu, Structure tab): pick what’s blocking you and it opens the tool that helps. A second tab shows where each kind of note belongs.',
+      'Cast agendas on chapter and act pages: what each character wants, what’s in the way and their next move, including anyone offstage. Collide turns two clashing wants into a scene.',
+      'Character sheets show each character’s agendas through the book.',
+      'View History compares this month with last month up to the same day, and steps back through every month you’ve written. The dashboard shows the change too.',
+      'Restore from Recovery puts back every file it can if a restore fails partway, and names any it couldn’t.',
+    ] },
+    { date: '2026-11-26', title: 'Streaks', items: [
+      'Your longest streak no longer breaks in two when the clocks change.',
+    ] },
+    { date: '2026-11-25', title: 'Faster typing', items: [
+      'Typing in long scenes is faster, and selecting text on the iPad is smoother.',
+      'iPad: no more blank space below the text when the page is zoomed.',
+    ] },
+    { date: '2026-11-22', title: 'Grammar on the iPad', items: [
+      'iPad: tap a grammar underline to see the suggestion. The word count of a selection shows at the top.',
+    ] },
+    { date: '2026-11-21', title: 'Bridge, Threads and Unsorted', items: [
+      'Bridge (Structure tab): a worksheet for getting from your last scene to the next one you can see.',
+      'Open threads: the questions your reader is holding, where each is raised and answered. AI can find them in your draft; you choose what to keep.',
+      'AI can draft scene synopses and find timeline events for the chapters you choose.',
+      '+ Scene in Unsorted, for scenes that don’t have a chapter yet.',
+      'iPad: drag with a mouse or trackpad.',
+    ] },
+    { date: '2026-11-18', title: 'In-story documents', items: [
+      'Insets set apart letters, notes and text messages inside a scene.',
+      'Bold shows properly in the Lora font.',
+    ] },
+    { date: '2026-11-17', title: 'Free write', items: [
+      'Free write: topic cards for your thinking about a novel, on their own tab and beside the Structure outline.',
+      'The Structure tab reads as an outline.',
+    ] },
+    { date: '2026-11-16', title: 'Backups and exports', items: [
+      'Bring In Changes follows renamed and moved scenes, and lets you pick between two versions side by side.',
+      '[Stubs] are left out of Read Draft and manuscript exports.',
+      'iPad: the export sheet closes after Save to Files, and Read Draft fits its pages.',
+    ] },
+    { date: '2026-11-13', title: 'Bringing in changes from the other device', items: [
+      'Bring In Changes also brings the other device’s words today, time in each novel, and achievements, then backs up.',
+    ] },
+    { date: '2026-11-11', title: 'Quill on the iPhone', items: [
+      'A phone layout for the web app. It opens on the dashboard.',
+    ] },
+    { date: '2026-11-10', title: 'Journals and reopening', items: [
+      'Journal statistics on the journal page and each folder in it.',
+      'Scenes reopen where you left off.',
+      'iPad: synonyms load reliably, and from the selection toolbar.',
+    ] },
+  ]
+
+  const latest = () => NOTES[0]?.date || ''
+  // Whether anything is newer than the date last seen.
+  const hasUnseen = seen => Boolean(latest()) && latest() > String(seen || '')
+
+  return { NOTES, latest, hasUnseen }
+})
