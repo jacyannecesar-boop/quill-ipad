@@ -137,6 +137,7 @@ window.Toolbar = (() => {
     document.getElementById('more-search').addEventListener('click', () => document.getElementById('global-search-btn').click())
     document.getElementById('more-shortcuts').addEventListener('click', () => QuillHelp.open('shortcuts'))
     document.getElementById('more-guide').addEventListener('click', () => QuillHelp.open('guide'))
+    document.getElementById('more-stuck')?.addEventListener('click', () => QuillHelp.open('stuck'))
   }
 
   return { init, update, setKind, closeMenu }

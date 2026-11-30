@@ -243,6 +243,7 @@ const Landing = (() => {
       initSimplePage('general')
       initOverviewControls(inner)
       loadActChapters(folderPath)
+      mountAgendas(inner.querySelector('#act-agendas'), 'act')
     } else if (folderType === 'worldbible' && parentType === 'novel') {
       // The World Bible root holds sections, not entries; show every section at once.
       inner.innerHTML = worldBibleIndexHTML(name, _meta)
@@ -425,7 +426,8 @@ const Landing = (() => {
               <label class="check structure-triangle" title="Adds rival questions and beats. Turning it off hides them; nothing is deleted.">
                 <input type="checkbox" id="structure-triangle"> Love triangle</label>
               <button class="btn sm" id="structure-copy-btn" title="Copy the whole structure as Markdown">Copy structure</button>
-              <button class="btn sm" id="structure-bridge-btn" title="Stuck in the middle? Work from your last scene to the next one you can see">Stuck? Bridge to the next beat</button>
+              <button class="btn sm" id="structure-stuck-btn" title="Pick what’s blocking you and go straight to the tool that helps">I’m stuck…</button>
+              <button class="btn sm" id="structure-bridge-btn" title="Work from your last scene to the next one you can see">Bridge to the next beat</button>
               <button class="btn primary" id="structure-build-btn">Build structure →</button>
             </span>
           </div>
@@ -612,6 +614,7 @@ const Landing = (() => {
     }
     inner.querySelector('#structure-copy-btn').onclick = e => copyStructure(e.currentTarget)
     inner.querySelector('#structure-bridge-btn').onclick = () => openBridge()
+    inner.querySelector('#structure-stuck-btn').onclick = () => QuillHelp.open('stuck')
     inner.querySelector('#outliner-synopses-btn').onclick = async () => {
       const novelPath = _path
       const saved = await DraftAI.synopses({ novelPath, pov: _meta.pov || '' })
@@ -2403,6 +2406,17 @@ const Landing = (() => {
       const novelPath = _path
       const chars = (_meta.characters || []).filter(char => char && typeof char === 'object')
       const filled = value => typeof value === 'string' && value.trim()
+      // Cast agendas from chapter and act pages print after Psychology, one line per place.
+      const agendaFolders = (await window.quill.getCastAgendas?.(novelPath).catch(() => null))?.folders || []
+      const agendaGroup = char => {
+        if (typeof QuillAgendas === 'undefined') return []
+        const fields = QuillAgendas.timeline({ id: char.id, name: char.name }, agendaFolders).map(entry => {
+          const parts = [entry.want, entry.inTheWay && `In the way: ${entry.inTheWay}`,
+            entry.next && `${entry.level === 'act' ? 'By the end of the act' : 'Next move'}: ${entry.next}`].filter(Boolean)
+          return [`${entry.title}${entry.offstage ? ' (offstage)' : ''}`, parts.join(' · ')]
+        })
+        return fields.length ? [{ title: 'Agendas through the book', fields }] : []
+      }
       const model = {
         title: String(_meta.folder_title || novelPath),
         summary: `${chars.length} character${chars.length === 1 ? '' : 's'}`,
@@ -2411,7 +2425,13 @@ const Landing = (() => {
           role: char.role || 'Supporting',
           groups: CHAR_EXPORT_GROUPS
             .map(([title, fields]) => ({ title, fields: fields.filter(([key]) => filled(char[key])).map(([key, label]) => [label, char[key].trim()]) }))
-            .filter(group => group.fields.length),
+            .filter(group => group.fields.length)
+            .reduce((groups, group, i, all) => {
+              // After Psychology, or at the end when Psychology is blank.
+              groups.push(group)
+              if (group.title === 'Psychology' || (i === all.length - 1 && !all.some(g => g.title === 'Psychology'))) groups.push(...agendaGroup(char))
+              return groups
+            }, []),
         })),
       }
       button.disabled = true
@@ -2548,6 +2568,11 @@ const Landing = (() => {
         </div>
 
         <div class="cs-section-block">
+          <div class="cs-section-title">Agendas through the book</div>
+          <div id="cs-agendas"><p class="ag-empty">Loading…</p></div>
+        </div>
+
+        <div class="cs-section-block">
           <div class="cs-section-title">Desire profile</div>
           <textarea class="l-field cs-field cs-auto" id="cs-desire_profile" rows="3"
             placeholder="What do they want from the other person, specifically? What does desire look like in their body, their behavior? What do they crave that they won't name?">${esc(char.desire_profile||'')}</textarea>
@@ -2627,6 +2652,10 @@ const Landing = (() => {
     const charId    = char.id || ('char_' + idx)
     // ensure char has a stable id
     if (!char.id) { char.id = charId; scheduleSave() }
+    // What they want chapter by chapter, from the Cast agendas on chapter and act pages.
+    if (typeof AgendasCard !== 'undefined') {
+      AgendasCard.showTimeline(document.getElementById('cs-agendas'), { novelPath: _path.split('/')[0], character: { id: char.id, name: char.name } })
+    }
     const photoWrap        = document.getElementById('cs-photo-wrap')
     const photoImg         = document.getElementById('cs-photo-img')
     const photoPlaceholder = document.getElementById('cs-photo-placeholder')
@@ -2904,6 +2933,7 @@ const Landing = (() => {
           <div class="l-card"><span class="l-lbl">What must happen in this chapter</span>
             <textarea class="l-field l-auto" data-key="chapter_goal" rows="1"
               placeholder="Plot beats, revelations, turning points that cannot be cut…">${esc(meta.chapter_goal||'')}</textarea></div>
+          <div class="l-card ag-card" id="ch-agendas"></div>
           <div class="l-card"><span class="l-lbl">Emotional arc</span>
             <textarea class="l-field l-auto" data-key="emotional_arc" rows="1" placeholder="How does the reader feel start → end?">${esc(meta.emotional_arc||'')}</textarea></div>
           <div class="l-card"><span class="l-lbl">Summary</span>
@@ -2927,6 +2957,7 @@ const Landing = (() => {
     const boardBtn = inner.querySelector('#ch-board-btn')
     if (boardBtn) boardBtn.onclick = () => App.openBoard(_path)
     RevisionNotes.renderForChapter(inner.querySelector('#ch-revision-notes'), _path.split('/')[0], _path)
+    mountAgendas(inner.querySelector('#ch-agendas'), 'chapter')
 
     // chapter tab switching
     inner.querySelectorAll('[data-chtab]').forEach(tab => {
@@ -3222,6 +3253,7 @@ const Landing = (() => {
         <textarea class="l-field l-auto" data-key="purpose" rows="1"
           placeholder="What must this act accomplish? What changes by the end?">${esc(meta.purpose||'')}</textarea>
       </div>
+      <div class="l-card ag-card" id="act-agendas"></div>
       <div class="l-grid">
         <div class="l-card">
           <span class="l-lbl">Opens with</span>
@@ -3881,8 +3913,33 @@ const Landing = (() => {
     await window.quill.saveFolderMeta({ rel: _path, data: payload })
   }
 
+  // Cast agendas (agendas-card.js) on a chapter or act page. Collide adds a scene: into this
+  // chapter, or for an act into the novel's Unsorted folder.
+  function mountAgendas(el, level) {
+    if (!el || typeof AgendasCard === 'undefined') return
+    const folderPath = _path
+    const novelPath = folderPath.split('/')[0]
+    AgendasCard.mount(el, {
+      novelPath, folderPath, level,
+      addScene: async ({ title, synopsis }) => {
+        let chapterPath = folderPath
+        if (level === 'act') {
+          const made = await window.quill.ensureUnsortedFolder(novelPath)
+          if (!made?.ok) return { ok: false, error: made?.error || 'Could not make the Unsorted folder.' }
+          chapterPath = made.path
+        }
+        const scene = await outlinerCreateScene(chapterPath, title)
+        if (!scene?.path) return { ok: false, error: 'Could not make the scene.' }
+        if (synopsis) await window.quill.updateSceneMeta({ rel: scene.path, synopsis })
+        Tree.refresh()
+        return { ok: true, path: scene.path }
+      },
+    })
+  }
+
   async function flushPending() {
     await flushOutliner()
+    await AgendasCard?.flush?.()
     await flushStructure()
     await FreeWrite.flush()
     await CaseBuilder.flush()
@@ -3903,6 +3960,6 @@ const Landing = (() => {
 
   function isInSubView() { return _inCharSheet }
 
-  return { open, openCharSheet, openCharacter, goBack, isInSubView, flushPending, activateNovelTab, acceptCharacter, openScenePlan, buildUnsortedScene,
+  return { open, openCharSheet, openCharacter, goBack, isInSubView, flushPending, activateNovelTab, acceptCharacter, openScenePlan, buildUnsortedScene, openBridge,
            selectTimelineEvent, selectTimelineScene }
 })()

@@ -3412,6 +3412,8 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         saveBridge: (args) => ipcRenderer2.invoke("save-bridge", args),
         getThreads: (rel) => ipcRenderer2.invoke("get-threads", rel),
         saveThreads: (args) => ipcRenderer2.invoke("save-threads", args),
+        getCastAgendas: (rel) => ipcRenderer2.invoke("get-cast-agendas", rel),
+        saveCastAgendas: (args) => ipcRenderer2.invoke("save-cast-agendas", args),
         getSceneTexts: (rel) => ipcRenderer2.invoke("get-scene-texts", rel),
         getCases: (rel) => ipcRenderer2.invoke("get-cases", rel),
         saveCases: (args) => ipcRenderer2.invoke("save-cases", args),
@@ -5860,6 +5862,131 @@ ${raw}` : raw;
           };
         }
         return { compute, monthLabel, shiftMonth, daysInMonth };
+      });
+    }
+  });
+
+  // agendas.js
+  var require_agendas = __commonJS({
+    "agendas.js"(exports, module) {
+      (function(root2, factory) {
+        const api = factory();
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillAgendas = api;
+      })(typeof self !== "undefined" ? self : globalThis, function() {
+        const MAX_ENTRIES = 100;
+        const newId = () => Math.random().toString(36).slice(2, 10);
+        const text = (value, max2) => typeof value === "string" ? value.slice(0, max2) : "";
+        const safeId = (value) => typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : newId();
+        const FIELDS = {
+          chapter: [
+            { key: "want", label: "Wants", placeholder: "What do they want right now?" },
+            { key: "inTheWay", label: "In the way", placeholder: "Who or what is stopping them?" },
+            { key: "next", label: "Next move", placeholder: "What will they do about it, on the page or off it?" }
+          ],
+          act: [
+            { key: "want", label: "Wants", placeholder: "What are they after across this act?" },
+            { key: "inTheWay", label: "In the way", placeholder: "What stands against them?" },
+            { key: "next", label: "By the end of the act", placeholder: "Where do they mean to be, or end up?" }
+          ]
+        };
+        function cleanOne(entry) {
+          const e = entry && typeof entry === "object" ? entry : {};
+          return {
+            id: safeId(e.id),
+            characterId: typeof e.characterId === "string" ? e.characterId.slice(0, 64) : "",
+            characterName: text(e.characterName, 200).trim(),
+            want: text(e.want, 2e3),
+            inTheWay: text(e.inTheWay, 2e3),
+            next: text(e.next, 2e3),
+            offstage: e.offstage === true,
+            updated: text(e.updated, 40)
+          };
+        }
+        function clean2(list2) {
+          const out = [];
+          const seen = /* @__PURE__ */ new Set();
+          for (const raw of Array.isArray(list2) ? list2.slice(0, MAX_ENTRIES * 2) : []) {
+            const entry = cleanOne(raw);
+            if (!entry.characterId && !entry.characterName) continue;
+            const key = entry.characterId || `name:${entry.characterName.toLocaleLowerCase()}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push(entry);
+            if (out.length >= MAX_ENTRIES) break;
+          }
+          return out;
+        }
+        const isEmpty = (entry) => !String(entry.want || "").trim() && !String(entry.inTheWay || "").trim() && !String(entry.next || "").trim();
+        function matches(entry, character) {
+          if (entry.characterId && character.id) return entry.characterId === character.id;
+          const a = String(entry.characterName || "").trim().toLocaleLowerCase();
+          return Boolean(a) && a === String(character.name || "").trim().toLocaleLowerCase();
+        }
+        function folderList(acts) {
+          const out = [];
+          for (const act of Array.isArray(acts) ? acts : []) {
+            const isAct = Boolean(act.folderTitle) || Boolean(act.name);
+            if (isAct) out.push({ level: "act", path: act.path, title: act.folderTitle || act.name, actPath: act.path, agendas: clean2(act.agendas) });
+            for (const chapter of act.chapters || []) {
+              out.push({ level: "chapter", path: chapter.path, title: chapter.folderTitle || chapter.name, actPath: isAct ? act.path : "", agendas: clean2(chapter.agendas) });
+            }
+          }
+          return out;
+        }
+        function timeline(character, folders) {
+          const out = [];
+          let chapterNo = 0;
+          for (const folder of Array.isArray(folders) ? folders : []) {
+            if (folder.level === "chapter") chapterNo++;
+            const entry = (folder.agendas || []).find((e) => matches(e, character));
+            if (!entry || isEmpty(entry)) continue;
+            out.push({ ...entry, level: folder.level, path: folder.path, title: folder.title, actPath: folder.actPath, chapterNo: folder.level === "chapter" ? chapterNo : 0 });
+          }
+          return out;
+        }
+        function carriedInto(folders, chapterPath) {
+          const list2 = Array.isArray(folders) ? folders : [];
+          const index = list2.findIndex((f) => f.level === "chapter" && f.path === chapterPath);
+          if (index < 0) return [];
+          const here = list2[index].agendas || [];
+          const latest = /* @__PURE__ */ new Map();
+          for (const folder of list2.slice(0, index)) {
+            for (const entry of folder.agendas || []) {
+              if (isEmpty(entry)) continue;
+              const key = entry.characterId || `name:${entry.characterName.toLocaleLowerCase()}`;
+              latest.set(key, { ...entry, level: folder.level, path: folder.path, title: folder.title });
+            }
+          }
+          return [...latest.values()].filter((entry) => !here.some((h) => matches(h, { id: entry.characterId, name: entry.characterName })));
+        }
+        function quiet(character, folders) {
+          const list2 = Array.isArray(folders) ? folders : [];
+          let chapterNo = 0, last = null, total = 0;
+          for (const folder of list2) {
+            if (folder.level === "chapter") {
+              chapterNo++;
+              total = chapterNo;
+            }
+            const entry = (folder.agendas || []).find((e) => matches(e, character));
+            if (entry && !isEmpty(entry)) last = folder.level === "chapter" ? chapterNo : chapterNo + 1;
+          }
+          if (last === null) return null;
+          return { since: Math.min(last, total), chaptersSince: Math.max(0, total - Math.min(last, total)) };
+        }
+        function entryFor(character, from) {
+          return cleanOne({
+            id: newId(),
+            characterId: character.id || "",
+            characterName: character.name || "",
+            want: from?.want || "",
+            inTheWay: from?.inTheWay || "",
+            next: from?.next || "",
+            offstage: false,
+            updated: (/* @__PURE__ */ new Date()).toISOString()
+          });
+        }
+        return { FIELDS, MAX_ENTRIES, clean: clean2, cleanOne, isEmpty, matches, folderList, timeline, carriedInto, quiet, entryFor };
       });
     }
   });
@@ -10720,6 +10847,7 @@ ${line}`;
       var FunFacts = require_funfacts();
       var JournalStats = require_journal_stats();
       var MonthlyStats = require_monthly_stats();
+      var Agendas = require_agendas();
       var Structure = require_structure();
       var CaseKit = require_case();
       var Bridge = require_bridge();
@@ -11139,6 +11267,10 @@ ${line}`;
                 label: "Keyboard Shortcuts",
                 accelerator: "CmdOrCtrl+/",
                 click: () => win2?.webContents.send("quill-open-help", "shortcuts")
+              },
+              {
+                label: "I\u2019m Stuck\u2026",
+                click: () => win2?.webContents.send("quill-open-help", "stuck")
               },
               {
                 label: "What\u2019s What in Quill",
@@ -12946,6 +13078,50 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         const clean2 = Threads.clean(threads);
         atomicWriteFileSync(file, JSON.stringify({ version: 1, threads: clean2, updated: (/* @__PURE__ */ new Date()).toISOString() }), "utf8");
         return { ok: true, threads: clean2 };
+      });
+      function novelCharacters(meta2) {
+        let list2 = meta2.characters;
+        if (typeof list2 === "string") {
+          try {
+            list2 = JSON.parse(list2);
+          } catch {
+            list2 = [];
+          }
+        }
+        return (Array.isArray(list2) ? list2 : []).filter((c) => c && String(c.name || "").trim()).map((c) => ({ id: String(c.id || ""), name: String(c.name).trim(), role: String(c.role || "") }));
+      }
+      ipcMain2.handle("get-cast-agendas", (_, novelRel) => {
+        const dir = timelineProjectDir(novelRel);
+        if (!dir) return { ok: false, error: "Cast agendas belong to a novel folder.", folders: [], characters: [] };
+        const withAgendas = (node2) => {
+          if (!node2.path || node2.path === novelRel) return node2;
+          try {
+            return { ...node2, agendas: readMeta(inRoot(node2.path)).cast_agendas };
+          } catch {
+            return node2;
+          }
+        };
+        const acts = novelStructure(novelRel).map((act) => ({ ...withAgendas(act), chapters: (act.chapters || []).map(withAgendas) }));
+        return { ok: true, folders: Agendas.folderList(acts), characters: novelCharacters(readMeta(dir)) };
+      });
+      ipcMain2.handle("save-cast-agendas", (_, { rel, agendas } = {}) => {
+        let dir;
+        try {
+          dir = inRoot(rel);
+        } catch {
+          return { ok: false, error: "Invalid folder." };
+        }
+        const novelRel = String(rel || "").split("/")[0];
+        if (!timelineProjectDir(novelRel) || rel === novelRel || !safeChildStat(dir)?.isDirectory()) {
+          return { ok: false, error: "Cast agendas belong to a chapter or act of a novel." };
+        }
+        if (NOT_CHAPTER_TYPES.has(folderType(dir)) && folderType(dir) !== "act") {
+          return { ok: false, error: "Cast agendas belong to a chapter or act of a novel." };
+        }
+        if (!Array.isArray(agendas) || agendas.length > Agendas.MAX_ENTRIES * 2) return { ok: false, error: "Invalid agendas." };
+        const clean2 = Agendas.clean(agendas);
+        writeMeta(dir, { cast_agendas: clean2 });
+        return { ok: true, agendas: clean2 };
       });
       ipcMain2.handle("get-scene-texts", (_, novelRel) => {
         if (!timelineProjectDir(novelRel)) return { ok: false, error: "Scene text belongs to a novel folder.", scenes: [] };
@@ -21091,7 +21267,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-11-29T22:10:24.662Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-11-30T03:06:26.022Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

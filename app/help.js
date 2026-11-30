@@ -10,6 +10,9 @@ window.QuillHelp = (() => {
 
   // One line per tool: what it's for, so a writer can tell similar-sounding things apart.
   const GUIDE = [
+    ['Stuck?', [
+      ['I’m stuck…', 'In the ⋯ menu and the Help menu. Pick what’s blocking you (don’t know what happens next, the middle sags, can’t face the page…) and it opens the tool that helps, with a tab that shows where each kind of note belongs.'],
+    ]],
     ['Writing', [
       ['Scenes and chapters', 'Scenes are the files you write in. Chapters and acts are folders that hold them, in the sidebar under Manuscript.'],
       ['Edit whole chapter', 'Opens every scene in a chapter as one long page. Find it on the chapter page.'],
@@ -89,7 +92,167 @@ window.QuillHelp = (() => {
     sheet('guide', 'What’s what in Quill', body)
   }
 
-  function open(which) { which === 'guide' ? guide() : shortcuts() }
+  // ── I'm stuck… ───────────────────────────────────────────────
+  // Starts from the problem, not the feature (unstuck.js has the words), and opens the tool on
+  // the novel, chapter or scene the writer is in.
+
+  const meta = rel => window.quill.getFolderMeta(rel).catch(() => ({}))
+
+  // The novel, the chapter to work on and the open scene, from what's open now. With no scene
+  // open, the chapter is the last one with any writing in it.
+  async function stuckContext() {
+    const file = App.getCurrentFile?.() || ''
+    const folder = App.getCurrentFolder?.() || ''
+    const base = file || folder
+    const novel = base ? base.split('/')[0] : ''
+    if (!novel || (await meta(novel)).folder_type !== 'novel') return { novel: '', chapter: '', scene: '' }
+    const scene = file.endsWith('.md') && file.startsWith(`${novel}/`) ? file : ''
+    const isChapter = async rel => rel && rel !== novel && rel.includes('/') && (await meta(rel)).folder_type === 'novel'
+    let chapter = ''
+    if (scene && await isChapter(scene.split('/').slice(0, -1).join('/'))) chapter = scene.split('/').slice(0, -1).join('/')
+    else if (!scene && await isChapter(folder)) chapter = folder
+    if (!chapter) {
+      const acts = await window.quill.getNovelStructure(novel).catch(() => [])
+      const chapters = (acts || []).flatMap(act => act.chapters || [])
+      const written = chapters.filter(ch => (ch.scenes || []).some(sc => (sc.word_count || 0) > 0))
+      chapter = (written[written.length - 1] || chapters[chapters.length - 1])?.path || ''
+    }
+    return { novel, chapter, scene }
+  }
+
+  const waitFor = async (selector, tries = 40) => {
+    for (let i = 0; i < tries; i++) {
+      const el = document.querySelector(selector)
+      if (el) return el
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    return null
+  }
+
+  async function openSceneInspector(scene, tab, section) {
+    if (App.getCurrentFile?.() !== scene) await App.openFile(scene)
+    Editor.toggleInspector?.(true)
+    document.querySelector(`[data-inspector-tab="${tab}"]`)?.click()
+    if (!section) return
+    const el = await waitFor(section)
+    el?.classList.remove('collapsed')
+    el?.scrollIntoView({ block: 'start' })
+    el?.querySelector('textarea, [contenteditable="true"]')?.focus()
+  }
+
+  // One handler per QuillUnstuck action (test/unstuck.test.js checks the names).
+  const ACTION_HANDLERS = {
+    castAgendas: async ({ chapter }) => {
+      await App.openFolder(chapter, 'novel')
+      const card = await waitFor('#ch-agendas .ag-head')
+      card?.parentElement.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      ;(card?.parentElement.querySelector('.ag-field') || card?.querySelector('#ag-add'))?.focus()
+    },
+    bridge: async ({ novel }) => { await App.openNovelWorkspace(novel, 'outline'); await Landing.openBridge?.() },
+    buildScene: async ({ novel, scene }) => { await App.openNovelWorkspace(novel, 'outliner'); await Landing.openScenePlan(scene) },
+    newUnsorted: async ({ novel }) => { await App.openNovelWorkspace(novel, 'outliner'); await Landing.buildUnsortedScene(novel) },
+    caseTruth: async ({ novel }) => App.openNovelWorkspace(novel, 'case'),
+    threads: async ({ novel }) => {
+      await App.openNovelWorkspace(novel, 'outline')
+      const box = await waitFor('#structure-threads-box')
+      if (box) { box.open = true; box.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+    },
+    outliner: async ({ novel }) => App.openNovelWorkspace(novel, 'outliner'),
+    freewrite: async ({ novel }) => App.openNovelWorkspace(novel, 'freewrite'),
+    brainstorm: async ({ novel }) => App.openNovelWorkspace(novel, 'brainstorm'),
+    sprint: async ({ scene }) => openSceneInspector(scene, 'sprint'),
+    sceneNotes: async ({ scene }) => openSceneInspector(scene, 'scene', '#insp-notes-section'),
+    characters: async ({ novel }) => App.openNovelWorkspace(novel, 'characters'),
+    timeline: async ({ novel }) => App.openNovelWorkspace(novel, 'timeline'),
+    guide: async () => guide(),
+  }
+
+  // Why a step can't run here, or '' when it can.
+  function blocked(action, ctx) {
+    const needs = QuillUnstuck.ACTIONS[action]?.needs || ''
+    if (!needs) return ''
+    if (!ctx.novel) return 'Open a novel first'
+    if (needs === 'scene' && !ctx.scene) return 'Open a scene first'
+    if (needs === 'chapter' && !ctx.chapter) return 'Add a chapter first'
+    return ''
+  }
+
+  function stepButton(step, ctx, primary) {
+    const why = blocked(step.action, ctx)
+    return `<div class="stuck-step${primary ? ' is-first' : ''}">
+      <button type="button" class="btn ${primary ? 'primary' : 'sm'}" data-action="${escapeHtml(step.action)}" ${why ? 'disabled' : ''}>${escapeHtml(step.label)}${primary ? ' →' : ''}</button>
+      <span class="stuck-why">${escapeHtml(why || step.why)}</span>
+    </div>`
+  }
+
+  async function stuck() {
+    const ctx = await stuckContext()
+    const { STUCK, HOMES, NAMES } = QuillUnstuck
+    const chapterName = ctx.chapter ? ctx.chapter.split('/').pop() : ''
+    const where = ctx.novel
+      ? `For ${escapeHtml(ctx.novel)}${chapterName ? `, ${escapeHtml(chapterName)}` : ''}.`
+      : 'Open a novel and the buttons take you straight to the right place.'
+    const list = STUCK.map(s => `
+      <li class="stuck-item">
+        <button type="button" class="stuck-kind" data-stuck="${escapeHtml(s.id)}" aria-expanded="false">${escapeHtml(s.label)}</button>
+        <div class="stuck-detail" hidden>
+          <p class="stuck-nudge">${escapeHtml(s.nudge)}</p>
+          ${stepButton(s.first, ctx, true)}
+          ${s.more.length ? `<div class="stuck-or">Or</div>${s.more.map(step => stepButton(step, ctx, false)).join('')}` : ''}
+        </div>
+      </li>`).join('')
+    const homes = HOMES.map(h => {
+      const why = blocked(h.action, ctx)
+      return `<div class="stuck-home">
+        <div class="stuck-home-job">${escapeHtml(h.job)}</div>
+        <div class="stuck-home-where"><button type="button" class="dash-text-btn" data-action="${escapeHtml(h.action)}" ${why ? `disabled title="${escapeHtml(why)}"` : ''}>${escapeHtml(h.home)} →</button>
+          <span class="stuck-why">${escapeHtml(h.note)}</span></div>
+      </div>`
+    }).join('')
+    const names = NAMES.map(([term, text]) => `<div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(text)}</dd></div>`).join('')
+    sheet('stuck', 'I’m stuck…', `
+      <div class="seg stuck-tabs" role="tablist">
+        <button type="button" role="tab" class="active" aria-selected="true" data-stuck-tab="what">What’s going on?</button>
+        <button type="button" role="tab" aria-selected="false" data-stuck-tab="where">Where does it go?</button>
+      </div>
+      <p class="stuck-context">${where}</p>
+      <div data-stuck-pane="what"><ul class="stuck-list">${list}</ul></div>
+      <div data-stuck-pane="where" hidden>
+        <div class="stuck-homes">${homes}</div>
+        <section class="help-group stuck-names"><h4>Words that mean two things</h4><dl class="help-guide">${names}</dl></section>
+      </div>`)
+
+    const overlay = document.getElementById('help-overlay')
+    overlay.querySelectorAll('[data-stuck-tab]').forEach(tab => {
+      tab.onclick = () => {
+        overlay.querySelectorAll('[data-stuck-tab]').forEach(t => {
+          t.classList.toggle('active', t === tab)
+          t.setAttribute('aria-selected', String(t === tab))
+        })
+        overlay.querySelectorAll('[data-stuck-pane]').forEach(p => { p.hidden = p.dataset.stuckPane !== tab.dataset.stuckTab })
+      }
+    })
+    overlay.querySelectorAll('.stuck-kind').forEach(btn => {
+      btn.onclick = () => {
+        const open = btn.getAttribute('aria-expanded') !== 'true'
+        overlay.querySelectorAll('.stuck-kind').forEach(other => {
+          other.setAttribute('aria-expanded', String(other === btn && open))
+          other.nextElementSibling.hidden = !(other === btn && open)
+        })
+        if (open) btn.nextElementSibling.querySelector('.btn:not([disabled])')?.focus()
+      }
+    })
+    overlay.querySelectorAll('[data-action]').forEach(btn => {
+      btn.onclick = async () => {
+        const handler = ACTION_HANDLERS[btn.dataset.action]
+        if (!handler) return
+        overlay.remove()
+        try { await handler(ctx) } catch (error) { console.warn('I’m stuck: could not open', btn.dataset.action, error) }
+      }
+    })
+  }
+
+  function open(which) { which === 'guide' ? guide() : which === 'stuck' ? stuck() : shortcuts() }
 
   return { open }
 })()

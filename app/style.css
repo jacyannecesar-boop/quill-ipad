@@ -6452,3 +6452,73 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 .qc-v-open .qc-title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .qc-v-parahead { margin-top:8px; }
 .qc-v-parahead .qc-title { flex:1; font-weight:500; }
+
+/* ── Cast agendas (agendas-card.js) ─────────────────────────── */
+.ag-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ag-head .l-lbl { margin-bottom: 0; }
+.ag-actions { display: flex; align-items: center; gap: var(--sp-2); }
+.ag-add { font: 400 var(--fs-sm)/1 var(--ui); color: var(--text); background: transparent; border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); cursor: pointer; }
+.ag-empty { font-size: var(--fs-sm); color: var(--muted); margin: var(--sp-2) 0 0; }
+.ag-muted { color: var(--muted); font-size: var(--fs-sm); }
+.ag-entry { padding: var(--sp-3) 0 var(--sp-2); border-top: 1px solid var(--border); margin-top: var(--sp-2); }
+.ag-entry:first-of-type { border-top: 0; }
+.ag-entry-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-1); }
+.ag-pick { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; flex: 1; min-width: 0; }
+.ag-name { font: 600 var(--fs-md)/1.3 var(--ui); color: var(--text); }
+.ag-offstage { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); cursor: pointer; }
+.ag-remove { background: none; border: 0; color: var(--subtle); font-size: var(--fs-lg); line-height: 1; cursor: pointer; padding: 0 var(--sp-1); border-radius: var(--r-sm); }
+.ag-remove:hover { color: var(--text); background: var(--surface2); }
+.ag-fields { display: grid; grid-template-columns: max-content 1fr; column-gap: var(--sp-3); row-gap: var(--sp-1); align-items: baseline; padding-left: var(--sp-5); }
+.ag-lbl { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.ag-field { font-size: var(--fs-md); line-height: 1.5; resize: none; overflow: hidden; padding: 0; }
+.ag-carried { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px dashed var(--border); }
+.ag-carried-head { font-size: var(--fs-xs); color: var(--muted); margin-bottom: var(--sp-1); }
+.ag-carried ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.ag-carried-item { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--muted); }
+.ag-carried-item b { color: var(--text); font-weight: 600; }
+.ag-carried-text { min-width: 0; }
+.ag-carried-item .dash-text-btn { flex: none; font-size: var(--fs-xs); }
+.ag-collide { width: 640px; max-width: 92vw; }
+.ag-collide-cols { display: grid; grid-template-columns: repeat(var(--cols, 2), 1fr); gap: var(--sp-4); margin: var(--sp-3) 0 var(--sp-4); }
+.ag-collide-col { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text); line-height: 1.5; }
+.ag-collide-col .ag-name { margin-bottom: var(--sp-1); }
+.ag-collide-row .ag-lbl { display: block; }
+.ag-collide .l-field { border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--sp-2); margin: var(--sp-1) 0 var(--sp-3); }
+.ag-collide-status { font-size: var(--fs-sm); color: var(--muted); min-height: 1.4em; margin: 0; }
+.ag-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.ag-tl-act { font: 600 var(--fs-xs)/1.4 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: var(--sp-2); }
+.ag-tl-item { padding-left: var(--sp-3); border-left: 2px solid var(--border); }
+.ag-tl-item.is-act { border-left-color: var(--accent); }
+.ag-tl-where { font-size: var(--fs-xs); padding: 0; }
+.ag-tl-want { font-size: var(--fs-md); color: var(--text); line-height: 1.5; }
+.ag-tl-detail { font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
+.ag-tl-detail .ag-lbl { font-size: var(--fs-xs); }
+.ag-tl-quiet { margin: var(--sp-3) 0 0; }
+@media (max-width: 600px) {
+  .ag-fields { grid-template-columns: 1fr; padding-left: 0; }
+  .ag-collide-cols { grid-template-columns: 1fr; }
+}
+
+/* ── I'm stuck… (help.js, unstuck.js) ───────────────────────── */
+.stuck-tabs { margin: var(--sp-2) 0 var(--sp-1); }
+.stuck-context { font-size: var(--fs-sm); color: var(--muted); margin: var(--sp-2) 0; }
+.stuck-list { list-style: none; margin: 0; padding: 0; }
+.stuck-item { border-bottom: 1px solid var(--border); }
+.stuck-kind { width: 100%; text-align: left; font: 500 var(--fs-md)/1.4 var(--ui); color: var(--text); background: none; border: 0; padding: var(--sp-3) var(--sp-1); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); border-radius: var(--r-sm); }
+.stuck-kind::after { content: '›'; color: var(--subtle); font-size: var(--fs-lg); transition: transform var(--ease); }
+.stuck-kind[aria-expanded="true"]::after { transform: rotate(90deg); }
+.stuck-kind:hover { background: var(--surface2); }
+.stuck-detail { padding: 0 var(--sp-1) var(--sp-4); }
+.stuck-detail[hidden], [data-stuck-pane][hidden] { display: none; }
+.stuck-nudge { font-size: var(--fs-md); line-height: 1.6; color: var(--text); margin: 0 0 var(--sp-3); }
+.stuck-step { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-2); }
+.stuck-step.is-first { margin-bottom: var(--sp-3); }
+.stuck-why { font-size: var(--fs-sm); color: var(--muted); line-height: 1.5; }
+.stuck-or { font-size: var(--fs-xs); color: var(--subtle); text-transform: uppercase; letter-spacing: .06em; margin: var(--sp-1) 0 var(--sp-2); }
+.stuck-homes { display: flex; flex-direction: column; }
+.stuck-home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+.stuck-home-job { color: var(--text); }
+.stuck-home-where { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.stuck-home-where .dash-text-btn { padding: 0; font-weight: 600; }
+.stuck-names { margin-top: var(--sp-3); }
+@media (max-width: 600px) { .stuck-home { grid-template-columns: 1fr; gap: var(--sp-1); } }
