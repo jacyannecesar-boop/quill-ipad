@@ -183,7 +183,6 @@ const BridgeBuilder = (() => {
       ${topicList('brb-threads', _b.threadGroups, B().threadSections(_b, threads).map(x => ({ group: x.group, items: x.threads })), row, count, 'Topic, e.g. The murder')}
       <div class="brb-actions">
         <button type="button" class="brb-add" id="brb-add-thread">+ Thread</button>
-        <button type="button" class="brb-add" id="brb-add-topic" title="Group threads under a heading you name, and fold it away">+ Topic</button>
         <button type="button" class="brb-add" id="brb-ai-threads"${_busy ? ' disabled' : ''} title="AI reads your scenes and suggests threads. You choose which to keep.">${_busy === 'threads' ? 'Reading your draft…' : 'Find threads in my draft'}</button>
         ${seeds.length && !Threads().everSaved() ? `<button type="button" class="brb-add" id="brb-seed-threads" title="${esc(seeds.join(' · '))}">Start from my Structure answers</button>` : ''}
       </div>`
@@ -206,7 +205,10 @@ const BridgeBuilder = (() => {
         </div>
         ${g.collapsed ? '' : `<div class="brb-topic-lines">${items.map(row).join('')}</div>`}`
     }
-    return `${topics > 1 ? `<div class="brb-topic-all"><button type="button" class="brb-link" data-fold-all>${groups.every(g => g.collapsed) ? 'Expand all topics' : 'Collapse all topics'}</button></div>` : ''}
+    return `<div class="brb-topic-bar">
+        <button type="button" class="brb-add" id="brb-add-topic" title="Group these under a heading you name, and fold it away">+ Topic</button>
+        ${topics > 1 ? `<button type="button" class="brb-link" data-fold-all>${groups.every(g => g.collapsed) ? 'Expand all topics' : 'Collapse all topics'}</button>` : ''}
+      </div>
       <div class="brb-list brb-topics${topics ? ' has-topics' : ''}" id="${listId}">${sections.map(section).join('')}</div>`
   }
 
@@ -231,7 +233,7 @@ const BridgeBuilder = (() => {
     })
     $('brb-add-topic').onclick = () => {
       const g = { id: newId(), name: '', collapsed: false }
-      groups().push(g)
+      groups().unshift(g)   // first, right under + Topic
       changed(); render()
       $('brb-body').querySelector(`.brb-topic[data-topic="${g.id}"] [data-topic-name]`)?.focus()
     }
@@ -346,7 +348,6 @@ const BridgeBuilder = (() => {
       ${topicList('brb-needs', _b.needGroups, B().needSections(_b).map(x => ({ group: x.group, items: x.needs })), row, count, 'Topic, e.g. What Anna knows')}
       <div class="brb-actions">
         <button type="button" class="brb-add" id="brb-add-need">+ Something that has to be true</button>
-        <button type="button" class="brb-add" id="brb-add-topic" title="Group these lines under a heading you name, and fold it away">+ Topic</button>
       </div>
       ${_b.needs.some(n => !n.done && filled(n.text)) ? `<div class="stb-focus-foot"><span></span>
         <button type="button" class="btn sm" id="brb-make-cards" title="One scene card for each line that isn’t true yet">Make a scene card for each →</button></div>` : ''}`

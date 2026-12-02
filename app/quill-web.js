@@ -6747,8 +6747,8 @@ ${raw}` : raw;
             return known.has(id2) ? id2 : "";
           };
           const loose = items.filter((x2) => !of(x2));
-          const out = loose.length || !topics.length ? [{ group: null, items: loose }] : [];
-          for (const g of topics) out.push({ group: g, items: items.filter((x2) => of(x2) === g.id) });
+          const out = topics.map((g) => ({ group: g, items: items.filter((x2) => of(x2) === g.id) }));
+          if (loose.length || !topics.length) out.push({ group: null, items: loose });
           return out;
         }
         function needSections(bridge) {
@@ -6769,7 +6769,7 @@ ${raw}` : raw;
           if (at < 0) {
             const sections2 = needSections({ needGroups: bridge.needGroups, needs: rest });
             const order = sections2.map((s) => s.group?.id || "");
-            if (!order.includes(group)) order.unshift(group);
+            if (!order.includes(group)) order.push(group);
             const later = new Set(order.slice(order.indexOf(group) + 1));
             at = rest.findIndex((n) => later.has(n.group || ""));
             if (at < 0) at = rest.length;
@@ -21317,7 +21317,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-02T23:53:54.533Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-02T23:58:55.990Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

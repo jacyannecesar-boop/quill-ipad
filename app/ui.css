@@ -175,8 +175,8 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:p
 .brb-topic-name::placeholder { font-weight:400; color:var(--subtle); }
 .brb-topic-count { font-size:var(--fs-xs); color:var(--subtle); white-space:nowrap; }
 .brb-topic-none .brb-topic-label { padding:3px 6px 3px 32px; font:var(--fs-sm) var(--ui); color:var(--subtle); }
-.brb-topic-all { display:flex; justify-content:flex-end; margin:-4px 0 4px; }
-.brb-topic-all .brb-link { font-size:var(--fs-sm); }
+.brb-topic-bar { display:flex; align-items:baseline; justify-content:space-between; gap:14px; margin:0 0 4px; }
+.brb-topic-bar .brb-link { font-size:var(--fs-sm); }
 /* The lines read as plain text; the box appears on hover and while you're typing in it. */
 .bridge-builder .brb-topics .brb-row textarea { border-color:transparent; background:transparent; }
 .bridge-builder .brb-topics .brb-row textarea:hover { border-color:var(--border); }

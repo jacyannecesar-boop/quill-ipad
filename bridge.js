@@ -89,14 +89,15 @@
     }
   }
 
-  // "What has to be true", as shown: lines with no topic first (only when there are any, or no
-  // topics at all), then each topic in order with its lines in the order they were put there.
+  // "What has to be true", as shown: each topic in order with its lines in the order they were
+  // put there, then the lines with no topic (only when there are any, or no topics at all), next
+  // to the button that adds them.
   function sections(items, topics, topicOf) {
     const known = new Set(topics.map(g => g.id))
     const of = item => { const id = topicOf(item) || ''; return known.has(id) ? id : '' }
     const loose = items.filter(x => !of(x))
-    const out = loose.length || !topics.length ? [{ group: null, items: loose }] : []
-    for (const g of topics) out.push({ group: g, items: items.filter(x => of(x) === g.id) })
+    const out = topics.map(g => ({ group: g, items: items.filter(x => of(x) === g.id) }))
+    if (loose.length || !topics.length) out.push({ group: null, items: loose })
     return out
   }
   function needSections(bridge) {
@@ -121,7 +122,7 @@
     if (at < 0) {
       const sections = needSections({ needGroups: bridge.needGroups, needs: rest })
       const order = sections.map(s => s.group?.id || '')
-      if (!order.includes(group)) order.unshift(group)
+      if (!order.includes(group)) order.push(group)   // only No topic can be missing: topics always show
       // After the last line of this topic, or before the first line of any topic after it.
       const later = new Set(order.slice(order.indexOf(group) + 1))
       at = rest.findIndex(n => later.has(n.group || ''))
