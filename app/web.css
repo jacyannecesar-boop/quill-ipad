@@ -73,6 +73,10 @@ html.quill-web .web-hidden{display:none !important}
 .web-rail.dragging .web-rail-thumb{opacity:.9;width:12px;right:3px}
 .web-rail-thumb::before{content:'';position:absolute;inset:0 -12px 0 -10px}
 
+/* The rail sits over the right edge of whatever scrolls. In the builder worksheets (Bridge, Build a
+   Scene, Structure…) that edge holds the × buttons, so the rail took the tap meant for them. */
+html.quill-web:not(.web-phone) .sb-body{padding-right:34px}
+
 /* ── Fingertip-sized buttons in the sidebar footer (Recovery, Trash, Settings) ─ */
 @media (pointer:coarse){
   html.quill-web .sidebar-footer-btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}

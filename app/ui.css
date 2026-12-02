@@ -159,6 +159,33 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:p
 .brb-del, .brb-move { border:0; background:none; color:var(--subtle); font:var(--fs-lg) var(--ui); padding:4px 6px; cursor:pointer; border-radius:var(--r); flex-shrink:0; }
 .brb-del:hover, .brb-move:hover:not(:disabled) { color:var(--accent); background:var(--surface2); }
 .brb-move:disabled { opacity:.35; cursor:default; }
+/* "What has to be true" under topics: a heading you name, folded or open, and lines dragged by ⠿. */
+.brb-topics .brb-topic-lines { display:flex; flex-direction:column; gap:6px; }
+.brb-topics.has-topics .brb-topic-lines { padding-left:22px; }
+.brb-topics.has-topics .brb-topic-lines:empty { display:none; }
+.brb-topic { display:flex; align-items:center; gap:6px; margin:8px 0 0; padding:3px 0; border-bottom:1px solid var(--border); border-radius:var(--r) var(--r) 0 0; }
+.brb-topic:first-child { margin-top:0; }
+.brb-topic.drag-over { background:var(--adim); outline:1px dashed var(--accent); }
+.brb-topic-toggle, .brb-topic-add { border:0; background:none; color:var(--muted); font:var(--fs-md) var(--ui); width:26px; height:26px; padding:0; cursor:pointer; border-radius:var(--r); flex-shrink:0; }
+.brb-topic-toggle:hover, .brb-topic-add:hover { color:var(--accent); background:var(--surface2); }
+.brb-topic-add { font-size:var(--fs-lg); }
+.brb-topic-name, .sb-body .brb-topic-name { flex:1; min-width:0; border:1px solid transparent; background:none; padding:3px 6px; border-radius:var(--r); font:500 var(--fs-md) var(--ui); color:var(--text); }
+.brb-topic-name:hover { border-color:var(--border); }
+.brb-topic-name:focus, .sb-body .brb-topic-name:focus { border-color:var(--accent); outline:none; background:var(--bg); }
+.brb-topic-name::placeholder { font-weight:400; color:var(--subtle); }
+.brb-topic-count { font-size:var(--fs-xs); color:var(--subtle); white-space:nowrap; }
+.brb-topic-none .brb-topic-label { padding:3px 6px 3px 32px; font:var(--fs-sm) var(--ui); color:var(--subtle); }
+.brb-topic-all { display:flex; justify-content:flex-end; margin:-4px 0 4px; }
+.brb-topic-all .brb-link { font-size:var(--fs-sm); }
+/* The lines read as plain text; the box appears on hover and while you're typing in it. */
+.bridge-builder .brb-topics .brb-row textarea { border-color:transparent; background:transparent; }
+.bridge-builder .brb-topics .brb-row textarea:hover { border-color:var(--border); }
+.bridge-builder .brb-topics .brb-row textarea:focus { border-color:var(--accent); background:var(--bg); }
+.bridge-builder .brb-topics .brb-row:has([data-done]:checked) textarea:not(:focus) { color:var(--muted); }
+.brb-topics .brb-row.drag-over { background:var(--adim); outline:1px dashed var(--accent); border-radius:var(--r); }
+.brb-grip { padding-top:9px; cursor:grab; -webkit-user-select:none; }
+.brb-row.dnd-dragging { opacity:.4; }
+@media (pointer:coarse) { .brb-grip { padding:8px 4px 8px; font-size:16px; } .brb-topic-toggle, .brb-topic-add { width:34px; height:34px; } }
 .brb-add, .brb-link { border:0; background:none; padding:4px 0; color:var(--accent); font:var(--fs-md) var(--ui); cursor:pointer; }
 .brb-add:hover, .brb-link:hover { text-decoration:underline; }
 .brb-options { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; margin:0 0 18px; }

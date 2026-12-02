@@ -6700,25 +6700,34 @@ ${raw}` : raw;
         const safeId = (value) => typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : id();
         const list2 = (value, max2) => Array.isArray(value) ? value.slice(0, max2).filter((x2) => x2 && typeof x2 === "object") : [];
         function blank() {
-          return { version: 1, now: {}, advance: [], threads: [], lighthouse: { kind: "", beatId: "", text: "" }, needs: [], cards: [], updated: "" };
+          return { version: 1, now: {}, advance: [], threadGroups: [], threadTopics: {}, threads: [], lighthouse: { kind: "", beatId: "", text: "" }, needGroups: [], needs: [], cards: [], updated: "" };
         }
+        const groups = (value) => list2(value, 50).map((g) => ({ id: safeId(g.id), name: text(g.name, 200), collapsed: g.collapsed === true }));
         function clean2(input) {
           const b = input && typeof input === "object" ? input : {};
           const now = b.now && typeof b.now === "object" ? b.now : {};
           const lh = b.lighthouse && typeof b.lighthouse === "object" ? b.lighthouse : {};
+          const needGroups = groups(b.needGroups);
+          const groupIds = new Set(needGroups.map((g) => g.id));
+          const threadGroups = groups(b.threadGroups);
+          const threadGroupIds = new Set(threadGroups.map((g) => g.id));
+          const topics = b.threadTopics && typeof b.threadTopics === "object" && !Array.isArray(b.threadTopics) ? b.threadTopics : {};
           return {
             version: 1,
             now: Object.fromEntries(NOW_QUESTIONS.map((q) => [q.id, text(now[q.id])])),
             // The novel's threads live in .threads.json (threads.js); Bridge keeps which ones the next
             // stretch has to move. `threads` is the list Bridge kept before that, read once to move it.
             advance: (Array.isArray(b.advance) ? b.advance : []).filter((x2) => typeof x2 === "string" && /^[\w-]{1,64}$/.test(x2)).slice(0, 500),
+            threadGroups,
+            threadTopics: Object.fromEntries(Object.entries(topics).filter(([k, v]) => /^[\w-]{1,64}$/.test(k) && threadGroupIds.has(v)).slice(0, 500)),
             threads: list2(b.threads, 100).map((t) => ({ id: safeId(t.id), text: text(t.text, 1e3), advance: t.advance === true })),
             lighthouse: {
               kind: ["beat", "known", "free"].includes(lh.kind) ? lh.kind : "",
               beatId: typeof lh.beatId === "string" ? lh.beatId.slice(0, 64) : "",
               text: text(lh.text)
             },
-            needs: list2(b.needs, 100).map((n) => ({ id: safeId(n.id), text: text(n.text, 1e3), done: n.done === true })),
+            needGroups,
+            needs: list2(b.needs, 200).map((n) => ({ id: safeId(n.id), text: text(n.text, 1e3), done: n.done === true, group: groupIds.has(n.group) ? n.group : "" })),
             cards: list2(b.cards, 100).map((c) => ({
               id: safeId(c.id),
               because: text(c.because, 2e3),
@@ -6730,6 +6739,43 @@ ${raw}` : raw;
             })),
             updated: text(b.updated, 40)
           };
+        }
+        function sections(items, topics, topicOf) {
+          const known = new Set(topics.map((g) => g.id));
+          const of = (item) => {
+            const id2 = topicOf(item) || "";
+            return known.has(id2) ? id2 : "";
+          };
+          const loose = items.filter((x2) => !of(x2));
+          const out = loose.length || !topics.length ? [{ group: null, items: loose }] : [];
+          for (const g of topics) out.push({ group: g, items: items.filter((x2) => of(x2) === g.id) });
+          return out;
+        }
+        function needSections(bridge) {
+          return sections(bridge?.needs || [], bridge?.needGroups || [], (n) => n.group).map((s) => ({ group: s.group, needs: s.items }));
+        }
+        function threadSections(bridge, threads) {
+          const topics = bridge?.threadTopics || {};
+          return sections(threads || [], bridge?.threadGroups || [], (t) => topics[t.id]).map((s) => ({ group: s.group, threads: s.items }));
+        }
+        const needsInOrder = (bridge) => needSections(bridge).flatMap((s) => s.needs);
+        function moveNeed(bridge, needId, { group = "", before = "" } = {}) {
+          const ordered = needsInOrder(bridge);
+          const need = ordered.find((n) => n.id === needId);
+          if (!need || needId === before) return ordered;
+          const rest = ordered.filter((n) => n !== need);
+          const moved = { ...need, group };
+          let at = before ? rest.findIndex((n) => n.id === before) : -1;
+          if (at < 0) {
+            const sections2 = needSections({ needGroups: bridge.needGroups, needs: rest });
+            const order = sections2.map((s) => s.group?.id || "");
+            if (!order.includes(group)) order.unshift(group);
+            const later = new Set(order.slice(order.indexOf(group) + 1));
+            at = rest.findIndex((n) => later.has(n.group || ""));
+            if (at < 0) at = rest.length;
+          }
+          rest.splice(at, 0, moved);
+          return rest;
         }
         function scenesInOrder(acts) {
           const out = [];
@@ -6819,7 +6865,7 @@ ${raw}` : raw;
           if (target2) parts.push(`heading for ${target2}`);
           return `Bridge: ${parts.join(" \xB7 ")}`;
         }
-        return { OUTCOMES, PRESSURES, NOW_QUESTIONS, blank, clean: clean2, scenesInOrder, whereYouAre, position, lighthouseOptions, chain, synopsis, sceneTitle, summary };
+        return { OUTCOMES, PRESSURES, NOW_QUESTIONS, blank, clean: clean2, needSections, threadSections, needsInOrder, moveNeed, scenesInOrder, whereYouAre, position, lighthouseOptions, chain, synopsis, sceneTitle, summary };
       });
     }
   });
@@ -21271,7 +21317,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-11-30T03:17:08.625Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-02T23:53:54.533Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

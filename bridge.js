@@ -41,27 +41,41 @@
   const list = (value, max) => Array.isArray(value) ? value.slice(0, max).filter(x => x && typeof x === 'object') : []
 
   function blank() {
-    return { version: 1, now: {}, advance: [], threads: [], lighthouse: { kind: '', beatId: '', text: '' }, needs: [], cards: [], updated: '' }
+    return { version: 1, now: {}, advance: [], threadGroups: [], threadTopics: {}, threads: [], lighthouse: { kind: '', beatId: '', text: '' }, needGroups: [], needs: [], cards: [], updated: '' }
   }
+
+  const groups = value => list(value, 50).map(g => ({ id: safeId(g.id), name: text(g.name, 200), collapsed: g.collapsed === true }))
 
   // Everything saved goes through here, in main and in the renderer.
   function clean(input) {
     const b = input && typeof input === 'object' ? input : {}
     const now = b.now && typeof b.now === 'object' ? b.now : {}
     const lh = b.lighthouse && typeof b.lighthouse === 'object' ? b.lighthouse : {}
+    // "What has to be true" lines can sit under topics the writer names (free text).
+    const needGroups = groups(b.needGroups)
+    const groupIds = new Set(needGroups.map(g => g.id))
+    // Open threads under topics too. The threads are the novel's (.threads.json); which topic
+    // each sits under is Bridge's, kept as { threadId: topicId }.
+    const threadGroups = groups(b.threadGroups)
+    const threadGroupIds = new Set(threadGroups.map(g => g.id))
+    const topics = b.threadTopics && typeof b.threadTopics === 'object' && !Array.isArray(b.threadTopics) ? b.threadTopics : {}
     return {
       version: 1,
       now: Object.fromEntries(NOW_QUESTIONS.map(q => [q.id, text(now[q.id])])),
       // The novel's threads live in .threads.json (threads.js); Bridge keeps which ones the next
       // stretch has to move. `threads` is the list Bridge kept before that, read once to move it.
       advance: (Array.isArray(b.advance) ? b.advance : []).filter(x => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)).slice(0, 500),
+      threadGroups,
+      threadTopics: Object.fromEntries(Object.entries(topics)
+        .filter(([k, v]) => /^[\w-]{1,64}$/.test(k) && threadGroupIds.has(v)).slice(0, 500)),
       threads: list(b.threads, 100).map(t => ({ id: safeId(t.id), text: text(t.text, 1000), advance: t.advance === true })),
       lighthouse: {
         kind: ['beat', 'known', 'free'].includes(lh.kind) ? lh.kind : '',
         beatId: typeof lh.beatId === 'string' ? lh.beatId.slice(0, 64) : '',
         text: text(lh.text),
       },
-      needs: list(b.needs, 100).map(n => ({ id: safeId(n.id), text: text(n.text, 1000), done: n.done === true })),
+      needGroups,
+      needs: list(b.needs, 200).map(n => ({ id: safeId(n.id), text: text(n.text, 1000), done: n.done === true, group: groupIds.has(n.group) ? n.group : '' })),
       cards: list(b.cards, 100).map(c => ({
         id: safeId(c.id),
         because: text(c.because, 2000),
@@ -73,6 +87,48 @@
       })),
       updated: text(b.updated, 40),
     }
+  }
+
+  // "What has to be true", as shown: lines with no topic first (only when there are any, or no
+  // topics at all), then each topic in order with its lines in the order they were put there.
+  function sections(items, topics, topicOf) {
+    const known = new Set(topics.map(g => g.id))
+    const of = item => { const id = topicOf(item) || ''; return known.has(id) ? id : '' }
+    const loose = items.filter(x => !of(x))
+    const out = loose.length || !topics.length ? [{ group: null, items: loose }] : []
+    for (const g of topics) out.push({ group: g, items: items.filter(x => of(x) === g.id) })
+    return out
+  }
+  function needSections(bridge) {
+    return sections(bridge?.needs || [], bridge?.needGroups || [], n => n.group).map(s => ({ group: s.group, needs: s.items }))
+  }
+  // Open threads the same way; `threads` keeps its own order (QuillThreads.sortOpen) inside each topic.
+  function threadSections(bridge, threads) {
+    const topics = bridge?.threadTopics || {}
+    return sections(threads || [], bridge?.threadGroups || [], t => topics[t.id]).map(s => ({ group: s.group, threads: s.items }))
+  }
+  const needsInOrder = bridge => needSections(bridge).flatMap(s => s.needs)
+
+  // Moves a line to a topic ('' for none): before the line `before`, or at the end of the topic.
+  // Returns a new list in display order; the line takes the topic it lands in.
+  function moveNeed(bridge, needId, { group = '', before = '' } = {}) {
+    const ordered = needsInOrder(bridge)
+    const need = ordered.find(n => n.id === needId)
+    if (!need || needId === before) return ordered
+    const rest = ordered.filter(n => n !== need)
+    const moved = { ...need, group }
+    let at = before ? rest.findIndex(n => n.id === before) : -1
+    if (at < 0) {
+      const sections = needSections({ needGroups: bridge.needGroups, needs: rest })
+      const order = sections.map(s => s.group?.id || '')
+      if (!order.includes(group)) order.unshift(group)
+      // After the last line of this topic, or before the first line of any topic after it.
+      const later = new Set(order.slice(order.indexOf(group) + 1))
+      at = rest.findIndex(n => later.has(n.group || ''))
+      if (at < 0) at = rest.length
+    }
+    rest.splice(at, 0, moved)
+    return rest
   }
 
   // The manuscript in reading order (acts → chapters → scenes, as get-novel-structure gives it).
@@ -183,5 +239,5 @@
     return `Bridge: ${parts.join(' · ')}`
   }
 
-  return { OUTCOMES, PRESSURES, NOW_QUESTIONS, blank, clean, scenesInOrder, whereYouAre, position, lighthouseOptions, chain, synopsis, sceneTitle, summary }
+  return { OUTCOMES, PRESSURES, NOW_QUESTIONS, blank, clean, needSections, threadSections, needsInOrder, moveNeed, scenesInOrder, whereYouAre, position, lighthouseOptions, chain, synopsis, sceneTitle, summary }
 })

@@ -23,6 +23,7 @@ const BridgeBuilder = (() => {
   let _order = []      // every scene path in reading order, for sorting threads
   let _busy = ''       // an AI helper is running: 'synopses' | 'threads' | 'cards'
   let _i = 0
+  let _shown = ''      // the step on screen, so a repaint of it keeps the scroll position
   let _dirty = false
   let _timer = null
 
@@ -57,6 +58,7 @@ const BridgeBuilder = (() => {
       await Threads().flush()
     }
     _i = startStep()
+    _shown = ''
     if (_dirty) await flush()
     $('brb-heading').textContent = `Bridge: ${ctx.title || 'Untitled'}`
     $('bridge-builder-modal').classList.add('show')
@@ -125,10 +127,13 @@ const BridgeBuilder = (() => {
     rail.querySelectorAll('.sb-rail-step').forEach(btn => { btn.onclick = () => go(Number(btn.dataset.i)) })
     const body = $('brb-body')
     const id = STEPS[_i].id
+    const keep = body.scrollTop
     body.innerHTML = `<div class="stb-kicker">Step ${_i + 1} of ${STEPS.length}</div>` + ({
       now: nowStep, threads: threadsStep, lighthouse: lighthouseStep, needs: needsStep, cards: cardsStep,
     })[id]()
-    body.scrollTop = 0
+    // A repaint of the same step (a tick, a fold) keeps your place; a new step starts at the top.
+    body.scrollTop = _shown === id ? keep : 0
+    _shown = id
     bind(body, id)
     $('brb-back').disabled = _i === 0
     $('brb-next').style.display = _i === STEPS.length - 1 ? 'none' : ''
@@ -166,20 +171,139 @@ const BridgeBuilder = (() => {
   function threadsStep() {
     const threads = openThreads()
     const seeds = QuillThreads.seedsFrom(_ctx.structure, Threads().list())
-    return `<h4>Open threads</h4>
-      <p class="stb-intro">Every question the reader is holding: who did it, will they kiss, can she get home, what’s in the box. The middle sags when nothing on this list moves. Tick the ones the next stretch has to push forward.</p>
-      <p class="stb-hint">These are your novel’s threads, the same list as Open threads on the Structure tab. Answered ones are kept there.</p>
-      <div class="brb-list" id="brb-threads">
-        ${threads.map(t => `<div class="brb-row" data-thread="${esc(t.id)}">
+    const row = t => `<div class="brb-row dnd-y" data-thread="${esc(t.id)}">
+          ${grip(_b.threadGroups.length)}
           <label class="brb-tick" title="The next stretch moves this"><input type="checkbox" data-advance${_b.advance.includes(t.id) ? ' checked' : ''}></label>
           ${area('data-thread-text', t.text, 1, 'A question the reader is holding')}
-          <button type="button" class="brb-del" data-del title="Remove from the novel’s threads" aria-label="Remove">×</button></div>`).join('')}
-      </div>
+          <button type="button" class="brb-del" data-del title="Remove from the novel’s threads" aria-label="Remove">×</button></div>`
+    const count = list => { const n = list.filter(t => _b.advance.includes(t.id)).length; return list.length ? `${n} to move` : 'empty' }
+    return `<h4>Open threads</h4>
+      <p class="stb-intro">Every question the reader is holding: who did it, will they kiss, can she get home, what’s in the box. The middle sags when nothing on this list moves. Tick the ones the next stretch has to push forward.</p>
+      <p class="stb-hint">These are your novel’s threads, the same list as Open threads on the Structure tab. Answered ones are kept there. Topics are kept here in Bridge.</p>
+      ${topicList('brb-threads', _b.threadGroups, B().threadSections(_b, threads).map(x => ({ group: x.group, items: x.threads })), row, count, 'Topic, e.g. The murder')}
       <div class="brb-actions">
         <button type="button" class="brb-add" id="brb-add-thread">+ Thread</button>
+        <button type="button" class="brb-add" id="brb-add-topic" title="Group threads under a heading you name, and fold it away">+ Topic</button>
         <button type="button" class="brb-add" id="brb-ai-threads"${_busy ? ' disabled' : ''} title="AI reads your scenes and suggests threads. You choose which to keep.">${_busy === 'threads' ? 'Reading your draft…' : 'Find threads in my draft'}</button>
         ${seeds.length && !Threads().everSaved() ? `<button type="button" class="brb-add" id="brb-seed-threads" title="${esc(seeds.join(' · '))}">Start from my Structure answers</button>` : ''}
       </div>`
+  }
+
+  // ── Topics: free-text headings that fold, shared by Open threads and What has to be true ──
+  const grip = topics => `<span class="dnd-handle brb-grip" draggable="true" data-grip title="Drag to ${topics ? 'move to another topic' : 'move'}" aria-hidden="true">⠿</span>`
+
+  function topicList(listId, groups, sections, row, count, placeholder) {
+    const topics = groups.length
+    const section = ({ group: g, items }) => {
+      if (!g) return `${topics ? `<div class="brb-topic brb-topic-none" data-topic=""><span class="brb-topic-label">No topic</span></div>` : ''}
+        <div class="brb-topic-lines">${items.map(row).join('')}</div>`
+      return `<div class="brb-topic${g.collapsed ? ' collapsed' : ''}" data-topic="${esc(g.id)}">
+          <button type="button" class="brb-topic-toggle" data-toggle aria-expanded="${!g.collapsed}" title="${g.collapsed ? 'Show' : 'Hide'} this topic">${g.collapsed ? '▸' : '▾'}</button>
+          <input type="text" class="brb-topic-name" data-topic-name value="${esc(g.name)}" placeholder="${esc(placeholder)}" maxlength="200">
+          <span class="brb-topic-count">${count(items)}</span>
+          <button type="button" class="brb-topic-add" data-topic-add title="Add a line under this topic" aria-label="Add a line under this topic">+</button>
+          <button type="button" class="brb-del" data-topic-del title="Remove this topic (its lines stay)" aria-label="Remove topic">×</button>
+        </div>
+        ${g.collapsed ? '' : `<div class="brb-topic-lines">${items.map(row).join('')}</div>`}`
+    }
+    return `${topics > 1 ? `<div class="brb-topic-all"><button type="button" class="brb-link" data-fold-all>${groups.every(g => g.collapsed) ? 'Expand all topics' : 'Collapse all topics'}</button></div>` : ''}
+      <div class="brb-list brb-topics${topics ? ' has-topics' : ''}" id="${listId}">${sections.map(section).join('')}</div>`
+  }
+
+  // Headings (fold, rename, +, ×), + Topic, and dragging a line by ⠿: onto a line (before or after
+  // it, taking its topic) or onto a heading (the end of that topic, even when it's folded).
+  // `move(id, { group, before })` is given before='' when a line should go at the end of its topic.
+  function bindTopics(root, { list, rowKey, groups, addLine, removeTopic, move, ordered, filledIn }) {
+    const find = id => groups().find(g => g.id === id)
+    root.querySelectorAll('.brb-topic[data-topic]').forEach(head => {
+      const g = find(head.dataset.topic)
+      if (!g) return
+      const name = head.querySelector('[data-topic-name]')
+      head.querySelector('[data-toggle]').onclick = () => { g.collapsed = !g.collapsed; changed(); render() }
+      name.addEventListener('input', () => { g.name = name.value; changed() })
+      name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); g.collapsed = false; addLine(g.id) } })
+      head.querySelector('[data-topic-add]').onclick = () => { g.collapsed = false; addLine(g.id) }
+      head.querySelector('[data-topic-del]').onclick = () => {
+        if (filledIn(g) && !confirm(`Remove the topic “${g.name.trim() || 'Untitled'}”? What’s under it stays, under No topic.`)) return
+        removeTopic(g)
+        changed(); render()
+      }
+    })
+    $('brb-add-topic').onclick = () => {
+      const g = { id: newId(), name: '', collapsed: false }
+      groups().push(g)
+      changed(); render()
+      $('brb-body').querySelector(`.brb-topic[data-topic="${g.id}"] [data-topic-name]`)?.focus()
+    }
+    const fold = root.querySelector('[data-fold-all]')
+    if (fold) fold.onclick = () => {
+      const shut = !groups().every(g => g.collapsed)
+      groups().forEach(g => { g.collapsed = shut })
+      changed(); render()
+    }
+
+    const MIME = `application/x-quill-bridge-${rowKey}`
+    let dragging = ''
+    const clear = () => list.querySelectorAll('.dnd-before, .dnd-after, .drag-over').forEach(el => el.classList.remove('dnd-before', 'dnd-after', 'drag-over'))
+    const topicOfRow = row => row.closest('.brb-topic-lines')?.previousElementSibling?.dataset?.topic || ''
+    const spot = e => {
+      const el = e.target instanceof Element ? e.target : null
+      const row = el?.closest(`[data-${rowKey}]`)
+      if (row && list.contains(row)) {
+        const r = row.getBoundingClientRect()
+        return { el: row, row, after: e.clientY > r.top + r.height / 2 }
+      }
+      const head = el?.closest('.brb-topic[data-topic]')
+      return head && list.contains(head) ? { el: head, head } : null
+    }
+    list.addEventListener('dragstart', e => {
+      const g = e.target instanceof Element ? e.target.closest('[data-grip]') : null
+      if (!g) return
+      const row = g.closest(`[data-${rowKey}]`)
+      dragging = row.dataset[rowKey]
+      e.dataTransfer.effectAllowed = 'move'
+      try { e.dataTransfer.setData(MIME, dragging) } catch {}
+      try { e.dataTransfer.setDragImage?.(row, 16, 16) } catch {}
+      setTimeout(() => row.classList.add('dnd-dragging'), 0)
+    })
+    list.addEventListener('dragover', e => {
+      if (!dragging) return
+      const at = spot(e)
+      if (!at || at.row?.dataset[rowKey] === dragging) { clear(); return }
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      const mark = at.head ? 'drag-over' : !ordered ? 'drag-over' : at.after ? 'dnd-after' : 'dnd-before'
+      if (at.el.classList.contains(mark)) return
+      clear()
+      at.el.classList.add(mark)
+    })
+    list.addEventListener('dragleave', e => { if (!list.contains(e.relatedTarget)) clear() })
+    list.addEventListener('drop', e => {
+      if (!dragging) return
+      const at = spot(e)
+      const id = dragging
+      dragging = ''
+      clear()
+      if (!at) return
+      e.preventDefault()
+      if (at.head) move(id, { group: at.head.dataset.topic, before: '' })
+      else {
+        const target = at.row.dataset[rowKey]
+        if (target === id) return
+        let before = target
+        if (at.after) {
+          const next = at.row.nextElementSibling
+          before = next?.dataset?.[rowKey] && next.dataset[rowKey] !== id ? next.dataset[rowKey] : ''
+        }
+        move(id, { group: topicOfRow(at.row), before })
+      }
+      changed(); render()
+    })
+    list.addEventListener('dragend', () => {
+      dragging = ''
+      clear()
+      list.querySelectorAll('.dnd-dragging').forEach(el => el.classList.remove('dnd-dragging'))
+    })
   }
 
   function lighthouseStep() {
@@ -207,16 +331,23 @@ const BridgeBuilder = (() => {
 
   function needsStep() {
     const lh = _b.lighthouse
+    const row = n => `<div class="brb-row dnd-y" data-need="${esc(n.id)}">
+          ${grip(_b.needGroups.length)}
+          <label class="brb-tick" title="Already true in the draft"><input type="checkbox" data-done${n.done ? ' checked' : ''}></label>
+          ${area('data-need-text', n.text, 1, 'e.g. She knows the map is a fake')}
+          <button type="button" class="brb-del" data-del title="Remove" aria-label="Remove">×</button></div>`
+    const count = needs => {
+      const total = needs.filter(n => filled(n.text)).length
+      return total ? `${needs.filter(n => n.done && filled(n.text)).length} of ${total} true` : 'empty'
+    }
     return `<h4>What has to be true</h4>
       <p class="stb-intro">When the lighthouse scene starts, what has to be true already? What they know, where they are, what they’ve lost, how far the relationship has got, what they still believe. Tick what your draft has already done. Each unticked line is a scene, or part of one.</p>
       ${filled(lh.text) ? `<div class="stb-recall"><span class="sb-label">Lighthouse</span><div>${esc(lh.text)}</div></div>` : ''}
-      <div class="brb-list" id="brb-needs">
-        ${_b.needs.map(n => `<div class="brb-row" data-need="${esc(n.id)}">
-          <label class="brb-tick" title="Already true in the draft"><input type="checkbox" data-done${n.done ? ' checked' : ''}></label>
-          ${area('data-need-text', n.text, 1, 'e.g. She knows the map is a fake')}
-          <button type="button" class="brb-del" data-del title="Remove" aria-label="Remove">×</button></div>`).join('')}
+      ${topicList('brb-needs', _b.needGroups, B().needSections(_b).map(x => ({ group: x.group, items: x.needs })), row, count, 'Topic, e.g. What Anna knows')}
+      <div class="brb-actions">
+        <button type="button" class="brb-add" id="brb-add-need">+ Something that has to be true</button>
+        <button type="button" class="brb-add" id="brb-add-topic" title="Group these lines under a heading you name, and fold it away">+ Topic</button>
       </div>
-      <button type="button" class="brb-add" id="brb-add-need">+ Something that has to be true</button>
       ${_b.needs.some(n => !n.done && filled(n.text)) ? `<div class="stb-focus-foot"><span></span>
         <button type="button" class="btn sm" id="brb-make-cards" title="One scene card for each line that isn’t true yet">Make a scene card for each →</button></div>` : ''}`
   }
@@ -281,26 +412,7 @@ const BridgeBuilder = (() => {
       })
     }
     if (id === 'threads') {
-      root.querySelectorAll('[data-thread]').forEach(row => {
-        const tid = row.dataset.thread
-        row.querySelector('[data-thread-text]').addEventListener('input', e => { Threads().update(tid, { text: e.target.value }); refreshRail() })
-        row.querySelector('[data-advance]').onchange = e => {
-          _b.advance = e.target.checked ? [..._b.advance.filter(x => x !== tid), tid] : _b.advance.filter(x => x !== tid)
-          changed(); refreshRail()
-        }
-        row.querySelector('[data-del]').onclick = () => {
-          const t = Threads().get(tid)
-          if (t && (t.text.trim() || t.note.trim()) && !confirm('Remove this thread from the novel’s threads?')) return
-          Threads().remove(tid)
-          _b.advance = _b.advance.filter(x => x !== tid)
-          changed(); render()
-        }
-      })
-      $('brb-add-thread').onclick = () => {
-        const t = Threads().add({})
-        _b.advance = [..._b.advance, t.id]
-        changed(); render(); focusLast('[data-thread-text]')
-      }
+      bindThreads(root)
       $('brb-ai-threads').onclick = () => withBusy('threads', () => ThreadsPanel.findInDraft(_ctx.novelPath, _ctx.structure))
       const seed = $('brb-seed-threads')
       if (seed) seed.onclick = () => { Threads().addMany(QuillThreads.seedsFrom(_ctx.structure, Threads().list()).map(text => QuillThreads.make({ text }))); render() }
@@ -328,8 +440,7 @@ const BridgeBuilder = (() => {
       if (send) send.onclick = () => sendLighthouse()
     }
     if (id === 'needs') {
-      bindList(root, '[data-need]', 'need', _b.needs, { text: 'data-need-text', flag: 'done', after: () => render() })
-      $('brb-add-need').onclick = () => { _b.needs.push({ id: newId(), text: '', done: false }); changed(); render(); focusLast('[data-need-text]') }
+      bindNeeds(root)
       const make = $('brb-make-cards')
       if (make) make.onclick = () => { makeCards(); go(4) }
     }
@@ -364,7 +475,7 @@ const BridgeBuilder = (() => {
           now: _b.now,
           threads: openThreads().filter(t => _b.advance.includes(t.id)).map(t => t.text).filter(filled),
           lighthouse: _b.lighthouse.text,
-          needs: _b.needs.filter(n => !n.done && filled(n.text)).map(n => n.text),
+          needs: B().needsInOrder(_b).filter(n => !n.done && filled(n.text)).map(n => n.text),
           cards: gap.filter(c => filled(c.then)).map(c => B().synopsis(c)),
           foundation: _ctx.structure?.foundation || {},
         })
@@ -377,17 +488,74 @@ const BridgeBuilder = (() => {
     }
   }
 
-  // Thread and need rows: text, a tick, and remove.
-  function bindList(root, selector, key, items, { text, flag, after }) {
-    root.querySelectorAll(selector).forEach(row => {
-      const item = items.find(x => x.id === row.dataset[key])
-      row.querySelector(`[${text}]`).addEventListener('input', e => { item.text = e.target.value; changed(); refreshRail() })
-      row.querySelector('input[type="checkbox"]').onchange = e => { item[flag] = e.target.checked; changed(); refreshRail(); after?.() }
-      row.querySelector('[data-del]').onclick = () => {
-        const i = items.indexOf(item)
-        if (i >= 0) items.splice(i, 1)
+  // "What has to be true": lines, their topics, and dragging between them.
+  function bindNeeds(root) {
+    const need = id => _b.needs.find(n => n.id === id)
+    const addLine = group => {
+      const n = { id: newId(), text: '', done: false, group }
+      _b.needs = B().moveNeed({ ..._b, needs: [..._b.needs, n] }, n.id, { group })
+      changed(); render()
+      $('brb-body').querySelector(`[data-need="${n.id}"] textarea`)?.focus()
+    }
+    root.querySelectorAll('[data-need]').forEach(row => {
+      const item = need(row.dataset.need)
+      row.querySelector('[data-need-text]').addEventListener('input', e => { item.text = e.target.value; changed(); refreshRail() })
+      row.querySelector('[data-done]').onchange = e => { item.done = e.target.checked; changed(); render() }
+      row.querySelector('[data-del]').onclick = () => { _b.needs = _b.needs.filter(n => n !== item); changed(); render() }
+    })
+    $('brb-add-need').onclick = () => addLine('')
+    bindTopics(root, {
+      list: $('brb-needs'), rowKey: 'need', ordered: true,
+      filledIn: g => _b.needs.some(n => n.group === g.id && filled(n.text)),
+      groups: () => _b.needGroups,
+      addLine,
+      removeTopic: g => {
+        _b.needs.forEach(n => { if (n.group === g.id) n.group = '' })
+        _b.needGroups = _b.needGroups.filter(x => x !== g)
+        _b.needs = B().needsInOrder(_b)
+      },
+      move: (id, where) => { _b.needs = B().moveNeed(_b, id, where) },
+    })
+  }
+
+  // Open threads: the novel's list, with Bridge keeping which topic each sits under. Inside a topic
+  // threads keep the novel's order, so a drag only changes the topic.
+  function bindThreads(root) {
+    const setTopic = (tid, group) => { if (group) _b.threadTopics[tid] = group; else delete _b.threadTopics[tid] }
+    const addLine = group => {
+      const t = Threads().add({})
+      _b.advance = [..._b.advance, t.id]
+      setTopic(t.id, group)
+      changed(); render()
+      $('brb-body').querySelector(`[data-thread="${t.id}"] textarea`)?.focus()
+    }
+    root.querySelectorAll('[data-thread]').forEach(row => {
+      const tid = row.dataset.thread
+      row.querySelector('[data-thread-text]').addEventListener('input', e => { Threads().update(tid, { text: e.target.value }); refreshRail() })
+      row.querySelector('[data-advance]').onchange = e => {
+        _b.advance = e.target.checked ? [..._b.advance.filter(x => x !== tid), tid] : _b.advance.filter(x => x !== tid)
         changed(); render()
       }
+      row.querySelector('[data-del]').onclick = () => {
+        const t = Threads().get(tid)
+        if (t && (t.text.trim() || t.note.trim()) && !confirm('Remove this thread from the novel’s threads?')) return
+        Threads().remove(tid)
+        _b.advance = _b.advance.filter(x => x !== tid)
+        setTopic(tid, '')
+        changed(); render()
+      }
+    })
+    $('brb-add-thread').onclick = () => addLine('')
+    bindTopics(root, {
+      list: $('brb-threads'), rowKey: 'thread', ordered: false,
+      filledIn: g => openThreads().some(t => _b.threadTopics[t.id] === g.id),
+      groups: () => _b.threadGroups,
+      addLine,
+      removeTopic: g => {
+        for (const [tid, gid] of Object.entries(_b.threadTopics)) if (gid === g.id) delete _b.threadTopics[tid]
+        _b.threadGroups = _b.threadGroups.filter(x => x !== g)
+      },
+      move: (id, { group }) => setTopic(id, group),
     })
   }
 
@@ -400,7 +568,7 @@ const BridgeBuilder = (() => {
   // One card per line that isn't true yet and has no card already.
   function makeCards() {
     const carded = new Set(_b.cards.map(c => c.needId))
-    for (const need of _b.needs) {
+    for (const need of B().needsInOrder(_b)) {
       if (need.done || !filled(need.text) || carded.has(need.id)) continue
       _b.cards.push(blankCard({ needId: need.id }))
     }
