@@ -23,6 +23,7 @@ const BridgeBuilder = (() => {
   let _order = []      // every scene path in reading order, for sorting threads
   let _acts = []       // the manuscript (get-novel-structure), for Send to… and finding sent scenes
   let _picked = ''     // a line or thread tapped in the tray ('need:id' | 'thread:id'), to put on a card by tapping
+  let _trayFilter = { topic: '', unplaced: false, q: '' }   // the tray: one topic ('need:<id>', 'thread:<id>', '~' for No topic), only lines not on a scene, words
   let _trayShut = false // on a narrow screen the list pinned under the cards can be folded down
   let _drag = null     // on the scenes step: { type: 'chip', key, from } or { type: 'card', id }
   let _busy = ''       // an AI helper is running: 'synopses' | 'threads' | 'cards'
@@ -51,6 +52,7 @@ const BridgeBuilder = (() => {
     _where = B().whereYouAre(acts)
     _acts = acts || []
     _picked = ''
+    _trayFilter = { topic: '', unplaced: false, q: '' }
     _order = B().scenesInOrder(acts).map(sc => sc.path)
     await Threads().load(ctx.novelPath)
     // Bridge used to keep its own thread list; it moves into the novel's threads once.
@@ -382,23 +384,59 @@ const BridgeBuilder = (() => {
         title="Drag onto the scene where this happens, or tap it and then tap a scene">
         <span class="brb-chip-text">${esc(item.text)}</span><span class="brb-chip-count">${count ? scenes(count) : 'no scene yet'}</span></div>`
     }
-    const section = (title, secs, kind, empty) => {
-      const named = secs.some(x => x.group)
-      return `<div class="brb-tray-section"><h5>${title}</h5>${secs.length ? secs.map(x => `
-        ${named ? `<div class="brb-tray-topic">${esc(x.group ? (x.group.name.trim() || 'Untitled topic') : 'No topic')}</div>` : ''}
-        ${x.items.map(item => chip(kind, item, used[kind][item.id] || 0)).join('')}`).join('') : `<p class="brb-tray-hint">${empty}</p>`}</div>`
+    const topicName = g => g ? (g.name.trim() || 'Untitled topic') : 'No topic'
+    const topicKey = (kind, g) => `${kind}:${g ? g.id : '~'}`
+    const f = _trayFilter
+    const section = (title, secs, kind, empty, all) => {
+      if (f.topic && !f.topic.startsWith(kind + ':')) return ''
+      const named = all.some(x => x.group)
+      const shown = secs.filter(x => !f.topic || f.topic === topicKey(kind, x.group))
+      const body = shown.length ? shown.map(x => `<div class="brb-tray-group">
+        ${named && !f.topic ? `<div class="brb-tray-topic">${esc(topicName(x.group))}</div>` : ''}
+        ${x.items.map(item => chip(kind, item, used[kind][item.id] || 0)).join('')}</div>`).join('')
+        : `<p class="brb-tray-hint">${all.length ? 'Nothing here with these filters.' : empty}</p>`
+      return `<div class="brb-tray-section"><h5>${title}</h5>${body}</div>`
     }
-    const needs = B().needSections(_b).map(x => ({ group: x.group, items: x.needs.filter(n => !n.done && filled(n.text)) })).filter(x => x.items.length)
-    const threads = B().threadSections(_b, openThreads())
+    const needsAll = B().needSections(_b).map(x => ({ group: x.group, items: x.needs.filter(n => !n.done && filled(n.text)) })).filter(x => x.items.length)
+    const threadsAll = B().threadSections(_b, openThreads())
       .map(x => ({ group: x.group, items: x.threads.filter(t => _b.advance.includes(t.id) && filled(t.text)) })).filter(x => x.items.length)
-    const left = [...needs, ...threads].flatMap(x => x.items).filter(item => !(used.need[item.id] || used.thread[item.id])).length
+    const unplacedOnly = (kind, secs) => f.unplaced ? secs.map(x => ({ ...x, items: x.items.filter(i => !used[kind][i.id]) })).filter(x => x.items.length) : secs
+    const needs = unplacedOnly('need', needsAll), threads = unplacedOnly('thread', threadsAll)
+    const left = needsAll.flatMap(x => x.items).filter(i => !used.need[i.id]).length + threadsAll.flatMap(x => x.items).filter(i => !used.thread[i.id]).length
+    // A topic list only when there's more than one place to look.
+    const topics = [...needsAll.map(x => ({ kind: 'need', g: x.group, n: x.items.length })), ...threadsAll.map(x => ({ kind: 'thread', g: x.group, n: x.items.length }))]
+    // A topic that has emptied or gone shows everything again rather than an empty list.
+    if (f.topic && !topics.some(t => topicKey(t.kind, t.g) === f.topic)) f.topic = ''
+    const option = t => `<option value="${esc(topicKey(t.kind, t.g))}"${f.topic === topicKey(t.kind, t.g) ? ' selected' : ''}>${esc(topicName(t.g))} (${t.n})</option>`
+    const picker = topics.length > 1 ? `<select class="brb-send-to brb-tray-topic-pick" data-tray-topic aria-label="Show one topic">
+        <option value="">All topics</option>
+        ${topics.some(t => t.kind === 'need') ? `<optgroup label="Has to be true">${topics.filter(t => t.kind === 'need').map(option).join('')}</optgroup>` : ''}
+        ${topics.some(t => t.kind === 'thread') ? `<optgroup label="Threads to move">${topics.filter(t => t.kind === 'thread').map(option).join('')}</optgroup>` : ''}
+      </select>` : ''
     return `<aside class="brb-tray${_trayShut ? ' shut' : ''}" id="brb-tray">
       <button type="button" class="brb-tray-toggle" data-tray-toggle aria-expanded="${!_trayShut}">${_trayShut ? '▸' : '▾'} To place${left ? ` · ${left} not in a scene yet` : ''}</button>
       <div class="brb-tray-body">
       <p class="brb-tray-hint">Drag each onto the scene where it happens. Dashed ones aren’t in a scene yet.</p>
-      ${section('Has to be true', needs, 'need', 'Nothing left to make true. Lines you tick in What has to be true are already done.')}
-      ${section('Threads to move', threads, 'thread', 'No threads ticked to move. Tick some in Open threads.')}
+      <div class="brb-tray-filters">
+        ${picker}
+        <input type="search" class="brb-tray-search" data-tray-search placeholder="Find…" value="${esc(f.q)}" aria-label="Find a line or thread">
+        <label class="brb-tray-only"><input type="checkbox" data-tray-unplaced${f.unplaced ? ' checked' : ''}> Not in a scene yet${left ? ` (${left})` : ''}</label>
+      </div>
+      ${section('Has to be true', needs, 'need', 'Nothing left to make true. Lines you tick in What has to be true are already done.', needsAll)}
+      ${section('Threads to move', threads, 'thread', 'No threads ticked to move. Tick some in Open threads.', threadsAll)}
     </div></aside>`
+  }
+
+  // Find… hides what doesn't match without repainting, so typing keeps the caret.
+  function applyTraySearch() {
+    const tray = $('brb-tray')
+    if (!tray) return
+    const words = _trayFilter.q.toLowerCase().split(/\s+/).filter(Boolean)
+    tray.querySelectorAll('[data-chip]').forEach(chip => {
+      const text = chip.querySelector('.brb-chip-text').textContent.toLowerCase()
+      chip.hidden = !words.every(w => text.includes(w))
+    })
+    tray.querySelectorAll('.brb-tray-group').forEach(g => { g.hidden = ![...g.querySelectorAll('[data-chip]')].some(c => !c.hidden) })
   }
 
   function cardsStep() {
@@ -554,6 +592,13 @@ const BridgeBuilder = (() => {
       root.querySelectorAll('#brb-tray [data-chip]').forEach(chip => {
         chip.addEventListener('click', () => { _picked = _picked === chip.dataset.chip ? '' : chip.dataset.chip; render() })
       })
+      const topicPick = root.querySelector('[data-tray-topic]')
+      if (topicPick) topicPick.onchange = () => { _trayFilter.topic = topicPick.value; render() }
+      const only = root.querySelector('[data-tray-unplaced]')
+      if (only) only.onchange = () => { _trayFilter.unplaced = only.checked; render() }
+      const search = root.querySelector('[data-tray-search]')
+      if (search) search.addEventListener('input', () => { _trayFilter.q = search.value; applyTraySearch() })
+      applyTraySearch()
       const fold = root.querySelector('[data-tray-toggle]')
       if (fold) fold.onclick = () => { _trayShut = !_trayShut; render() }
       const putNew = $('brb-put-new')
