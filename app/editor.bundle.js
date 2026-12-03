@@ -21555,6 +21555,8 @@ ${prefix}
   function scrollTypewriter(view) {
     try {
       if (globalThis.localStorage?.getItem("quill_typewriter") !== "on") return;
+      const active = document.activeElement;
+      if (active && active !== view.dom && view.dom.contains(active)) return;
       const wrap2 = document.getElementById("editor-wrap");
       if (!wrap2) return;
       const coords = view.coordsAtPos(view.state.selection.head);
