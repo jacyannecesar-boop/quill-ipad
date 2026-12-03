@@ -21,6 +21,10 @@ const BridgeBuilder = (() => {
   let _b = null        // the bridge being edited (QuillBridge.clean shape)
   let _where = null    // QuillBridge.whereYouAre of the manuscript
   let _order = []      // every scene path in reading order, for sorting threads
+  let _acts = []       // the manuscript (get-novel-structure), for Send to… and finding sent scenes
+  let _picked = ''     // a line or thread tapped in the tray ('need:id' | 'thread:id'), to put on a card by tapping
+  let _trayShut = false // on a narrow screen the list pinned under the cards can be folded down
+  let _drag = null     // on the scenes step: { type: 'chip', key, from } or { type: 'card', id }
   let _busy = ''       // an AI helper is running: 'synopses' | 'threads' | 'cards'
   let _i = 0
   let _shown = ''      // the step on screen, so a repaint of it keeps the scroll position
@@ -45,6 +49,8 @@ const BridgeBuilder = (() => {
     ])
     _b = B().clean(saved?.ok ? saved.bridge : B().blank())
     _where = B().whereYouAre(acts)
+    _acts = acts || []
+    _picked = ''
     _order = B().scenesInOrder(acts).map(sc => sc.path)
     await Threads().load(ctx.novelPath)
     // Bridge used to keep its own thread list; it moves into the novel's threads once.
@@ -128,6 +134,7 @@ const BridgeBuilder = (() => {
     const body = $('brb-body')
     const id = STEPS[_i].id
     const keep = body.scrollTop
+    $('bridge-builder-modal').querySelector('.modal').classList.toggle('brb-wide', id === 'cards')
     body.innerHTML = `<div class="stb-kicker">Step ${_i + 1} of ${STEPS.length}</div>` + ({
       now: nowStep, threads: threadsStep, lighthouse: lighthouseStep, needs: needsStep, cards: cardsStep,
     })[id]()
@@ -353,20 +360,83 @@ const BridgeBuilder = (() => {
         <button type="button" class="btn sm" id="brb-make-cards" title="One scene card for each line that isn’t true yet">Make a scene card for each →</button></div>` : ''}`
   }
 
+  // ── Scenes to get there: cards in order, with the lines and threads each one carries ──
+  const parseKey = key => { const i = key.indexOf(':'); return { kind: key.slice(0, i), id: key.slice(i + 1) } }
+  const needText = id => _b.needs.find(n => n.id === id)?.text || ''
+  const threadText = id => Threads().get(id)?.text || ''
+  const itemText = key => { const { kind, id } = parseKey(key); return kind === 'thread' ? threadText(id) : needText(id) }
+  const scenes = n => `${n} scene${n === 1 ? '' : 's'}`
+
+  function sendOptions(label) {
+    return `<option value="">${esc(label)}</option><option value="unsorted">Unsorted</option>
+      ${B().destinations(_acts).map(d => `<optgroup label="${esc(d.act || 'Chapters')}">
+        ${d.chapters.map(ch => `<option value="ch:${esc(ch.path)}">${esc(ch.title)}</option>`).join('')}
+        <option value="new:${esc(d.actPath)}">+ New chapter${d.act ? ` in ${esc(d.act)}` : ''}</option></optgroup>`).join('')}`
+  }
+
+  function trayStep() {
+    const used = B().uses(_b)
+    const chip = (kind, item, count) => {
+      const key = B().keyOf(kind, item.id)
+      return `<div class="brb-chip brb-chip-${kind}${count ? '' : ' unplaced'}${_picked === key ? ' picked' : ''}" draggable="true" data-chip="${esc(key)}" data-from=""
+        title="Drag onto the scene where this happens, or tap it and then tap a scene">
+        <span class="brb-chip-text">${esc(item.text)}</span><span class="brb-chip-count">${count ? scenes(count) : 'no scene yet'}</span></div>`
+    }
+    const section = (title, secs, kind, empty) => {
+      const named = secs.some(x => x.group)
+      return `<div class="brb-tray-section"><h5>${title}</h5>${secs.length ? secs.map(x => `
+        ${named ? `<div class="brb-tray-topic">${esc(x.group ? (x.group.name.trim() || 'Untitled topic') : 'No topic')}</div>` : ''}
+        ${x.items.map(item => chip(kind, item, used[kind][item.id] || 0)).join('')}`).join('') : `<p class="brb-tray-hint">${empty}</p>`}</div>`
+    }
+    const needs = B().needSections(_b).map(x => ({ group: x.group, items: x.needs.filter(n => !n.done && filled(n.text)) })).filter(x => x.items.length)
+    const threads = B().threadSections(_b, openThreads())
+      .map(x => ({ group: x.group, items: x.threads.filter(t => _b.advance.includes(t.id) && filled(t.text)) })).filter(x => x.items.length)
+    const left = [...needs, ...threads].flatMap(x => x.items).filter(item => !(used.need[item.id] || used.thread[item.id])).length
+    return `<aside class="brb-tray${_trayShut ? ' shut' : ''}" id="brb-tray">
+      <button type="button" class="brb-tray-toggle" data-tray-toggle aria-expanded="${!_trayShut}">${_trayShut ? '▸' : '▾'} To place${left ? ` · ${left} not in a scene yet` : ''}</button>
+      <div class="brb-tray-body">
+      <p class="brb-tray-hint">Drag each onto the scene where it happens. Dashed ones aren’t in a scene yet.</p>
+      ${section('Has to be true', needs, 'need', 'Nothing left to make true. Lines you tick in What has to be true are already done.')}
+      ${section('Threads to move', threads, 'thread', 'No threads ticked to move. Tick some in Open threads.')}
+    </div></aside>`
+  }
+
   function cardsStep() {
-    const chain = B().chain(_b.cards.filter(c => c.needId !== 'lighthouse'))
-    const linked = Object.fromEntries(chain.map(c => [c.id, c.linked]))
-    const advancing = openThreads().filter(t => _b.advance.includes(t.id) && filled(t.text))
-    const needText = id => _b.needs.find(n => n.id === id)?.text || ''
-    const cards = _b.cards.filter(c => c.needId !== 'lighthouse')
+    const cards = B().gapCards(_b)
+    const linked = Object.fromEntries(B().chain(cards).map(c => [c.id, c.linked]))
+    const picked = _picked ? itemText(_picked) : ''
+    const short = t => t.length > 40 ? t.slice(0, 38).trimEnd() + '…' : t
+    const onCard = (card, kind, id) => {
+      const text = kind === 'thread' ? threadText(id) : needText(id)
+      if (!filled(text)) return ''
+      return `<span class="brb-chip brb-chip-${kind} on-card" draggable="true" data-chip="${esc(B().keyOf(kind, id))}" data-from="${esc(card.id)}" title="Drag to another scene, or back to the list">
+        <span class="brb-chip-text">${esc(text)}</span><button type="button" class="brb-chip-x" data-unplace title="Take off this scene" aria-label="Take off this scene">×</button></span>`
+    }
+    const places = card => {
+      const needs = (card.needIds || []).map(id => onCard(card, 'need', id)).filter(Boolean)
+      const threads = (card.threadIds || []).map(id => onCard(card, 'thread', id)).filter(Boolean)
+      return `<div class="brb-card-places">
+        ${needs.length ? `<div class="brb-places-row"><span class="sb-label">Makes true</span>${needs.join('')}</div>` : ''}
+        ${threads.length ? `<div class="brb-places-row"><span class="sb-label">Moves</span>${threads.join('')}</div>` : ''}
+        ${needs.length || threads.length ? '' : '<div class="brb-places-empty">Drag what this scene makes true, and the threads it moves, here.</div>'}
+        ${picked ? `<button type="button" class="brb-put" data-put>+ Put “${esc(short(picked))}” here</button>` : ''}
+      </div>`
+    }
+    const where = c => {
+      const at = B().locate(_acts, c)
+      return { path: at?.path || c.sentPath, label: at ? `In ${at.chapter}` : 'In Unsorted' }
+    }
     return `<h4>Scenes to get there</h4>
-      <p class="stb-intro">One card per scene, in order. Write each as <b>because</b> (what the last scene caused) and <b>so</b> (what happens now). If a card only says “and then”, the chain is broken there. Pick an outcome: a scene that ends <i>yes, but…</i> or <i>no, and…</i> keeps the middle moving.</p>
-      ${advancing.length ? `<div class="stb-recall"><span class="sb-label">Threads to move</span>${advancing.map(t => `<div>${esc(t.text)}</div>`).join('')}</div>` : ''}
+      <p class="stb-intro">One card per scene, in order. Drag each thing that has to be true, and each thread, onto the scene where it happens: a scene can do several, and a thread can move in more than one. Write each scene as <b>because</b> (what the last scene caused) and <b>so</b> (what happens now). A scene that ends <i>yes, but…</i> or <i>no, and…</i> keeps the middle moving.</p>
+      <div class="brb-board" id="brb-board">
+      ${trayStep()}
+      <div class="brb-board-cards">
       <div class="brb-cards" id="brb-cards">
-        ${cards.map((c, i) => `<div class="brb-card${linked[c.id] ? '' : ' brb-unlinked'}" data-card="${esc(c.id)}">
+        ${cards.map((c, i) => `<div class="brb-card dnd-y${linked[c.id] ? '' : ' brb-unlinked'}" data-card="${esc(c.id)}">
           <div class="brb-card-head">
+            <span class="dnd-handle brb-grip brb-card-grip" draggable="true" data-card-grip title="Drag to put this scene somewhere else in the order" aria-hidden="true">⠿</span>
             <span class="brb-card-num">${i + 1}</span>
-            ${c.needId && needText(c.needId) ? `<span class="brb-card-need">So that: ${esc(needText(c.needId))}</span>` : '<span class="brb-card-need"></span>'}
+            <span class="brb-card-need"></span>
             <button type="button" class="brb-move" data-move="-1" title="Move up" aria-label="Move up"${i === 0 ? ' disabled' : ''}>↑</button>
             <button type="button" class="brb-move" data-move="1" title="Move down" aria-label="Move down"${i === cards.length - 1 ? ' disabled' : ''}>↓</button>
             <button type="button" class="brb-del" data-del title="Remove" aria-label="Remove">×</button>
@@ -374,23 +444,27 @@ const BridgeBuilder = (() => {
           <label class="sb-field"><span class="sb-label">Because…</span>${area('data-because', c.because, 1, i === 0 ? 'What the last scene you wrote set off' : 'What the scene before caused')}</label>
           <label class="sb-field"><span class="sb-label">So…</span>${area('data-then', c.then, 2, 'What happens in this scene')}</label>
           ${linked[c.id] ? '' : '<p class="brb-warn">No “because” yet: what makes this scene happen?</p>'}
+          ${places(c)}
           <div class="sb-chips brb-outcomes">${B().OUTCOMES.map(o => `<button type="button" class="sb-chip${c.outcome === o ? ' on' : ''}" data-outcome="${esc(o)}">${esc(o)}</button>`).join('')}</div>
           <details class="brb-pressure"${c.pressure ? ' open' : ''}><summary>Stuck on this one? Add pressure</summary>
             <div class="sb-chips">${B().PRESSURES.map(p => `<button type="button" class="sb-chip${c.pressure === p.id ? ' on' : ''}" data-pressure="${p.id}">${esc(p.label)}</button>`).join('')}</div>
             ${c.pressure ? `<p class="stb-hint brb-pressure-q">${esc(B().PRESSURES.find(p => p.id === c.pressure).q)}</p>` : ''}
           </details>
           <div class="brb-send-row">${c.sentPath
-            ? `<span class="brb-sent">In Unsorted · <button type="button" class="brb-link" data-plan="${esc(c.sentPath)}">Plan it →</button></span>`
-            : `<button type="button" class="btn sm" data-send${filled(c.then) ? '' : ' disabled'}>Send to Unsorted</button>`}</div>
+            ? `<span class="brb-sent">${esc(where(c).label)} · <button type="button" class="brb-link" data-plan="${esc(where(c).path)}">Plan it →</button></span>`
+            : `<select class="brb-send-to" data-send-to aria-label="Send this scene to"${filled(c.then) ? '' : ' disabled'} title="${filled(c.then) ? 'Make this a scene in Unsorted or a chapter' : 'Write what happens first'}">${sendOptions('Send to…')}</select>`}</div>
         </div>`).join('')}
       </div>
+      <div class="brb-newcard-drop" id="brb-newcard-drop">Drop here for a new scene</div>
       <div class="brb-actions">
         <button type="button" class="brb-add" id="brb-add-card">+ Scene</button>
+        ${picked ? `<button type="button" class="brb-add" id="brb-put-new">+ New scene with “${esc(short(picked))}”</button>` : ''}
         <button type="button" class="brb-add" id="brb-ai-cards"${_busy ? ' disabled' : ''} title="AI suggests scenes from your last scenes, threads and lighthouse. You choose which to keep.">${_busy === 'cards' ? 'Thinking…' : 'Suggest scenes with AI'}</button>
       </div>
       ${filled(_b.lighthouse.text) ? `<div class="brb-card brb-lighthouse-card"><span class="sb-label">Then the lighthouse</span><div>${esc(_b.lighthouse.text)}</div></div>` : ''}
       ${cards.filter(c => !c.sentPath && filled(c.then)).length > 1 ? `<div class="stb-focus-foot"><span></span>
-        <button type="button" class="btn sm" id="brb-send-all">Send all to Unsorted</button></div>` : ''}`
+        <select class="brb-send-to" id="brb-send-all" aria-label="Send all the scenes to">${sendOptions('Send all to…')}</select></div>` : ''}
+      </div></div>`
   }
 
   function autosize(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px' }
@@ -450,26 +524,44 @@ const BridgeBuilder = (() => {
         const card = _b.cards.find(c => c.id === row.dataset.card)
         row.querySelector('[data-because]').addEventListener('input', e => {
           card.because = e.target.value; changed()
-          row.classList.toggle('brb-unlinked', _b.cards.filter(c => c.needId !== 'lighthouse').indexOf(card) > 0 && !filled(card.because))
+          row.classList.toggle('brb-unlinked', B().gapCards(_b).indexOf(card) > 0 && !filled(card.because))
         })
         row.querySelector('[data-then]').addEventListener('input', e => {
           card.then = e.target.value; changed(); refreshRail()
-          const send = row.querySelector('[data-send]')
+          const send = row.querySelector('[data-send-to]')
           if (send) send.disabled = !filled(card.then)
         })
         row.querySelectorAll('[data-outcome]').forEach(btn => { btn.onclick = () => { card.outcome = card.outcome === btn.dataset.outcome ? '' : btn.dataset.outcome; changed(); render() } })
         row.querySelectorAll('[data-pressure]').forEach(btn => { btn.onclick = () => { card.pressure = card.pressure === btn.dataset.pressure ? '' : btn.dataset.pressure; changed(); render() } })
         row.querySelectorAll('[data-move]').forEach(btn => { btn.onclick = () => moveCard(card, Number(btn.dataset.move)) })
         row.querySelector('[data-del]').onclick = () => {
-          if ((filled(card.because) || filled(card.then)) && !confirm('Remove this scene card?')) return
+          if ((filled(card.because) || filled(card.then) || card.needIds.length || card.threadIds.length) && !confirm('Remove this scene card?')) return
           _b.cards = _b.cards.filter(c => c !== card); changed(); render()
         }
-        const send = row.querySelector('[data-send]')
-        if (send) send.onclick = () => sendCards([card])
+        row.querySelectorAll('[data-unplace]').forEach(btn => {
+          btn.onclick = () => {
+            const chip = btn.closest('[data-chip]')
+            _b.cards = B().unplace(_b, { ...parseKey(chip.dataset.chip), from: card.id })
+            changed(); render()
+          }
+        })
+        const put = row.querySelector('[data-put]')
+        if (put) put.onclick = () => { putPicked(card.id) }
+        const send = row.querySelector('[data-send-to]')
+        if (send) send.onchange = () => { const to = send.value; send.value = ''; if (to) sendCards([card], to) }
       })
-      $('brb-add-card').onclick = () => { _b.cards.push(blankCard()); changed(); render(); focusLast('[data-then]') }
+      // Tap a line or thread in the tray, then tap + Put here on a scene: for when dragging is awkward.
+      root.querySelectorAll('#brb-tray [data-chip]').forEach(chip => {
+        chip.addEventListener('click', () => { _picked = _picked === chip.dataset.chip ? '' : chip.dataset.chip; render() })
+      })
+      const fold = root.querySelector('[data-tray-toggle]')
+      if (fold) fold.onclick = () => { _trayShut = !_trayShut; render() }
+      const putNew = $('brb-put-new')
+      if (putNew) putNew.onclick = () => { const card = addCard(); putPicked(card.id) }
+      bindBoard()
+      $('brb-add-card').onclick = () => { addCard(); changed(); render(); focusLast('[data-then]') }
       $('brb-ai-cards').onclick = () => withBusy('cards', async () => {
-        const gap = _b.cards.filter(c => c.needId !== 'lighthouse')
+        const gap = B().gapCards(_b)
         const kept = await DraftAI.bridgeCards({
           novelPath: _ctx.novelPath,
           recentPaths: _where.recent.map(sc => sc.path),
@@ -485,8 +577,95 @@ const BridgeBuilder = (() => {
         changed()
       })
       const all = $('brb-send-all')
-      if (all) all.onclick = () => sendCards(_b.cards.filter(c => c.needId !== 'lighthouse' && !c.sentPath && filled(c.then)))
+      if (all) all.onchange = () => {
+        const to = all.value
+        all.value = ''
+        if (to) sendCards(B().gapCards(_b).filter(c => !c.sentPath && filled(c.then)), to)
+      }
     }
+  }
+
+  function putPicked(cardId) {
+    if (!_picked) return
+    _b.cards = B().place(_b, { ...parseKey(_picked), to: cardId })
+    _picked = ''
+    changed(); render()
+  }
+
+  // Dragging on the scenes step. A line or thread (a chip) goes from the tray onto a card (it
+  // stays in the tray, counted), from card to card (it moves), back onto the tray (it comes off
+  // the card), or onto "Drop here for a new scene". A card dragged by ⠿ changes the order.
+  function bindBoard() {
+    const board = $('brb-board')
+    if (!board) return
+    const MIME = 'application/x-quill-bridge-scene'
+    const clear = () => board.querySelectorAll('.drag-over, .dnd-before, .dnd-after').forEach(el => el.classList.remove('drag-over', 'dnd-before', 'dnd-after'))
+    const ids = () => [...board.querySelectorAll('#brb-cards > [data-card]')].map(el => el.dataset.card)
+    const spot = e => {
+      const el = e.target instanceof Element ? e.target : null
+      if (!el || !_drag) return null
+      const card = el.closest('#brb-cards > [data-card]')
+      if (_drag.type === 'chip') {
+        if (card) return card.dataset.card === _drag.from ? null : { el: card, mark: 'drag-over', to: card.dataset.card }
+        const fresh = el.closest('#brb-newcard-drop')
+        if (fresh) return { el: fresh, mark: 'drag-over', fresh: true }
+        const tray = el.closest('#brb-tray')
+        return tray && _drag.from ? { el: tray, mark: 'drag-over', tray: true } : null
+      }
+      if (!card || card.dataset.card === _drag.id) return null
+      const r = card.getBoundingClientRect()
+      const after = e.clientY > r.top + r.height / 2
+      const list = ids()
+      const before = after ? (list[list.indexOf(card.dataset.card) + 1] || '') : card.dataset.card
+      return before === _drag.id ? null : { el: card, mark: after ? 'dnd-after' : 'dnd-before', before }
+    }
+    board.addEventListener('dragstart', e => {
+      const el = e.target instanceof Element ? e.target : null
+      const chip = el?.closest('[data-chip]')
+      const grip = el?.closest('[data-card-grip]')
+      if (!chip && !grip) return
+      const source = chip || grip.closest('[data-card]')
+      _drag = chip ? { type: 'chip', key: chip.dataset.chip, from: chip.dataset.from || '' } : { type: 'card', id: source.dataset.card }
+      e.dataTransfer.effectAllowed = _drag.type === 'chip' && !_drag.from ? 'copy' : 'move'
+      try { e.dataTransfer.setData(MIME, chip ? chip.dataset.chip : source.dataset.card) } catch {}
+      try { if (grip) e.dataTransfer.setDragImage?.(source, 16, 16) } catch {}
+      if (chip) board.classList.add('dragging-chip')
+      setTimeout(() => source.classList.add('dnd-dragging'), 0)
+    })
+    board.addEventListener('dragover', e => {
+      const at = spot(e)
+      if (!at) { clear(); return }
+      e.preventDefault()
+      e.dataTransfer.dropEffect = e.dataTransfer.effectAllowed === 'copy' ? 'copy' : 'move'
+      if (at.el.classList.contains(at.mark)) return
+      clear()
+      at.el.classList.add(at.mark)
+    })
+    board.addEventListener('dragleave', e => { if (!board.contains(e.relatedTarget)) clear() })
+    board.addEventListener('drop', e => {
+      const at = spot(e)
+      const drag = _drag
+      clear()
+      if (!at || !drag) return
+      e.preventDefault()
+      if (drag.type === 'card') _b.cards = B().moveCard(_b, drag.id, at.before)
+      else {
+        const item = parseKey(drag.key)
+        if (at.tray) _b.cards = B().unplace(_b, { ...item, from: drag.from })
+        else {
+          const to = at.fresh ? addCard().id : at.to
+          _b.cards = B().place(_b, { ...item, to, from: drag.from })
+        }
+      }
+      _drag = null
+      changed(); render()
+    })
+    board.addEventListener('dragend', () => {
+      _drag = null
+      clear()
+      board.classList.remove('dragging-chip')
+      board.querySelectorAll('.dnd-dragging').forEach(el => el.classList.remove('dnd-dragging'))
+    })
   }
 
   // "What has to be true": lines, their topics, and dragging between them.
@@ -560,42 +739,59 @@ const BridgeBuilder = (() => {
     })
   }
 
-  const blankCard = (patch = {}) => ({ id: newId(), because: '', then: '', outcome: '', pressure: '', needId: '', sentPath: '', ...patch })
+  const blankCard = (patch = {}) => ({ id: newId(), because: '', then: '', outcome: '', pressure: '', needId: '', needIds: [], threadIds: [], sentPath: '', sentId: '', ...patch })
+  // A new scene card goes after the others, ahead of the lighthouse's.
+  function addCard(patch) {
+    const card = blankCard(patch)
+    _b.cards = [...B().gapCards(_b), card, ..._b.cards.filter(c => c.needId === 'lighthouse')]
+    return card
+  }
   function focusLast(selector) {
     const all = $('brb-body').querySelectorAll(selector)
     all[all.length - 1]?.focus()
   }
 
-  // One card per line that isn't true yet and has no card already.
+  // One card per line that isn't true yet and isn't on a scene already. Lines can then be
+  // dragged together onto one scene.
   function makeCards() {
-    const carded = new Set(_b.cards.map(c => c.needId))
+    const placed = new Set(B().gapCards(_b).flatMap(c => c.needIds))
     for (const need of B().needsInOrder(_b)) {
-      if (need.done || !filled(need.text) || carded.has(need.id)) continue
-      _b.cards.push(blankCard({ needId: need.id }))
+      if (need.done || !filled(need.text) || placed.has(need.id)) continue
+      addCard({ needIds: [need.id] })
     }
     changed()
   }
 
   function moveCard(card, by) {
-    const cards = _b.cards.filter(c => c.needId !== 'lighthouse')
+    const cards = B().gapCards(_b)
     const i = cards.indexOf(card), j = i + by
     if (j < 0 || j >= cards.length) return
-    ;[cards[i], cards[j]] = [cards[j], cards[i]]
-    _b.cards = [...cards, ..._b.cards.filter(c => c.needId === 'lighthouse')]
+    _b.cards = B().moveCard(_b, card.id, by < 0 ? cards[j].id : (cards[j + 1]?.id || ''))
     changed(); render()
   }
 
-  // ── Sending to Unsorted ─────────────────────────────────────
-  async function sendCards(cards) {
-    const ordered = _b.cards.filter(c => c.needId !== 'lighthouse')
+  // ── Sending to Unsorted or a chapter ────────────────────────
+  // `to` is 'unsorted', 'ch:<chapter path>' or 'new:<act path>' (a chapter made now, named by the
+  // writer). Scenes go at the end of the chapter, in card order.
+  async function sendCards(cards, to = 'unsorted') {
+    if (!cards.length) return
+    let chapterPath = ''
+    if (to.startsWith('ch:')) chapterPath = to.slice(3)
+    else if (to.startsWith('new:')) {
+      chapterPath = await _ctx.newChapter?.(to.slice(4)).catch(() => '') || ''
+      if (!chapterPath) { render(); return }
+    }
+    const ordered = B().gapCards(_b)
     for (const card of cards) {
       const n = ordered.indexOf(card) + 1
-      const made = await _ctx.sendScene({ title: B().sceneTitle(card, n), synopsis: B().synopsis(card) })
+      const made = await _ctx.sendScene({ title: B().sceneTitle(card, n), synopsis: B().synopsis(card), chapterPath })
         .catch(error => ({ ok: false, error: error.message }))
       if (!made?.ok) { alert(made?.error || 'Couldn’t make the scene.'); break }
       card.sentPath = made.path
+      card.sentId = made.sceneId || ''
       changed()
     }
+    _acts = await window.quill.getNovelStructure(_ctx.novelPath).catch(() => _acts) || _acts
     await flush()
     render()
   }

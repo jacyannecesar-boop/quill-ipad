@@ -2255,14 +2255,33 @@ const Landing = (() => {
       structure: _structure,
       beats: _meta.beats || {},
       goal: parseInt(_meta.project_word_goal || '0', 10) || 0,
-      sendScene: async ({ title, synopsis, beatId }) => {
-        const made = await window.quill.ensureUnsortedFolder(novelPath)
-        if (!made?.ok) return { ok: false, error: made?.error || 'Could not make the Unsorted folder.' }
-        const scene = await outlinerCreateScene(made.path, title)
+      // Into a chapter (at its end) when one is given, otherwise into Unsorted.
+      sendScene: async ({ title, synopsis, beatId, chapterPath }) => {
+        let folder = chapterPath
+        if (!folder) {
+          const made = await window.quill.ensureUnsortedFolder(novelPath)
+          if (!made?.ok) return { ok: false, error: made?.error || 'Could not make the Unsorted folder.' }
+          folder = made.path
+        }
+        const scene = await outlinerCreateScene(folder, title)
         if (!scene?.path) return { ok: false, error: 'Could not make the scene.' }
         await window.quill.updateSceneMeta({ rel: scene.path, synopsis, ...(beatId ? { beats: [beatId] } : {}) })
         Tree.refresh()
-        return { ok: true, path: scene.path }
+        return { ok: true, path: scene.path, sceneId: scene.scene_id || '' }
+      },
+      // A new chapter at the end of an act (or of a novel without acts), named by the writer.
+      newChapter: async parent => {
+        const fallback = await window.quill.suggestName({ parent, kind: 'chapter' }).catch(() => '')
+        while (true) {
+          const name = await Tree.askName({ heading: 'New chapter', fallback })
+          if (name === null) return ''
+          const result = await window.quill.newFolder(name
+            ? { parent, name, folder_type: 'novel' }
+            : { parent, name: '', folder_type: 'novel', auto_name: true })
+          if (result?.ok === false) { alert(result.error); continue }
+          Tree.refresh()
+          return result?.path || ''
+        }
       },
       // The scene may have been dragged into a chapter since it was sent.
       pov: _meta.pov || '',

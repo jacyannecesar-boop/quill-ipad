@@ -20,6 +20,7 @@ const SceneBuilder = (() => {
   let _story = { templateKey: 'generic', beats: {}, foundation: {} }   // the novel's structure, for step 1
   let _serves = []    // structure beat ids this scene serves (scene_beats frontmatter)
   let _caseItems = [] // clues, stops, rules and reveals assigned to this scene
+  let _bridgeItems = [] // from Bridge: [{ kind: 'need' | 'thread', text }] this scene was planned to do
   let _brief = null
   let _beats = []
   let _title = ''
@@ -71,6 +72,23 @@ const SceneBuilder = (() => {
       { id: uid(), title: 'Turn', note: '', by: '', done: false },
       { id: uid(), title: 'New state', note: '', by: '', done: false },
     ]
+  }
+
+  // The Bridge card this scene was sent from (found by scene_id, so a scene moved out of
+  // Unsorted still matches): what it has to make true and the threads it moves.
+  async function bridgeItemsFor(novelPath, scenePath, sceneId) {
+    const [saved, threads] = await Promise.all([
+      window.quill.getBridge?.(novelPath).catch(() => null),
+      window.quill.getThreads?.(novelPath).catch(() => null),
+    ])
+    const bridge = saved?.ok ? saved.bridge : null
+    const card = (bridge?.cards || []).find(c => c.needId !== 'lighthouse'
+      && ((sceneId && c.sentId === sceneId) || c.sentPath === scenePath))
+    if (!card) return []
+    const needs = (card.needIds || []).map(id => bridge.needs.find(n => n.id === id)?.text)
+    const open = (card.threadIds || []).map(id => (threads?.threads || []).find(t => t.id === id)?.text)
+    return [...needs.map(text => ({ kind: 'need', text })), ...open.map(text => ({ kind: 'thread', text }))]
+      .filter(item => String(item.text || '').trim())
   }
 
   function caseItemsFor(cases, sceneId) {
@@ -142,6 +160,7 @@ const SceneBuilder = (() => {
     }
     _serves = []
     _caseItems = []
+    _bridgeItems = []
 
     if (ctx.scenePath) {
       const [brief, outline, file] = await Promise.all([
@@ -162,6 +181,7 @@ const SceneBuilder = (() => {
       _synopsis = file.meta?.scene_synopsis || ''
       _synopsisTouched = !!_synopsis
       _caseItems = caseItemsFor(cases?.ok ? cases.cases : [], file.meta?.scene_id)
+      _bridgeItems = await bridgeItemsFor(ctx.novelPath, ctx.scenePath, file.meta?.scene_id)
     } else {
       const saved = await window.quill.getScenePlanDraft({ novelRel: ctx.novelPath, chapterRel: ctx.chapterPath }).catch(() => null)
       const draft = saved?.ok ? saved.plan : null
@@ -278,7 +298,7 @@ const SceneBuilder = (() => {
   function stepState(i) {
     const tests = [
       [has(_brief.freewrite), has(_brief.freewrite)],
-      [has(_brief.progress) || has(_brief.prev.question) || _serves.length || _caseItems.length,
+      [has(_brief.progress) || has(_brief.prev.question) || _serves.length || _caseItems.length || _bridgeItems.length,
         has(_brief.progress) && (has(_brief.prev.question) || _serves.length || _caseItems.length)],
       [_brief.cast.length || has(_brief.setting), _brief.cast.length > 0 && has(_brief.pov) && has(_brief.setting)],
       [_brief.cast.some(c => has(c.want) || has(c.obstacle)), _brief.cast.length > 0 && _brief.cast.every(c => has(c.want) && has(c.obstacle))],
@@ -726,7 +746,11 @@ const SceneBuilder = (() => {
           ${item.note ? `<em>${esc(item.note)}</em>` : ''}</div>
           <button type="button" class="btn" data-case-beat="${esc(item.ref)}"${added ? ' disabled' : ''}>${added ? 'Added' : 'Add as beat'}</button></div>`
       }).join('')}</div>` : ''
-    return `${obligations}
+    const fromBridge = _bridgeItems.length ? `<div class="sb-case-obligations sb-bridge-plan">
+      <span class="sb-label">From Bridge: what this scene has to do</span>
+      ${_bridgeItems.map(item => `<div class="sb-case-obligation"><div><b>${item.kind === 'thread' ? 'Moves' : 'Makes true'}</b><span>${esc(item.text)}</span></div></div>`).join('')}
+      </div>` : ''
+    return `${fromBridge}${obligations}
       ${field('What must move in this scene?', 'progress',
         { placeholder: threads ? `You said: ${threads}` : 'A clue found, trust gained or lost, ground covered…' })}
       <details class="sb-deepen"${_serves.length || has(_brief.prev.question) || has(_brief.prev.expectation) ? ' open' : ''}>

@@ -212,6 +212,52 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:p
 .brb-pressure .sb-chips { margin-top:6px; }
 .brb-pressure-q { margin-top:8px; color:var(--text); }
 .brb-lighthouse-card { border-color:var(--accent); margin-top:10px; font-size:var(--fs-md); line-height:1.5; }
+.modal.scene-builder.brb-wide { width:min(1240px,96vw); }
+/* The name prompt (a chapter made from Bridge's Send to…) opens over the builders. */
+#name-modal { z-index:301; }
+/* Scenes to get there: the lines and threads to place beside the cards in order. */
+.brb-board { display:grid; grid-template-columns:minmax(210px,290px) minmax(0,1fr); gap:18px; align-items:start; }
+.brb-tray { position:sticky; top:0; max-height:calc(86vh - 200px); overflow-y:auto; border:1px solid var(--border); border-radius:var(--r); background:var(--surface2); padding:10px; }
+.brb-tray.drag-over { outline:1px dashed var(--accent); background:var(--adim); }
+.brb-tray h5 { margin:10px 0 6px; font:500 var(--fs-sm) var(--ui); color:var(--text); }
+.brb-tray-section:first-of-type h5 { margin-top:4px; }
+.brb-tray-topic { font-size:var(--fs-xs); text-transform:uppercase; letter-spacing:.06em; color:var(--subtle); margin:8px 0 4px; }
+.brb-tray-hint { font-size:var(--fs-xs); color:var(--subtle); line-height:1.45; margin:0 0 6px; }
+.brb-chip { display:flex; align-items:flex-start; gap:6px; padding:5px 8px; margin:0 0 5px; border:1px solid var(--border); border-radius:var(--r); background:var(--bg); font:var(--fs-sm)/1.4 var(--ui); color:var(--text); cursor:grab; -webkit-user-select:none; user-select:none; }
+.brb-chip::before { flex-shrink:0; color:var(--accent); font-size:var(--fs-xs); line-height:1.7; }
+.brb-chip-need::before { content:"✓"; }
+.brb-chip-thread::before { content:"↻"; }
+.brb-chip-text { flex:1; min-width:0; overflow-wrap:anywhere; }
+.brb-chip-count { font-size:var(--fs-xs); color:var(--subtle); white-space:nowrap; line-height:1.7; }
+.brb-chip.unplaced { border-style:dashed; border-color:var(--accent); }
+.brb-chip.unplaced .brb-chip-count { color:var(--accent); }
+.brb-chip.picked { background:var(--adim); border-color:var(--accent); border-style:solid; }
+.brb-chip.dnd-dragging, .brb-card.dnd-dragging { opacity:.4; }
+.brb-card-places { margin:0 0 8px; }
+.brb-places-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; margin:0 0 4px; }
+.brb-places-row .sb-label { margin:0 2px 0 0; }
+.brb-chip.on-card { display:inline-flex; margin:0; padding:2px 2px 2px 8px; max-width:100%; }
+.brb-chip-x { border:0; background:none; color:var(--subtle); font:var(--fs-md) var(--ui); padding:0 5px; cursor:pointer; border-radius:var(--r); }
+.brb-chip-x:hover { color:var(--accent); background:var(--surface2); }
+.brb-places-empty { font-size:var(--fs-sm); color:var(--subtle); border:1px dashed var(--border); border-radius:var(--r); padding:6px 8px; }
+.brb-put { display:block; margin-top:6px; border:1px solid var(--accent); background:var(--adim); color:var(--accent); border-radius:var(--r); padding:4px 10px; font:var(--fs-sm) var(--ui); cursor:pointer; }
+.brb-card.drag-over { outline:2px dashed var(--accent); background:var(--adim); }
+.brb-card-grip { padding:0 4px 0 0; }
+.brb-newcard-drop { display:none; margin:0 0 8px; border:1px dashed var(--accent); border-radius:var(--r); padding:14px; text-align:center; color:var(--accent); font-size:var(--fs-sm); }
+.brb-board.dragging-chip .brb-newcard-drop { display:block; }
+.brb-newcard-drop.drag-over { background:var(--adim); }
+.brb-send-to { font:var(--fs-sm) var(--ui); padding:4px 6px; border:1px solid var(--border); border-radius:var(--r); background:var(--bg); color:var(--text); max-width:100%; }
+.brb-send-to:disabled { opacity:.5; }
+.brb-tray-toggle { display:none; width:100%; text-align:left; border:0; background:none; padding:2px 0 6px; font:500 var(--fs-sm) var(--ui); color:var(--accent); cursor:pointer; }
+/* Narrow (an iPad upright, a phone): the list sits under the cards and stays at the bottom while they scroll. */
+.bridge-builder .sb-body { container-type:inline-size; }
+@container (max-width:640px) {
+  .brb-board { grid-template-columns:minmax(0,1fr); }
+  .brb-tray { order:2; position:sticky; top:auto; bottom:0; z-index:2; max-height:34vh; box-shadow:var(--shadow-2); }
+  .brb-tray-toggle { display:block; }
+  .brb-tray.shut .brb-tray-body { display:none; }
+}
+.sb-body select.brb-send-to { width:auto; }
 .outline-bridge { display:block; border:1px solid var(--border); border-radius:var(--r-pill); background:none; padding:4px 12px; margin:0 0 10px; font:var(--fs-sm) var(--ui); color:var(--accent); cursor:pointer; }
 .outline-bridge:hover { border-color:var(--accent); background:var(--adim); }
 .outline .story-beat.bridge-target { background:var(--adim); }

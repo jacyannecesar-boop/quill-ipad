@@ -6698,6 +6698,7 @@ ${raw}` : raw;
         const id = () => Math.random().toString(36).slice(2, 10);
         const text = (value, max2 = 4e3) => typeof value === "string" ? value.slice(0, max2) : "";
         const safeId = (value) => typeof value === "string" && /^[\w-]{1,64}$/.test(value) ? value : id();
+        const ids = (value) => [...new Set((Array.isArray(value) ? value : []).filter((x2) => typeof x2 === "string" && /^[\w-]{1,64}$/.test(x2)))];
         const list2 = (value, max2) => Array.isArray(value) ? value.slice(0, max2).filter((x2) => x2 && typeof x2 === "object") : [];
         function blank() {
           return { version: 1, now: {}, advance: [], threadGroups: [], threadTopics: {}, threads: [], lighthouse: { kind: "", beatId: "", text: "" }, needGroups: [], needs: [], cards: [], updated: "" };
@@ -6728,15 +6729,24 @@ ${raw}` : raw;
             },
             needGroups,
             needs: list2(b.needs, 200).map((n) => ({ id: safeId(n.id), text: text(n.text, 1e3), done: n.done === true, group: groupIds.has(n.group) ? n.group : "" })),
-            cards: list2(b.cards, 100).map((c) => ({
-              id: safeId(c.id),
-              because: text(c.because, 2e3),
-              then: text(c.then, 2e3),
-              outcome: OUTCOMES.includes(c.outcome) ? c.outcome : "",
-              pressure: PRESSURES.some((p) => p.id === c.pressure) ? c.pressure : "",
-              needId: typeof c.needId === "string" ? c.needId.slice(0, 64) : "",
-              sentPath: typeof c.sentPath === "string" ? c.sentPath.slice(0, 1e3) : ""
-            })),
+            cards: list2(b.cards, 100).map((c) => {
+              const needId = typeof c.needId === "string" ? c.needId.slice(0, 64) : "";
+              const needIds = ids(c.needIds);
+              if (needId && needId !== "lighthouse" && !needIds.includes(needId)) needIds.unshift(needId);
+              return {
+                id: safeId(c.id),
+                because: text(c.because, 2e3),
+                then: text(c.then, 2e3),
+                outcome: OUTCOMES.includes(c.outcome) ? c.outcome : "",
+                pressure: PRESSURES.some((p) => p.id === c.pressure) ? c.pressure : "",
+                needId: needId === "lighthouse" ? "lighthouse" : "",
+                needIds: needId === "lighthouse" ? [] : needIds.slice(0, 50),
+                threadIds: needId === "lighthouse" ? [] : ids(c.threadIds).slice(0, 50),
+                sentPath: typeof c.sentPath === "string" ? c.sentPath.slice(0, 1e3) : "",
+                // The sent scene's scene_id, so it is still found after it is moved to a chapter.
+                sentId: typeof c.sentId === "string" ? c.sentId.slice(0, 64) : ""
+              };
+            }),
             updated: text(b.updated, 40)
           };
         }
@@ -6853,6 +6863,54 @@ ${raw}` : raw;
           const short = kept2.join(" ");
           return short.charAt(0).toUpperCase() + short.slice(1);
         }
+        const isGap = (card) => card.needId !== "lighthouse";
+        const gapCards = (bridge) => (bridge?.cards || []).filter(isGap);
+        const keyOf = (kind, id2) => `${kind}:${id2}`;
+        const field = (kind) => kind === "thread" ? "threadIds" : "needIds";
+        function uses(bridge) {
+          const out = { need: {}, thread: {} };
+          for (const card of gapCards(bridge)) {
+            for (const id2 of card.needIds || []) out.need[id2] = (out.need[id2] || 0) + 1;
+            for (const id2 of card.threadIds || []) out.thread[id2] = (out.thread[id2] || 0) + 1;
+          }
+          return out;
+        }
+        function place2(bridge, { kind, id: id2, to, from = "" }) {
+          const key = field(kind);
+          return (bridge?.cards || []).map((card) => {
+            if (card.id === to && from !== to) return (card[key] || []).includes(id2) ? card : { ...card, [key]: [...card[key] || [], id2] };
+            if (card.id === from && from !== to) return { ...card, [key]: (card[key] || []).filter((x2) => x2 !== id2) };
+            return card;
+          });
+        }
+        const unplace = (bridge, { kind, id: id2, from }) => (bridge?.cards || []).map((card) => card.id === from ? { ...card, [field(kind)]: (card[field(kind)] || []).filter((x2) => x2 !== id2) } : card);
+        function moveCard(bridge, cardId, before = "") {
+          const gap = gapCards(bridge);
+          const card = gap.find((c) => c.id === cardId);
+          if (!card || cardId === before) return bridge.cards;
+          const rest = gap.filter((c) => c !== card);
+          let at = before ? rest.findIndex((c) => c.id === before) : -1;
+          if (at < 0) at = rest.length;
+          rest.splice(at, 0, card);
+          return [...rest, ...(bridge.cards || []).filter((c) => !isGap(c))];
+        }
+        function locate(acts, card) {
+          if (!card?.sentPath && !card?.sentId) return null;
+          for (const act of acts || []) {
+            for (const ch of act.chapters || []) {
+              const sc = (ch.scenes || []).find((s) => card.sentId && s.scene_id === card.sentId || s.path === card.sentPath);
+              if (sc) return { path: sc.path, chapter: ch.folderTitle || ch.name || "", chapterPath: ch.path, act: act.folderTitle || "" };
+            }
+          }
+          return null;
+        }
+        function destinations(acts) {
+          return (acts || []).map((act) => ({
+            act: act.folderTitle || "",
+            actPath: act.path,
+            chapters: (act.chapters || []).map((ch) => ({ path: ch.path, title: ch.folderTitle || ch.name || "" }))
+          }));
+        }
         function summary(bridge, template) {
           const b = bridge || blank();
           if (!b.cards.length && !b.lighthouse.kind && !String(b.lighthouse.text || "").trim()) return "";
@@ -6865,7 +6923,33 @@ ${raw}` : raw;
           if (target2) parts.push(`heading for ${target2}`);
           return `Bridge: ${parts.join(" \xB7 ")}`;
         }
-        return { OUTCOMES, PRESSURES, NOW_QUESTIONS, blank, clean: clean2, needSections, threadSections, needsInOrder, moveNeed, scenesInOrder, whereYouAre, position, lighthouseOptions, chain, synopsis, sceneTitle, summary };
+        return {
+          OUTCOMES,
+          PRESSURES,
+          NOW_QUESTIONS,
+          blank,
+          clean: clean2,
+          needSections,
+          threadSections,
+          needsInOrder,
+          moveNeed,
+          scenesInOrder,
+          whereYouAre,
+          position,
+          lighthouseOptions,
+          chain,
+          synopsis,
+          sceneTitle,
+          summary,
+          gapCards,
+          keyOf,
+          uses,
+          place: place2,
+          unplace,
+          moveCard,
+          locate,
+          destinations
+        };
       });
     }
   });
@@ -21317,7 +21401,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-03T00:28:12.498Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-03T04:38:04.336Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

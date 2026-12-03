@@ -38,6 +38,7 @@
   const id = () => Math.random().toString(36).slice(2, 10)
   const text = (value, max = 4000) => typeof value === 'string' ? value.slice(0, max) : ''
   const safeId = value => typeof value === 'string' && /^[\w-]{1,64}$/.test(value) ? value : id()
+  const ids = value => [...new Set((Array.isArray(value) ? value : []).filter(x => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)))]
   const list = (value, max) => Array.isArray(value) ? value.slice(0, max).filter(x => x && typeof x === 'object') : []
 
   function blank() {
@@ -76,15 +77,26 @@
       },
       needGroups,
       needs: list(b.needs, 200).map(n => ({ id: safeId(n.id), text: text(n.text, 1000), done: n.done === true, group: groupIds.has(n.group) ? n.group : '' })),
-      cards: list(b.cards, 100).map(c => ({
-        id: safeId(c.id),
-        because: text(c.because, 2000),
-        then: text(c.then, 2000),
-        outcome: OUTCOMES.includes(c.outcome) ? c.outcome : '',
-        pressure: PRESSURES.some(p => p.id === c.pressure) ? c.pressure : '',
-        needId: typeof c.needId === 'string' ? c.needId.slice(0, 64) : '',
-        sentPath: typeof c.sentPath === 'string' ? c.sentPath.slice(0, 1000) : '',
-      })),
+      cards: list(b.cards, 100).map(c => {
+        // A card used to carry one "has to be true" line (needId); now it carries any number,
+        // and the open threads it moves. needId is kept only to mark the lighthouse's card.
+        const needId = typeof c.needId === 'string' ? c.needId.slice(0, 64) : ''
+        const needIds = ids(c.needIds)
+        if (needId && needId !== 'lighthouse' && !needIds.includes(needId)) needIds.unshift(needId)
+        return {
+          id: safeId(c.id),
+          because: text(c.because, 2000),
+          then: text(c.then, 2000),
+          outcome: OUTCOMES.includes(c.outcome) ? c.outcome : '',
+          pressure: PRESSURES.some(p => p.id === c.pressure) ? c.pressure : '',
+          needId: needId === 'lighthouse' ? 'lighthouse' : '',
+          needIds: needId === 'lighthouse' ? [] : needIds.slice(0, 50),
+          threadIds: needId === 'lighthouse' ? [] : ids(c.threadIds).slice(0, 50),
+          sentPath: typeof c.sentPath === 'string' ? c.sentPath.slice(0, 1000) : '',
+          // The sent scene's scene_id, so it is still found after it is moved to a chapter.
+          sentId: typeof c.sentId === 'string' ? c.sentId.slice(0, 64) : '',
+        }
+      }),
       updated: text(b.updated, 40),
     }
   }
@@ -224,6 +236,69 @@
     return short.charAt(0).toUpperCase() + short.slice(1)
   }
 
+  // ── Scenes to get there: lines and threads placed on cards ──
+  const isGap = card => card.needId !== 'lighthouse'
+  const gapCards = bridge => (bridge?.cards || []).filter(isGap)
+  const keyOf = (kind, id) => `${kind}:${id}`
+  const field = kind => kind === 'thread' ? 'threadIds' : 'needIds'
+
+  // How many scene cards each line and thread is on: { need: { id: n }, thread: { id: n } }.
+  function uses(bridge) {
+    const out = { need: {}, thread: {} }
+    for (const card of gapCards(bridge)) {
+      for (const id of card.needIds || []) out.need[id] = (out.need[id] || 0) + 1
+      for (const id of card.threadIds || []) out.thread[id] = (out.thread[id] || 0) + 1
+    }
+    return out
+  }
+
+  // Puts a line ('need') or thread on a card. `from` is the card it was dragged off, if any: it
+  // leaves that card (a move). A card holds each item once. Returns new cards; the bridge is untouched.
+  function place(bridge, { kind, id, to, from = '' }) {
+    const key = field(kind)
+    return (bridge?.cards || []).map(card => {
+      if (card.id === to && from !== to) return (card[key] || []).includes(id) ? card : { ...card, [key]: [...(card[key] || []), id] }
+      if (card.id === from && from !== to) return { ...card, [key]: (card[key] || []).filter(x => x !== id) }
+      return card
+    })
+  }
+  const unplace = (bridge, { kind, id, from }) => (bridge?.cards || []).map(card =>
+    card.id === from ? { ...card, [field(kind)]: (card[field(kind)] || []).filter(x => x !== id) } : card)
+
+  // Moves a scene card before another ('' for the end). The lighthouse's card stays last.
+  function moveCard(bridge, cardId, before = '') {
+    const gap = gapCards(bridge)
+    const card = gap.find(c => c.id === cardId)
+    if (!card || cardId === before) return bridge.cards
+    const rest = gap.filter(c => c !== card)
+    let at = before ? rest.findIndex(c => c.id === before) : -1
+    if (at < 0) at = rest.length
+    rest.splice(at, 0, card)
+    return [...rest, ...(bridge.cards || []).filter(c => !isGap(c))]
+  }
+
+  // Where a sent card's scene is now: its chapter if it has one, found by scene_id first (the
+  // scene may have been dragged out of Unsorted since), else by the path it was sent to.
+  function locate(acts, card) {
+    if (!card?.sentPath && !card?.sentId) return null
+    for (const act of acts || []) {
+      for (const ch of act.chapters || []) {
+        const sc = (ch.scenes || []).find(s => (card.sentId && s.scene_id === card.sentId) || s.path === card.sentPath)
+        if (sc) return { path: sc.path, chapter: ch.folderTitle || ch.name || '', chapterPath: ch.path, act: act.folderTitle || '' }
+      }
+    }
+    return null
+  }
+
+  // The places a card can be sent: each act with its chapters, in manuscript order. A novel
+  // without acts gives one group with act '' (its chapters sit in the novel folder).
+  function destinations(acts) {
+    return (acts || []).map(act => ({
+      act: act.folderTitle || '', actPath: act.path,
+      chapters: (act.chapters || []).map(ch => ({ path: ch.path, title: ch.folderTitle || ch.name || '' })),
+    }))
+  }
+
   // One line for the Structure outline: what the plan is aiming at and how far it's got.
   function summary(bridge, template) {
     const b = bridge || blank()
@@ -240,5 +315,6 @@
     return `Bridge: ${parts.join(' · ')}`
   }
 
-  return { OUTCOMES, PRESSURES, NOW_QUESTIONS, blank, clean, needSections, threadSections, needsInOrder, moveNeed, scenesInOrder, whereYouAre, position, lighthouseOptions, chain, synopsis, sceneTitle, summary }
+  return { OUTCOMES, PRESSURES, NOW_QUESTIONS, blank, clean, needSections, threadSections, needsInOrder, moveNeed, scenesInOrder, whereYouAre, position, lighthouseOptions, chain, synopsis, sceneTitle, summary,
+    gapCards, keyOf, uses, place, unplace, moveCard, locate, destinations }
 })
