@@ -826,10 +826,9 @@ const BridgeBuilder = (() => {
       chapterPath = await _ctx.newChapter?.(to.slice(4)).catch(() => '') || ''
       if (!chapterPath) { render(); return }
     }
-    const ordered = B().gapCards(_b)
     for (const card of cards) {
-      const n = ordered.indexOf(card) + 1
-      const made = await _ctx.sendScene({ title: B().sceneTitle(card, n), synopsis: B().synopsis(card), chapterPath })
+      // No title: the scene takes the next number where it lands (Scene 4), like + Scene does.
+      const made = await _ctx.sendScene({ title: '', synopsis: B().synopsis(card), chapterPath })
         .catch(error => ({ ok: false, error: error.message }))
       if (!made?.ok) { alert(made?.error || 'Couldn’t make the scene.'); break }
       card.sentPath = made.path
