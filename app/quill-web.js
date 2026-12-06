@@ -5542,7 +5542,396 @@ ${raw}` : raw;
         }
         return facts;
       }
-      module.exports = { habitFacts, proseFacts, characterKey, characterSurname, characterNames, hourLabel, duration };
+      var SENSES = {
+        sight: [
+          "see",
+          "sees",
+          "saw",
+          "seen",
+          "seeing",
+          "look",
+          "looks",
+          "looked",
+          "looking",
+          "watch",
+          "watched",
+          "watching",
+          "stare",
+          "stared",
+          "staring",
+          "glance",
+          "glanced",
+          "gaze",
+          "gazed",
+          "glimpse",
+          "glimpsed",
+          "light",
+          "lit",
+          "shadow",
+          "shadows",
+          "dark",
+          "darkness",
+          "bright",
+          "glow",
+          "glowed",
+          "glowing",
+          "gleam",
+          "gleamed",
+          "glint",
+          "glinted",
+          "shimmer",
+          "shimmered",
+          "pale",
+          "color",
+          "colour",
+          "red",
+          "blue",
+          "green",
+          "gold",
+          "golden",
+          "silver",
+          "crimson"
+        ],
+        sound: [
+          "hear",
+          "hears",
+          "heard",
+          "hearing",
+          "listen",
+          "listened",
+          "listening",
+          "sound",
+          "sounds",
+          "sounded",
+          "voice",
+          "voices",
+          "whisper",
+          "whispered",
+          "murmur",
+          "murmured",
+          "shout",
+          "shouted",
+          "scream",
+          "screamed",
+          "silence",
+          "silent",
+          "loud",
+          "ring",
+          "rang",
+          "creak",
+          "creaked",
+          "hum",
+          "hummed",
+          "echo",
+          "echoed",
+          "roar",
+          "roared",
+          "growl",
+          "growled",
+          "thud",
+          "click",
+          "clicked",
+          "snap",
+          "snapped",
+          "rustle",
+          "rustled",
+          "hiss",
+          "hissed"
+        ],
+        touch: [
+          "touch",
+          "touched",
+          "touching",
+          "skin",
+          "warm",
+          "warmth",
+          "cold",
+          "rough",
+          "smooth",
+          "soft",
+          "press",
+          "pressed",
+          "grip",
+          "gripped",
+          "brush",
+          "brushed",
+          "ache",
+          "ached",
+          "sting",
+          "stung",
+          "burn",
+          "burned",
+          "burning",
+          "heat",
+          "chill",
+          "shiver",
+          "shivered",
+          "tingle",
+          "tingled",
+          "wet",
+          "sharp",
+          "pain",
+          "stroke",
+          "stroked"
+        ],
+        smell: [
+          "smell",
+          "smells",
+          "smelled",
+          "smelt",
+          "scent",
+          "scents",
+          "odor",
+          "odour",
+          "stink",
+          "stank",
+          "reek",
+          "reeked",
+          "perfume",
+          "sniff",
+          "sniffed",
+          "musk",
+          "smoke",
+          "smoky",
+          "aroma",
+          "fragrance",
+          "whiff"
+        ],
+        taste: [
+          "taste",
+          "tasted",
+          "tastes",
+          "tongue",
+          "sweet",
+          "bitter",
+          "salt",
+          "salty",
+          "sour",
+          "flavor",
+          "flavour",
+          "swallow",
+          "swallowed",
+          "lick",
+          "licked",
+          "savor",
+          "savour",
+          "copper",
+          "coppery"
+        ]
+      };
+      var SENSE_OF = new Map(Object.entries(SENSES).flatMap(([sense, words2]) => words2.map((w) => [w, sense])));
+      var PLACEHOLDER_BEATS = /* @__PURE__ */ new Set(["opening state", "complication", "turn", "new state"]);
+      var WORDS_PER_PAGE = 275;
+      var READING_WPM = 250;
+      function addDays(dateKey, n) {
+        const d = /* @__PURE__ */ new Date(dateKey + "T12:00:00");
+        d.setDate(d.getDate() + n);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+      var minutesPer100 = (s) => s.seconds / s.words * 100 / 60;
+      var per100Label = (minutes) => `${minutes < 10 ? minutes.toFixed(1).replace(/\.0$/, "") : num2(minutes)} minutes per 100 words`;
+      var quoteList = (titles, max2 = 3) => titles.slice(0, max2).map((t) => `\u201C${t}\u201D`).join(", ") + (titles.length > max2 ? ` and ${num2(titles.length - max2)} more` : "");
+      function textStats(text) {
+        let words2 = 0, sentences = 0, dialogue = 0;
+        for (const paragraph of String(text || "").split(/\n+/).map((p) => p.trim()).filter(Boolean)) {
+          words2 += countWords(paragraph);
+          dialogue += dialogueWords(paragraph);
+          for (const sentence of paragraph.match(SENTENCE) || []) if (countWords(sentence)) sentences++;
+        }
+        return { words: words2, sentences, dialogue };
+      }
+      function novelFacts(novel = {}, { today, recent = false } = {}) {
+        const facts = [];
+        const title = novel.title || "your novel";
+        const scenes = Array.isArray(novel.scenes) ? novel.scenes : [];
+        const since = daysBefore(today, 29);
+        const editRuns = scenes.map((s) => ({ ...s, days: (s.editDays || []).filter((d) => !recent || d >= since && d <= today) })).filter((s) => s.days.length >= 2).sort((a, b) => b.days.length - a.days.length);
+        if (editRuns.length && editRuns[0].days.length >= 3) {
+          const top = editRuns[0];
+          const others = editRuns.filter((s) => s.days.length >= 3).length - 1;
+          facts.push({
+            id: "most-reworked",
+            icon: "\u{1F6E0}\uFE0F",
+            path: top.path,
+            text: `You\u2019ve reworked \u201C${top.title}\u201D on ${num2(top.days.length)} different days${recent ? " in the last 30 days" : ""}, more than any other scene` + (others > 0 ? `. ${plural(others, "other scene has", "other scenes have")} had work on 3 or more days.` : ".")
+          });
+        }
+        if (recent) return facts;
+        const totalWords = Number(novel.totalWords) || scenes.reduce((a, s) => a + (Number(s.words) || 0), 0);
+        const goal = Number(novel.goal) || 0, pace = Number(novel.pacePerDay) || 0;
+        const remaining = goal - totalWords;
+        if (goal > 0 && remaining > 0 && pace >= 25 && (Number(novel.paceDays) || 0) >= 7) {
+          const when = (dateKey) => dayLabel(dateKey, today);
+          const atPace = addDays(today, Math.ceil(remaining / pace));
+          const dailyGoal = Number(novel.dailyGoal) || 0;
+          const atGoal = dailyGoal > pace * 1.1 ? addDays(today, Math.ceil(remaining / dailyGoal)) : "";
+          facts.push({
+            id: "finish-date",
+            icon: "\u{1F5D3}\uFE0F",
+            text: `At your recent pace (about ${plural(pace, "word")} a day), ${title} reaches ${num2(goal)} words around ${when(atPace)}.` + (atGoal ? ` At your ${num2(dailyGoal)}-word daily goal, it\u2019s ${when(atGoal)}.` : "")
+          });
+        }
+        if (totalWords >= 5e3) {
+          facts.push({
+            id: "as-a-book",
+            icon: "\u{1F4D6}",
+            text: `As a paperback, ${title} would run about ${plural(Math.round(totalWords / WORDS_PER_PAGE), "page")}, and it takes about ${duration(totalWords / READING_WPM * 60)} to read.`
+          });
+        }
+        const timed = scenes.filter((s) => Number(s.words) >= 300 && Number(s.seconds) >= 600);
+        if (timed.length >= 5) {
+          const sorted = timed.slice().sort((a, b) => minutesPer100(b) - minutesPer100(a));
+          const hard = sorted[0], fast = sorted[sorted.length - 1];
+          const typical = minutesPer100(sorted[Math.floor(sorted.length / 2)]);
+          if (minutesPer100(hard) >= typical * 1.5) {
+            facts.push({
+              id: "hardest-scene",
+              icon: "\u26CF\uFE0F",
+              path: hard.path,
+              text: `\u201C${hard.title}\u201D is your hardest-won scene: ${duration(hard.seconds)} for ${plural(hard.words, "word")}, about ${per100Label(minutesPer100(hard))}. Your typical scene takes ${per100Label(typical)}.`
+            });
+          }
+          if (minutesPer100(fast) <= typical / 1.5) {
+            facts.push({
+              id: "fastest-scene",
+              icon: "\u{1F30A}",
+              path: fast.path,
+              text: `\u201C${fast.title}\u201D poured out: ${plural(fast.words, "word")} in ${duration(fast.seconds)}, about ${per100Label(minutesPer100(fast))}.`
+            });
+          }
+        }
+        const measured = scenes.map((s) => ({ ...s, t: textStats(s.text) })).filter((s) => s.t.words > 0);
+        const proseWords = measured.reduce((a, s) => a + s.t.words, 0);
+        if (proseWords >= 6e3 && measured.length >= 6) {
+          const third = proseWords / 3;
+          const first = { words: 0, sentences: 0, dialogue: 0 }, last = { words: 0, sentences: 0, dialogue: 0 };
+          let run2 = 0;
+          for (const s of measured) {
+            const bucket = run2 < third ? first : run2 >= proseWords - third ? last : null;
+            if (bucket) for (const k of ["words", "sentences", "dialogue"]) bucket[k] += s.t[k];
+            run2 += s.t.words;
+          }
+          if (first.sentences >= 20 && last.sentences >= 20) {
+            const a = first.words / first.sentences, b = last.words / last.sentences;
+            const da = Math.round(first.dialogue / first.words * 100), db2 = Math.round(last.dialogue / last.words * 100);
+            if (Math.abs(b - a) / a >= 0.12) {
+              facts.push({
+                id: "style-drift",
+                icon: "\u{1F9ED}",
+                text: `Your sentences have gotten ${b < a ? "shorter" : "longer"} as ${title} goes on: ${a.toFixed(1)} words on average in the first third, ${b.toFixed(1)} in the last.`
+              });
+            } else if (Math.abs(db2 - da) >= 8) {
+              facts.push({
+                id: "style-drift",
+                icon: "\u{1F9ED}",
+                text: `${title} has gotten ${db2 > da ? "talkier" : "quieter"} as it goes on: ${da}% dialogue in the first third, ${db2}% in the last.`
+              });
+            }
+          }
+        }
+        const people = characterNames(novel.characters || []);
+        if (people.length >= 2 && measured.length >= 5) {
+          const present = measured.map((s) => new Set(people.filter((p) => countMentions(s.text, p.terms) > 0).map((p) => p.key)));
+          const pairs = /* @__PURE__ */ new Map();
+          for (const set of present) {
+            const names = [...set].sort();
+            for (let i2 = 0; i2 < names.length; i2++) for (let j = i2 + 1; j < names.length; j++) {
+              const key = `${names[i2]}|${names[j]}`;
+              pairs.set(key, (pairs.get(key) || 0) + 1);
+            }
+          }
+          const top = [...pairs.entries()].sort((a, b) => b[1] - a[1])[0];
+          if (top && top[1] >= 3) {
+            const [x2, y] = top[0].split("|");
+            facts.push({ id: "pairing", icon: "\u{1F91D}", text: `${x2} and ${y} share more scenes than any other pair: ${num2(top[1])} of ${num2(measured.length)}.` });
+          }
+          const gone = people.map((p) => {
+            const seen = present.map((set, i2) => set.has(p.key) ? i2 : -1).filter((i2) => i2 >= 0);
+            return { key: p.key, scenes: seen.length, gap: seen.length ? measured.length - 1 - seen[seen.length - 1] : 0 };
+          }).filter((p) => p.scenes >= 3 && p.gap >= 5).sort((a, b) => b.gap - a.gap)[0];
+          if (gone) {
+            facts.push({ id: "absent-character", icon: "\u{1F47B}", text: `${gone.key} hasn\u2019t appeared in the last ${plural(gone.gap, "scene")} of ${title}, after showing up in ${num2(gone.scenes)} before that.` });
+          }
+        }
+        const senseCounts = Object.fromEntries(Object.keys(SENSES).map((k) => [k, 0]));
+        for (const s of measured) {
+          for (const token of String(s.text).match(TOKEN) || []) {
+            const sense = SENSE_OF.get(token.replace(/’/g, "'").toLowerCase());
+            if (sense) senseCounts[sense]++;
+          }
+        }
+        const senseTotal = Object.values(senseCounts).reduce((a, b) => a + b, 0);
+        if (senseTotal >= 100) {
+          const ranked = Object.entries(senseCounts).sort((a, b) => b[1] - a[1]);
+          const pct = (n) => Math.round(n / senseTotal * 100);
+          const quiet = ranked[ranked.length - 1];
+          facts.push({
+            id: "senses",
+            icon: "\u{1F443}",
+            text: `The senses in ${title}: ${ranked.map(([k, n]) => `${k} ${pct(n)}%`).join(", ")}. ${quiet[0][0].toUpperCase() + quiet[0].slice(1)} is the quietest.`
+          });
+        }
+        const planned = scenes.filter((s) => s.planned);
+        const timedPlanned = timed.filter((s) => s.planned), timedLoose = timed.filter((s) => !s.planned);
+        if (timedPlanned.length >= 3 && timedLoose.length >= 3) {
+          const median = (list2) => {
+            const v = list2.map(minutesPer100).sort((a, b) => a - b);
+            return v[Math.floor(v.length / 2)];
+          };
+          const p = median(timedPlanned), u = median(timedLoose);
+          const ratio = Math.max(p, u) / Math.min(p, u);
+          facts.push({
+            id: "planning-payoff",
+            icon: "\u{1F4D0}",
+            text: ratio < 1.15 ? `Planned or not, your scenes take about the same time: ${per100Label(p)} with a plan, ${per100Label(u)} without.` : `Your planned scenes come ${p < u ? "faster" : "slower"}: ${per100Label(p)}, against ${per100Label(u)} for scenes without a plan.`
+          });
+        } else if (planned.length && scenes.length >= 5) {
+          facts.push({ id: "planning-share", icon: "\u{1F4D0}", text: `${num2(planned.length)} of ${plural(scenes.length, "scene")} in ${title} have a plan (Build a Scene or beats).` });
+        }
+        const waiting = planned.filter((s) => !(Number(s.words) > 0));
+        if (waiting.length) {
+          facts.push({
+            id: "planned-unwritten",
+            icon: "\u{1F4DD}",
+            path: waiting[0].path,
+            text: `${plural(waiting.length, "scene has", "scenes have")} a plan and no prose yet: ${quoteList(waiting.map((s) => s.title))}.`
+          });
+        }
+        const threads = (novel.threads || []).filter((t) => t && String(t.text || "").trim());
+        const open = threads.filter((t) => t.status === "open"), answered = threads.filter((t) => t.status === "answered");
+        if (threads.length >= 2) {
+          const oldest = open.filter((t) => t.created).sort((a, b) => String(a.created).localeCompare(String(b.created)))[0];
+          const short = (text) => {
+            const w = String(text).trim().split(/\s+/);
+            return w.length > 12 ? w.slice(0, 12).join(" ") + "\u2026" : w.join(" ");
+          };
+          facts.push({
+            id: "threads",
+            icon: "\u{1F9F5}",
+            text: `${title} has ${plural(open.length, "open thread")} and ${num2(answered.length)} answered.` + (oldest ? ` The oldest still open, since ${dayLabel(String(oldest.created).slice(0, 10), today)}: \u201C${short(oldest.text)}\u201D` : "")
+          });
+        }
+        const beatList = Array.isArray(novel.structureBeats) ? novel.structureBeats : [];
+        const tagged = scenes.filter((s) => (s.beats || []).length);
+        if (beatList.length && tagged.length >= 3) {
+          const served = new Set(tagged.flatMap((s) => s.beats));
+          const empty = beatList.filter((b) => !served.has(b.id));
+          facts.push({
+            id: "beats-uncovered",
+            icon: "\u{1F9B4}",
+            text: empty.length ? `${num2(empty.length)} of ${num2(beatList.length)} structure beats have no scene yet: ${quoteList(empty.map((b) => b.label), 4)}.` : `Every one of your ${num2(beatList.length)} structure beats has at least one scene.`
+          });
+        }
+        const withSynopsis = scenes.filter((s) => s.synopsis).length;
+        if (scenes.length >= 5 && withSynopsis > 0 && withSynopsis < scenes.length) {
+          facts.push({ id: "synopsis-coverage", icon: "\u{1F5C2}\uFE0F", text: `${num2(withSynopsis)} of ${plural(scenes.length, "scene")} in ${title} have a synopsis; ${num2(scenes.length - withSynopsis)} don\u2019t yet.` });
+        }
+        return facts;
+      }
+      function hasRealBeats(beats) {
+        return (Array.isArray(beats) ? beats : []).some((b) => String(b?.note || "").trim() || String(b?.title || "").trim() && !PLACEHOLDER_BEATS.has(String(b.title).trim().toLowerCase()));
+      }
+      module.exports = { habitFacts, proseFacts, novelFacts, hasRealBeats, characterKey, characterSurname, characterNames, hourLabel, duration };
     }
   });
 
@@ -10715,6 +11104,14 @@ ${str(e.text).trim()}
           if ((Number(n) || 0) > (Number(secs[rel]) || 0)) secs[rel] = Number(n);
         }
         if (Object.keys(secs).length) out.sceneSeconds = secs;
+        const editDays = {};
+        for (const side of [mine.sceneEditDays, theirs.sceneEditDays]) {
+          for (const [rel, days] of Object.entries(isPlain(side) ? side : {})) {
+            if (!Array.isArray(days)) continue;
+            editDays[rel] = [.../* @__PURE__ */ new Set([...editDays[rel] || [], ...days.filter((d) => typeof d === "string")])].sort().slice(-400);
+          }
+        }
+        if (Object.keys(editDays).length) out.sceneEditDays = editDays;
         const time = combineProjectTime(
           mine.projectProgress,
           theirs.projectProgress,
@@ -11575,6 +11972,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         }
         const savedMeta = parseFM(content).meta;
         if (body !== void 0 && origBody !== outBody) noteSceneDraft(full, rel, origRaw === null ? "" : origBody, outBody);
+        if (body !== void 0 && origBody !== outBody) noteSceneEditDay(full, rel, origRaw === null ? "" : origBody, outBody);
         if (body !== void 0) syncRevisionsOnSave(full, origBody, outBody, sid, savedMeta.title || "");
         syncBoardCardFromScene(full, {
           scene_id: sid,
@@ -12751,7 +13149,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         try {
           const stats = readJsonForUpdate(STATS_FILE);
           let statsChanged = false;
-          for (const key of ["sceneWordCounts", "sceneEvents", "pendingCuts", "sceneSeconds"]) {
+          for (const key of ["sceneWordCounts", "sceneEvents", "pendingCuts", "sceneSeconds", "sceneEditDays"]) {
             const remapped = remapPathKeysAll(stats[key], pairs);
             if (remapped) {
               stats[key] = remapped;
@@ -12846,7 +13244,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           );
           if (draftKeys) atomicWriteFileSync(draftsPath, JSON.stringify({ ...drafts, drafts: draftKeys }), "utf8");
           let statsChanged = false;
-          for (const key of ["sceneWordCounts", "sceneEvents", "pendingCuts", "sceneSeconds"]) {
+          for (const key of ["sceneWordCounts", "sceneEvents", "pendingCuts", "sceneSeconds", "sceneEditDays"]) {
             const remapped = remapPathKeys(stats[key], oldRel, newRel);
             if (remapped) {
               stats[key] = remapped;
@@ -13952,6 +14350,28 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         } catch {
         }
       }
+      var SCENE_EDIT_DAYS_KEEP = 400;
+      var _sceneEditDaysNoted = /* @__PURE__ */ new Set();
+      function noteSceneEditDay(full, rel, beforeBody, afterBody) {
+        try {
+          if (!String(rel).endsWith(".md") || !novelDirForScene(full)) return;
+          const today = localDateKey();
+          if (_sceneEditDaysNoted.has(`${today}|${rel}`)) return;
+          const flat = (body) => proseText(body || "").replace(/\s+/g, " ").trim();
+          if (flat(beforeBody) === flat(afterBody)) return;
+          const stats = readStats();
+          const store = stats.sceneEditDays && typeof stats.sceneEditDays === "object" && !Array.isArray(stats.sceneEditDays) ? stats.sceneEditDays : {};
+          const days = new Set(Array.isArray(store[rel]) ? store[rel] : []);
+          if (!days.has(today)) {
+            days.add(today);
+            store[rel] = [...days].sort().slice(-SCENE_EDIT_DAYS_KEEP);
+            stats.sceneEditDays = store;
+            atomicWriteFileSync(STATS_FILE, JSON.stringify(stats), "utf8");
+          }
+          _sceneEditDaysNoted.add(`${today}|${rel}`);
+        } catch {
+        }
+      }
       function readStats() {
         return readJsonForUpdate(STATS_FILE);
       }
@@ -14141,12 +14561,96 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           }
           characters = (Array.isArray(characters) ? characters : []).map((c) => String(c?.name || "").trim()).filter(Boolean);
         }
+        const whole = novel?.totalWords ? novelFactsInput(novel, stats, characters, sceneLabel, today) : null;
         return {
           ok: true,
-          all: [...FunFacts.habitFacts(stats, { today, sceneLabel }), ...FunFacts.proseFacts(scenes, { novel: novel?.title, characters })],
-          recent: FunFacts.habitFacts(stats, { today, sceneLabel, recent: true })
+          all: [
+            ...FunFacts.habitFacts(stats, { today, sceneLabel }),
+            ...FunFacts.proseFacts(scenes, { novel: novel?.title, characters }),
+            ...whole ? FunFacts.novelFacts(whole, { today }) : []
+          ],
+          recent: [
+            ...FunFacts.habitFacts(stats, { today, sceneLabel, recent: true }),
+            ...whole ? FunFacts.novelFacts(whole, { today, recent: true }) : []
+          ]
         };
       });
+      function manuscriptOrder(dir) {
+        const out = [];
+        const walk2 = (current2) => {
+          for (const name2 of orderedSceneFiles(current2)) out.push(path5.relative(ROOT, path5.join(current2, name2)).replace(/\\/g, "/"));
+          for (const child of orderedChildFolders(current2)) walk2(path5.join(current2, child));
+        };
+        try {
+          walk2(dir);
+        } catch {
+        }
+        return out;
+      }
+      function novelFactsInput(novel, stats, characters, sceneLabel, today) {
+        const dir = inRoot(novel.path);
+        const meta2 = readMeta(dir);
+        const byPath = new Map(novel.sceneActivity.map((scene) => [scene.path, scene]));
+        const ordered = manuscriptOrder(dir).filter((rel) => byPath.has(rel));
+        const rest = novel.sceneActivity.map((scene) => scene.path).filter((rel) => !ordered.includes(rel));
+        const scenes = [];
+        for (const rel of [...ordered, ...rest]) {
+          try {
+            const full = inRoot(rel);
+            const parsed = parseFM(fs.readFileSync(full, "utf8"));
+            const base = path5.join(path5.dirname(full), path5.basename(full, ".md"));
+            let brief = {}, outline = {};
+            try {
+              brief = JSON.parse(fs.readFileSync(base + ".brief.json", "utf8"));
+            } catch {
+            }
+            try {
+              outline = JSON.parse(fs.readFileSync(base + ".outline.json", "utf8"));
+            } catch {
+            }
+            scenes.push({
+              path: rel,
+              title: sceneLabel(rel) || parsed.meta.title || path5.basename(full, ".md"),
+              words: Number(byPath.get(rel)?.words) || 0,
+              text: proseText(parsed.body),
+              seconds: Number(stats.sceneSeconds?.[rel]) || 0,
+              editDays: Array.isArray(stats.sceneEditDays?.[rel]) ? stats.sceneEditDays[rel] : [],
+              planned: Boolean(brief?.finishedAt) || FunFacts.hasRealBeats(outline?.beats),
+              synopsis: Boolean(String(parsed.meta.scene_synopsis || "").trim()),
+              beats: String(parsed.meta.scene_beats || "").split(",").map((id) => id.trim()).filter(Boolean)
+            });
+          } catch {
+          }
+        }
+        const progress = stats.projectProgress?.[novel.id] || {};
+        const recentDays = Object.entries(progress.wordsByDay || {}).filter(([date]) => date < today);
+        const firstDay = recentDays.map(([date]) => date).sort()[0];
+        const paceDays = firstDay ? Math.round((/* @__PURE__ */ new Date(today + "T12:00:00") - /* @__PURE__ */ new Date(firstDay + "T12:00:00")) / 864e5) : 0;
+        const pacePerDay = paceDays ? recentDays.reduce((sum, [, words2]) => sum + (Number(words2) || 0), 0) / paceDays : 0;
+        let threads = [];
+        try {
+          threads = Threads.clean(JSON.parse(fs.readFileSync(path5.join(dir, ".threads.json"), "utf8")).threads);
+        } catch {
+        }
+        let structure = {};
+        try {
+          structure = JSON.parse(fs.readFileSync(path5.join(dir, ".structure.json"), "utf8"));
+        } catch {
+        }
+        const structureBeats = Structure.beatsOf(meta2.beat_template || "generic", structure.triangle === true).map((beat) => ({ id: beat.id, label: beat.label }));
+        return {
+          title: novel.title,
+          goal: novel.goal,
+          totalWords: novel.totalWords,
+          pacePerDay,
+          paceDays,
+          dailyGoal: Number(stats.dailyGoal) || 0,
+          scenes,
+          threads,
+          characters,
+          structureBeats
+        };
+      }
       ipcMain2.handle("set-daily-goal", (_, { goal } = {}) => {
         const stats = readStats();
         const parsed = Math.max(0, Math.min(2e5, Math.round(Number(goal) || 0)));
@@ -16035,6 +16539,7 @@ ${raw}`;
           atomicWriteFileSync(item.full, frontmatterPrefix(item.raw) + item.body, "utf8");
           const { meta: itemMeta } = parseFM(item.raw);
           syncRevisionsOnSave(item.full, item.diskBody, item.body, itemMeta.scene_id || "", itemMeta.title || "");
+          noteSceneEditDay(item.full, item.rel, item.diskBody, item.body);
           written.push(item.rel);
         }
         return { ok: true, written, skipped };
@@ -17908,6 +18413,7 @@ ${sc.text}`);
           const mine = fs.existsSync(target2) ? JSON.parse(fs.readFileSync(target2, "utf8")) : {};
           const theirs = JSON.parse(fs.readFileSync(source, "utf8"));
           if (renames.length) theirs.sceneSeconds = remapPathKeysAll(theirs.sceneSeconds, renames) || theirs.sceneSeconds;
+          if (renames.length) theirs.sceneEditDays = remapPathKeysAll(theirs.sceneEditDays, renames) || theirs.sceneEditDays;
           const combined = BackupMerge.combineStats(mine, theirs, localDateKey(), theirsNewer);
           dropMistakenBadges(combined);
           atomicWriteFileSync(target2, JSON.stringify(combined), "utf8");
@@ -21401,7 +21907,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-03T05:58:21.677Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-06T05:20:02.129Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

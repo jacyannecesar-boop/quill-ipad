@@ -3721,19 +3721,20 @@ ${fileContext}`
       [fmtDashboardDuration(weekSeconds), 'focused'],
       [String(stats.streak || 0), 'day streak'],
     ]
-    // This month so far against last month up to the same day (monthly-stats.js).
-    const monthly = stats.monthly
-    let monthTip = ''
-    if (monthly?.thisMonth && (monthly.lastMonthToDate.written > 0 || monthly.thisMonth.written > 0)) {
-      const pct = monthly.change.written
+    // The last 7 days against the 7 before them. Both windows are whole weeks, so the number is
+    // fair on any day; month-to-date (early in a month, a handful of days) lives in View History.
+    const prevWeekWords = heat.slice(-14, -7).reduce((sum, day) => sum + day.words, 0)
+    let weekTip = ''
+    if (heat.length >= 14 && (prevWeekWords > 0 || weekWords > 0)) {
+      const pct = prevWeekWords > 0 ? Math.round((weekWords - prevWeekWords) / prevWeekWords * 100) : null
       const value = pct === null ? 'new' : `${pct > 0 ? '+' : ''}${pct}%`
-      statItems.splice(2, 0, [value, pct === null ? 'month' : 'vs last month'])
-      const lastName = new Date(`${monthly.lastMonth.key}-15T12:00:00`).toLocaleDateString('en-US', { month:'long' })
-      monthTip = `${monthly.thisMonth.written.toLocaleString()} words this month vs ${monthly.lastMonthToDate.written.toLocaleString()} by this date in ${lastName} (${monthly.lastMonth.written.toLocaleString()} in all)`
+      statItems.splice(2, 0, [value, pct === null ? 'week' : 'vs last week'])
+      weekTip = `${weekWords.toLocaleString()} words in the last 7 days vs ${prevWeekWords.toLocaleString()} in the 7 days before`
     }
+    const isWeekStat = label => label === 'vs last week' || label === 'week'
     const statLine = document.getElementById('dash-stat-line')
     if (statLine) statLine.innerHTML = statItems.map(([value, label]) =>
-      `<span class="dash-stat${label === 'vs last month' || label === 'month' ? ' dash-stat-month' : ''}"${label === 'vs last month' || label === 'month' ? ` title="${esc(monthTip)}"` : ''}><b>${esc(value)}</b> ${esc(label)}</span>`).join('')
+      `<span class="dash-stat${isWeekStat(label) ? ' dash-stat-week' : ''}"${isWeekStat(label) ? ` title="${esc(weekTip)}"` : ''}><b>${esc(value)}</b> ${esc(label)}</span>`).join('')
     // Written today = net change + words cut; the tooltip shows the split.
     const todayStat = statLine?.querySelector('.dash-stat')
     if (todayStat) {

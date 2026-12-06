@@ -722,8 +722,11 @@ body.focus #editor-inner{
   float:left;height:0}
 #entry-body .ProseMirror-separator{display:none}
 /* held-selection.js: the editor paints a settled selection itself, so it stays visible while a
-   menu has focus and is never left partly unpainted. The native highlight hides underneath. */
-.ProseMirror .held-sel{background:var(--adim);background:color-mix(in srgb,Highlight 45%,transparent)}
+   menu has focus and is never left partly unpainted. The native highlight hides underneath.
+   Both use the theme accent, the colour the iPad tints its own selection with (it follows
+   caret-color), so the held highlight and the live one match on every device and theme. */
+.ProseMirror ::selection,.ProseMirror::selection{background:var(--adim);background:color-mix(in srgb,var(--accent) 24%,transparent)}
+.ProseMirror .held-sel{background:var(--adim);background:color-mix(in srgb,var(--accent) 24%,transparent)}
 .ProseMirror.has-held-sel ::selection,.ProseMirror.has-held-sel::selection{background:transparent}
 #entry-body .ProseMirror:focus,
 #entry-body .ProseMirror:focus-visible{outline:none;border:none;box-shadow:none}

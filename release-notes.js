@@ -13,6 +13,13 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-05', title: 'This week, new fun facts, and the selection colour', items: [
+      'The dashboard compares the last 7 days with the 7 before. This month against last month is still in View History.',
+      'New fun facts in View History: when your novel reaches its goal at your recent pace, how long it would be as a paperback, your hardest-won and fastest scenes, how your prose has changed from the first third to the last, which characters share the most scenes and who’s been gone a while, and the senses on the page.',
+      'Fun facts about your planning: whether planned scenes come faster, plans still waiting for prose, open threads, structure beats with no scene, and synopses still to write.',
+      'Quill now notes the days you actually change a scene’s words (not just open it), and fun facts name the scene you’ve reworked on the most days. This starts counting today.',
+      'Selected text is highlighted in your theme colour, matching the iPad’s own highlight.',
+    ] },
     { date: '2026-11-30', title: 'Fixes for the iPad, and this page', items: [
       'I’m stuck… and Cast agendas now work on the iPad. They did nothing there before.',
       'What’s new: this list, in the ⋯ menu and the Help menu. A dot on ⋯ means there’s something you haven’t seen.',
