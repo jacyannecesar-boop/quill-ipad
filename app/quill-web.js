@@ -3406,7 +3406,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         saveNotes: (args) => ipcRenderer2.invoke("save-notes", args),
         getOutline: (rel) => ipcRenderer2.invoke("get-outline", rel),
         saveOutline: (args) => ipcRenderer2.invoke("save-outline", args),
-        getStructure: (rel) => ipcRenderer2.invoke("get-structure", rel),
+        getStructure: (rel, opts) => ipcRenderer2.invoke("get-structure", rel, opts),
         saveStructure: (args) => ipcRenderer2.invoke("save-structure", args),
         getBridge: (rel) => ipcRenderer2.invoke("get-bridge", rel),
         saveBridge: (args) => ipcRenderer2.invoke("save-bridge", args),
@@ -3678,6 +3678,14 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
     const n = node(p, "open");
     if (n.dir) throw fsError2("EISDIR", "read", norm2(p));
     const encoding = encodingOf(options);
+    if (encoding === "utf8" || encoding === "utf-8") {
+      let text = decoded.get(n.data);
+      if (text === void 0) {
+        text = utf8.decode(n.data);
+        decoded.set(n.data, text);
+      }
+      return text;
+    }
     const buf = import_buffer2.Buffer.from(n.data.buffer, n.data.byteOffset, n.data.byteLength);
     return encoding ? buf.toString(encoding) : import_buffer2.Buffer.from(buf);
   }
@@ -3790,7 +3798,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
     }, 0);
     return stream;
   }
-  var import_path_browserify3, import_buffer2, norm2, fsError2, enc, Stats, Dirent, lstatSync, constants, promises, fs_default;
+  var import_path_browserify3, import_buffer2, norm2, fsError2, enc, Stats, Dirent, utf8, decoded, lstatSync, constants, promises, fs_default;
   var init_fs = __esm({
     "web/shim/fs.js"() {
       import_path_browserify3 = __toESM(require_path_browserify());
@@ -3834,6 +3842,8 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
           return false;
         }
       };
+      utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+      decoded = /* @__PURE__ */ new WeakMap();
       lstatSync = statSync;
       realpathSync.native = realpathSync;
       constants = { COPYFILE_EXCL: 1, F_OK: 0, R_OK: 4, W_OK: 2, X_OK: 1 };
@@ -8422,7 +8432,7 @@ ${raw}` : raw;
   function zipName(name2) {
     if (!/[\u0080-ÿ]/.test(name2) || /[^\u0000-ÿ]/.test(name2)) return name2;
     try {
-      return utf8.decode(Uint8Array.from(name2, (c) => c.charCodeAt(0)));
+      return utf82.decode(Uint8Array.from(name2, (c) => c.charCodeAt(0)));
     } catch {
       return name2;
     }
@@ -8513,7 +8523,7 @@ ${raw}` : raw;
   function exec(cmd) {
     throw unavailable2(cmd);
   }
-  var import_path_browserify4, import_buffer5, STORED, utf8, child_process_default;
+  var import_path_browserify4, import_buffer5, STORED, utf82, child_process_default;
   var init_child_process = __esm({
     "web/shim/child_process.js"() {
       import_path_browserify4 = __toESM(require_path_browserify());
@@ -8521,7 +8531,7 @@ ${raw}` : raw;
       init_browser();
       init_vfs();
       STORED = /\.(png|jpe?g|gif|webp|heic|zip|epub|docx|pdf|woff2?)$/i;
-      utf8 = new TextDecoder("utf-8", { fatal: true });
+      utf82 = new TextDecoder("utf-8", { fatal: true });
       child_process_default = { execFile, spawn, exec };
     }
   });
@@ -11457,6 +11467,7 @@ ${line}`;
         return name2.slice(0, 120) || "Untitled";
       }
       function atomicWriteFileSync(filePath, data, encoding = "utf8") {
+        parsedCache.delete(filePath);
         const tmp = `${filePath}.quill-tmp-${__quillProcess.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         try {
           fs.writeFileSync(tmp, data, encoding);
@@ -11533,6 +11544,23 @@ ${line}`;
       function wordCount(text) {
         return countWords(proseText(text));
       }
+      var parsedCache = /* @__PURE__ */ new Map();
+      function copyMeta(meta2) {
+        const out = {};
+        for (const [key, value] of Object.entries(meta2)) out[key] = Array.isArray(value) ? [...value] : value;
+        return out;
+      }
+      function readParsed(full, stat = fs.statSync(full)) {
+        let entry = parsedCache.get(full);
+        if (!entry || entry.mtimeMs !== stat.mtimeMs || entry.size !== stat.size) {
+          const raw = fs.readFileSync(full, "utf8");
+          const { meta: meta2, body } = parseFM(raw);
+          entry = { mtimeMs: stat.mtimeMs, size: stat.size, raw, meta: meta2, body, words: null };
+          parsedCache.set(full, entry);
+        }
+        if (entry.words === null) entry.words = wordCount(entry.body);
+        return { raw: entry.raw, body: entry.body, meta: copyMeta(entry.meta), words: entry.words };
+      }
       function buildTree(dir, rel) {
         rel = rel || "";
         const meta2 = readMeta(dir);
@@ -11566,7 +11594,7 @@ ${line}`;
             node2.children.push(buildTree(full, entryRel));
           } else if (entry.endsWith(".md")) {
             try {
-              const { meta: fm, body } = parseFM(fs.readFileSync(full, "utf8"));
+              const { meta: fm, body, words: words2 } = readParsed(full, stat);
               rawFiles.push({
                 name: entry,
                 path: entryRel,
@@ -11574,7 +11602,7 @@ ${line}`;
                 scene_id: fm.scene_id || null,
                 date: fm.date || "",
                 tags: fm.tags || [],
-                word_count: wordCount(body),
+                word_count: words2,
                 preview: body.slice(0, 100).replace(/\n/g, " ").trim()
               });
             } catch {
@@ -13505,7 +13533,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         if (done) noteFeature("caseBuilder");
         return { ok: true, cases: cleaned };
       });
-      ipcMain2.handle("get-structure", (_, novelRel) => {
+      ipcMain2.handle("get-structure", (_, novelRel, { scenes = true } = {}) => {
         let file;
         try {
           file = structureFile(novelRel);
@@ -13517,7 +13545,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           structure = { ...structure, ...JSON.parse(fs.readFileSync(file, "utf8")) };
         } catch {
         }
-        return { ok: true, structure, scenesByBeat: scenesByBeat(path5.dirname(file)) };
+        return scenes === false ? { ok: true, structure } : { ok: true, structure, scenesByBeat: scenesByBeat(path5.dirname(file)) };
       });
       ipcMain2.handle("save-structure", (_, { novelRel, structure } = {}) => {
         let file;
@@ -13802,8 +13830,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           if (seen.has(full)) return;
           seen.add(full);
           try {
-            const raw = fs.readFileSync(full, "utf8");
-            const { meta: meta2, body } = parseFM(raw);
+            const { raw, meta: meta2, body } = readParsed(full);
             let sid = meta2.scene_id;
             if (!sid) {
               sid = sceneId();
@@ -17469,8 +17496,7 @@ ${sc.text}`);
       function timelineScenes(dir) {
         return collectAllFiles(dir).filter((full) => ["novel", "act"].includes(folderTypeForFile(full))).map((full) => {
           try {
-            const raw = fs.readFileSync(full, "utf8");
-            const { meta: meta2 } = parseFM(raw);
+            const { raw, meta: meta2 } = readParsed(full);
             return {
               full,
               raw,
@@ -21907,7 +21933,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-11T05:40:17.270Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-11T06:08:22.578Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

@@ -61,7 +61,31 @@ const App = (() => {
     noteProjectActivity()
   }
 
+  // A few page-wide styles depend on whether a panel is open. As body:has(#panel.open) rules they
+  // made the browser restyle the whole page on every keystroke: it can't tell whether a node
+  // inserted while typing makes such a rule match. The panels' states are mirrored onto body
+  // classes instead, which only change when a panel opens or closes.
+  function mirrorPanelStates() {
+    const panels = [
+      ['sidebar', 'hidden', 'sidebar-hidden'],
+      ['scene-outline', 'open', 'scene-outline-open'],
+      ['inspector-panel', 'open', 'inspector-open'],
+      ['split-panel', 'open', 'split-open'],
+    ]
+    const sync = () => panels.forEach(([id, state, bodyClass]) => {
+      const on = !!document.getElementById(id)?.classList.contains(state)
+      if (document.body.classList.contains(bodyClass) !== on) document.body.classList.toggle(bodyClass, on)
+    })
+    const observer = new MutationObserver(sync)
+    panels.forEach(([id]) => {
+      const el = document.getElementById(id)
+      if (el) observer.observe(el, { attributes: true, attributeFilter: ['class'] })
+    })
+    sync()
+  }
+
   function init() {
+    mirrorPanelStates()
     // theme and preferences
     Settings.init()
     Toolbar.init()

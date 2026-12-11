@@ -376,7 +376,7 @@ details.merge-group[open]>summary::after{content:'Hide'}
   display:flex;align-items:center;padding:0 14px;gap:1px;flex-shrink:0;
   -webkit-app-region:drag}
 #toolbar *{-webkit-app-region:no-drag}
-body:has(#sidebar.hidden):not(.focus) #toolbar{padding-left:78px}
+body.sidebar-hidden:not(.focus) #toolbar{padding-left:78px}
 body.focus #toolbar{height:0;overflow:hidden;border:none}
 .tb-btn{height:28px;min-width:28px;padding:0 6px;background:none;border:none;border-radius:var(--r);
   cursor:pointer;color:var(--muted);font-family:var(--ui);font-size:12px;
@@ -1150,9 +1150,9 @@ body.focus #focus-hint{opacity:1}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
   color:var(--muted);font-size:11px;letter-spacing:.01em;opacity:0;transition:opacity 240ms ease
 }
-body:has(#sidebar.hidden) #location-hint:not(:empty){opacity:.78}
+body.sidebar-hidden #location-hint:not(:empty){opacity:.78}
 /* The Scene Beats strip owns the bottom-left corner when open; start the path after it. */
-body:has(#scene-outline.open) #location-hint{left:calc(220px + 22px);max-width:calc(100vw - 220px - 180px)}
+body.scene-outline-open #location-hint{left:calc(220px + 22px);max-width:calc(100vw - 220px - 180px)}
 
 @media print{
   #sidebar,#toolbar,#find-bar,#inspector-panel,#focus-hint,#location-hint,#meta-fields,#goal-row,#doc-meta,#view-board,#scene-outline{display:none!important}
@@ -6080,8 +6080,8 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 /* Narrow windows: the beats strip steps aside while the Inspector or Reference panel is open,
    so the page keeps room for prose. Its open state is kept and returns when they close. */
 @media (max-width: 1279px) {
-  body:has(#inspector-panel.open) #scene-outline.open,
-  body:has(#split-panel.open) #scene-outline.open { display: none; }
+  body.inspector-open #scene-outline.open,
+  body.split-open #scene-outline.open { display: none; }
 }
 
 /* ── Character photo: four actions, keyboard reachable, drop target ── */

@@ -8,6 +8,8 @@ const Tree = (() => {
   let _folderDragSrc = null
   let _folderDragging= false
   let _treeData       = null
+  // Last known visibility of each project's Case row, so a re-render doesn't flash it.
+  const _caseRowShown = new Map()
   let _focusedProject = null
   let _workspaceSection = 'manuscript'
   let _selectedFiles = new Set()
@@ -185,6 +187,36 @@ const Tree = (() => {
     await renderIdeaSidebar()
   }
 
+  // After an autosave only the saved scene changed: update its row (title, word count) in
+  // place. A full refresh rereads every file in the library and rebuilds the whole sidebar,
+  // which in a long novel froze the iPad each time typing paused.
+  function noteSaved(rel, { title, words, tags } = {}) {
+    const file = findTreeFile(_treeData, rel)
+    if (!file) { refresh(); return }
+    if (typeof title === 'string') file.title = title || file.name.replace(/\.md$/, '')
+    if (Number.isFinite(words)) file.word_count = words
+    if (Array.isArray(tags)) file.tags = tags
+    const wc = file.word_count > 0 ? file.word_count.toLocaleString() + ' w' : ''
+    document.querySelectorAll('.file-row[data-path]').forEach(row => {
+      if (row.dataset.path !== rel) return
+      const titleEl = row.querySelector('.file-title')
+      if (titleEl && titleEl.textContent !== (file.title || 'Untitled')) titleEl.textContent = file.title || 'Untitled'
+      const wcEl = row.querySelector('.file-wc')
+      if (wcEl && wcEl.textContent !== wc) wcEl.textContent = wc
+    })
+  }
+
+  function findTreeFile(node, wanted) {
+    if (!node) return null
+    const hit = (node.files || []).find(file => file.path === wanted)
+    if (hit) return hit
+    for (const child of node.children || []) {
+      const found = findTreeFile(child, wanted)
+      if (found) return found
+    }
+    return null
+  }
+
   async function focusForPath(itemPath) {
     if (!itemPath) return null
     if (!_treeData) _treeData = await window.quill.getTree()
@@ -321,12 +353,14 @@ const Tree = (() => {
     workspaceNavRow(wrap, project, 'case', 'Case', '⌕', () => App.openNovelWorkspace(project.path, 'case'))
     // Case is for mysteries: shown when Structure's Mystery box is ticked, or a case exists.
     const caseRow = wrap.lastElementChild
-    caseRow.hidden = true
+    caseRow.hidden = !_caseRowShown.get(project.path)
     Promise.all([
-      window.quill.getStructure(project.path).catch(() => null),
+      window.quill.getStructure(project.path, { scenes: false }).catch(() => null),
       window.quill.getCases(project.path).catch(() => null),
     ]).then(([structure, cases]) => {
-      caseRow.hidden = !(structure?.structure?.mystery === true || (cases?.cases || []).length > 0)
+      const shown = structure?.structure?.mystery === true || (cases?.cases || []).length > 0
+      _caseRowShown.set(project.path, shown)
+      caseRow.hidden = !shown
     })
     workspaceNavRow(wrap, project, 'characters', 'Characters', '♙', () => App.openNovelWorkspace(project.path, 'characters'))
     if (worldBible) {
@@ -1967,7 +2001,7 @@ const Tree = (() => {
     setActive(filePath)
   }
 
-  return { init, refresh, setActive, setWorkspaceSection, focusForPath, exitProjectFocus,
+  return { init, refresh, noteSaved, setActive, setWorkspaceSection, focusForPath, exitProjectFocus,
            expandToFile, showProjectModal, refreshIdeaSidebar: renderIdeaSidebar,
            askName, askManuscriptName, createStructureFolder }
 })()

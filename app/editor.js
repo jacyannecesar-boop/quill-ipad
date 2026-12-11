@@ -967,10 +967,12 @@ const Editor = (() => {
       extraMeta.timeline_duration = _inspTimelineDuration
       extraMeta.timeline_track = _inspTimelineTrack
     }
+    const title = document.getElementById('entry-title').value
+    let saved
     try {
-      await window.quill.saveFile({
+      saved = await window.quill.saveFile({
         rel,
-        title:         document.getElementById('entry-title').value,
+        title,
         // Omit the body when the prose is untouched, so a metadata-only save (tags, mood,
         // inspector fields) leaves the text on disk exactly as it was.
         body:          md === _loadedMd ? undefined : md,
@@ -997,11 +999,16 @@ const Editor = (() => {
     _saveError = ''
     _saveFailures = 0
     if (_path === rel) _loadedMd = md
-    updateInspGoalProgress()
+    // save() ran flushAfterEdit first, so _totalWords is this text's count.
+    if (_path === rel) updateInspGoalProgress(_totalWords)
     // update daily word snapshot (census-based, runs after file is written)
     _flushWordTracking()
     _setSaveStatus('saved')
-    Tree.refresh()
+    Tree.noteSaved(rel, {
+      title,
+      words: saved?.word_count,
+      tags,
+    })
     return true
   }
 
@@ -1215,7 +1222,7 @@ const Editor = (() => {
     const novel = rel.split('/')[0]
     const [meta, structure] = await Promise.all([
       window.quill.getFolderMeta(novel).catch(() => ({})),
-      window.quill.getStructure(novel).catch(() => null),
+      window.quill.getStructure(novel, { scenes: false }).catch(() => null),
     ])
     if (rel !== _path) return
     _servesTemplate = meta.beat_template || 'generic'
@@ -1337,12 +1344,12 @@ const Editor = (() => {
     if (body) body.classList.toggle('indent-mode', on)
   }
 
-  function updateInspGoalProgress() {
+  // Callers that have just counted pass the count; reading innerText lays out the whole scene.
+  function updateInspGoalProgress(counted) {
     const el = document.getElementById('insp-goal-progress')
     if (!el) return
     if (!_goalVal) { el.textContent = ''; return }
-    const text = document.getElementById('entry-body').innerText.trim()
-    const words = QuillWords.countPlain(text)
+    const words = Number.isFinite(counted) ? counted : QuillWords.countPlain(document.getElementById('entry-body').innerText.trim())
     const pct = Math.min(100, Math.round((words / _goalVal) * 100))
     el.textContent = `${words.toLocaleString()} / ${_goalVal.toLocaleString()} (${pct}%)`
   }
@@ -1827,6 +1834,7 @@ const Comments = (() => {
     _path = path
     const data  = await window.quill.getComments(path).catch(() => ({ comments:[] }))
     _comments   = data.comments || []
+    _stale = false
     _loading = true
     const loaded = window.QuillEditor.loadComments(_comments, data.v || 1)
     _comments = loaded.comments
@@ -1840,9 +1848,16 @@ const Comments = (() => {
     _saveTimer = setTimeout(() => { _saveTimer = null; save() }, 500)
   }
 
-  // Anchors follow every edit, since a save may come at any moment. The comment list and an
-  // open popover are redrawn once typing pauses.
+  // Finding the anchors walks the whole scene, so an edit only marks them stale; they are worked
+  // out again when something reads them (the list, a popover, a save) or once typing pauses.
+  // A stale list always has a save pending, and switching scenes flushes it first, so anchors
+  // are never read against another scene's document.
+  let _stale = false
   let _redrawTimer = null
+  function fresh() {
+    if (_stale && !_loading && _path) _comments = window.QuillEditor.getCommentAnchors(_comments)
+    _stale = false
+  }
   function redraw() {
     clearTimeout(_redrawTimer); _redrawTimer = null
     render()
@@ -1850,7 +1865,7 @@ const Comments = (() => {
   }
   function onDocumentUpdate() {
     if (_loading || !_path || !_comments.length) return
-    _comments = window.QuillEditor.getCommentAnchors(_comments)
+    _stale = true
     clearTimeout(_redrawTimer)
     _redrawTimer = setTimeout(redraw, 200)
     scheduleSave()
@@ -1874,7 +1889,7 @@ const Comments = (() => {
     return true
   }
 
-  function get(cid) { return _comments.find(c => c.id === cid) || null }
+  function get(cid) { fresh(); return _comments.find(c => c.id === cid) || null }
 
   function typeConfig(type) { return TYPE_CONFIG[type] || TYPE_CONFIG.note }
 
@@ -1924,6 +1939,7 @@ const Comments = (() => {
     const list  = document.getElementById('comments-list')
     const empty = document.getElementById('comments-empty')
     if (!list) return
+    fresh()
     list.innerHTML = ''
     if (!_comments.length) {
       if (empty) empty.style.display = 'block'
@@ -1967,6 +1983,7 @@ const Comments = (() => {
     if (!_path) return
     clearTimeout(_saveTimer); _saveTimer = null
     _comments = window.QuillEditor.getCommentAnchors(_comments)
+    _stale = false
     await window.quill.saveComments({ rel: _path, v: 2, comments: _comments }).catch(() => {})
   }
 
