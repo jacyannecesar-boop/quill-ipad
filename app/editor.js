@@ -334,7 +334,19 @@ const Editor = (() => {
         commentToolbar.style.display = 'none'; shownRange = null; return
       }
       const range = native.getRangeAt(0)
-      const rect = range.getBoundingClientRect()
+      // Only the two ends are measured: the rects of a whole range lay out every line in it,
+      // which after Select All in a long scene is the entire page. A selection over more than
+      // one line is centred on the page column instead of on its own bounding box.
+      const edge = atStart => {
+        const r = range.cloneRange(); r.collapse(atStart)
+        const box = r.getBoundingClientRect()
+        return box.height || box.width ? box : null
+      }
+      const first = edge(true) || range.getBoundingClientRect()
+      const last = edge(false) || first
+      const column = document.getElementById('entry-body').getBoundingClientRect()
+      const oneLine = Math.abs(first.top - last.top) < first.height / 2
+      const centre = oneLine ? (first.left + last.right) / 2 : column.left + column.width / 2
       saveSelection()
       // Synonyms only make sense for one word.
       const synonyms = document.getElementById('ct-synonyms-btn')
@@ -349,16 +361,14 @@ const Editor = (() => {
         const vv = window.visualViewport
         const visibleTop = vv ? vv.offsetTop : 0
         const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight
-        const rects = range.getClientRects()
-        const last = rects.length ? rects[rects.length - 1] : rect
         // Clear of the end handle's knob.
         top = last.bottom + 18
-        if (top + height > visibleBottom - 8) top = Math.max(visibleTop + 8, Math.min(rect.top, visibleBottom) - height - 8)
+        if (top + height > visibleBottom - 8) top = Math.max(visibleTop + 8, Math.min(first.top, visibleBottom) - height - 8)
         top = Math.max(visibleTop + 8, Math.min(top, visibleBottom - height - 8))
       } else {
-        top = rect.top - height - 8
+        top = first.top - height - 8
       }
-      const left = Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 8))
+      const left = Math.max(8, Math.min(centre - width / 2, window.innerWidth - width - 8))
       commentToolbar.style.top = top + 'px'
       commentToolbar.style.left = left + 'px'
     }

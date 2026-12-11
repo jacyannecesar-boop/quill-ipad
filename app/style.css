@@ -726,6 +726,7 @@ body.focus #editor-inner{
    Both use the theme accent, the colour the iPad tints its own selection with (it follows
    caret-color), so the held highlight and the live one match on every device and theme. */
 .ProseMirror ::selection,.ProseMirror::selection{background:var(--adim);background:color-mix(in srgb,var(--accent) 24%,transparent)}
+.ProseMirror ::highlight(quill-held-sel){background-color:var(--adim);background-color:color-mix(in srgb,var(--accent) 24%,transparent)}
 .ProseMirror .held-sel{background:var(--adim);background:color-mix(in srgb,var(--accent) 24%,transparent)}
 .ProseMirror.has-held-sel ::selection,.ProseMirror.has-held-sel::selection{background:transparent}
 #entry-body .ProseMirror:focus,

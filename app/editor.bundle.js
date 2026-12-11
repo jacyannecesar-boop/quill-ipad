@@ -13785,13 +13785,13 @@
         to: relativeTo
       });
     });
-    const selectionRange = to - from2;
+    const selectionRange2 = to - from2;
     const matchedNodeRanges = nodeRanges.filter((nodeRange) => {
       if (!type) return true;
       return type.name === nodeRange.node.type.name;
     }).filter((nodeRange) => objectIncludes(nodeRange.node.attrs, attributes, { strict: false }));
     if (empty2) return !!matchedNodeRanges.length;
-    return matchedNodeRanges.reduce((sum, nodeRange) => sum + nodeRange.to - nodeRange.from, 0) >= selectionRange;
+    return matchedNodeRanges.reduce((sum, nodeRange) => sum + nodeRange.to - nodeRange.from, 0) >= selectionRange2;
   }
   var lift$1 = (typeOrName, attributes = {}) => ({ state, dispatch }) => {
     if (!isNodeActive(state, getNodeType(typeOrName, state.schema), attributes)) return false;
@@ -14457,7 +14457,7 @@
       if (!type) return true;
       return type.name === mark.type.name;
     }).find((mark) => objectIncludes(mark.attrs, attributes, { strict: false }));
-    let selectionRange = 0;
+    let selectionRange2 = 0;
     const markRanges = [];
     ranges.forEach(({ $from, $to }) => {
       const from2 = $from.pos;
@@ -14468,7 +14468,7 @@
         const relativeFrom = Math.max(from2, pos);
         const relativeTo = Math.min(to, pos + node.nodeSize);
         const range = relativeTo - relativeFrom;
-        selectionRange += range;
+        selectionRange2 += range;
         markRanges.push(...node.marks.map((mark) => ({
           mark,
           from: relativeFrom,
@@ -14476,7 +14476,7 @@
         })));
       });
     });
-    if (selectionRange === 0) return false;
+    if (selectionRange2 === 0) return false;
     const matchedRange = markRanges.filter((markRange) => {
       if (!type) return true;
       return type.name === markRange.mark.type.name;
@@ -14485,7 +14485,7 @@
       if (!type) return true;
       return markRange.mark.type !== type && markRange.mark.type.excludes(type);
     }).reduce((sum, markRange) => sum + markRange.to - markRange.from, 0);
-    return (matchedRange > 0 ? matchedRange + excludedRange : matchedRange) >= selectionRange;
+    return (matchedRange > 0 ? matchedRange + excludedRange : matchedRange) >= selectionRange2;
   }
   function isActive(state, name, attributes = {}) {
     if (!name) return isNodeActive(state, null, attributes) || isMarkActive(state, null, attributes);
@@ -26524,6 +26524,29 @@ ${fromBody}`;
   var key = new PluginKey("heldSelection");
   var SETTLE_MS = 150;
   var TOUCH_SETTLE_MS = 700;
+  var HIGHLIGHT_NAME = "quill-held-sel";
+  var canHighlight = typeof CSS !== "undefined" && !!CSS.highlights && typeof Highlight === "function";
+  function sharedHighlight() {
+    let highlight = CSS.highlights.get(HIGHLIGHT_NAME);
+    if (!highlight) {
+      highlight = new Highlight();
+      CSS.highlights.set(HIGHLIGHT_NAME, highlight);
+    }
+    return highlight;
+  }
+  function selectionRange(view) {
+    const { from: from2, to } = view.state.selection;
+    try {
+      const start = view.domAtPos(from2);
+      const end = view.domAtPos(to);
+      const range = document.createRange();
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      return range;
+    } catch {
+      return null;
+    }
+  }
   var onIOS = typeof navigator !== "undefined" && (/iPad|iPhone/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var HeldSelection = Extension.create({
     name: "heldSelection",
@@ -26540,6 +26563,7 @@ ${fromBody}`;
         },
         props: {
           decorations(state) {
+            if (canHighlight) return null;
             const { from: from2, to, empty: empty2 } = state.selection;
             if (!key.getState(state) || empty2) return null;
             return DecorationSet.create(state.doc, [Decoration.inline(from2, to, { class: "held-sel" })]);
@@ -26582,13 +26606,31 @@ ${fromBody}`;
           document.addEventListener("touchend", up, opts);
           document.addEventListener("pointercancel", up, opts);
           view.dom.addEventListener("blur", blurred);
+          let painted = null;
+          const unpaint = () => {
+            if (painted) {
+              CSS.highlights.get(HIGHLIGHT_NAME)?.delete(painted);
+              painted = null;
+            }
+          };
+          const paint = () => {
+            if (!canHighlight) return;
+            const held = key.getState(view.state) && !view.state.selection.empty;
+            if (held && painted) return;
+            unpaint();
+            if (!held) return;
+            painted = selectionRange(view);
+            if (painted) sharedHighlight().add(painted);
+          };
           return {
             update(view2, prev) {
+              paint();
               if (view2.state.selection.empty || key.getState(view2.state)) return;
               if (!prev.selection.eq(view2.state.selection) || key.getState(prev)) schedule();
             },
             destroy() {
               clearTimeout(timer);
+              unpaint();
               view.dom.removeEventListener("pointerdown", down, opts);
               view.dom.removeEventListener("touchstart", down, opts);
               document.removeEventListener("pointerup", up, opts);
