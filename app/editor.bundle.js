@@ -26580,9 +26580,22 @@ ${fromBody}`;
             if (state.selection.empty || key.getState(state)) return;
             view.dispatch(state.tr.setMeta(key, true).setMeta("addToHistory", false));
           };
+          let byKeyboard = false;
+          const wholeDocument = (state) => {
+            const { from: from2, to } = state.selection;
+            return from2 <= Selection.atStart(state.doc).from && to >= Selection.atEnd(state.doc).to;
+          };
+          const settleDelay = () => {
+            if (canHighlight && wholeDocument(view.state)) return 0;
+            if (onIOS && view.hasFocus() && !(canHighlight && byKeyboard)) return TOUCH_SETTLE_MS;
+            return SETTLE_MS;
+          };
           const schedule = () => {
             clearTimeout(timer);
-            timer = setTimeout(show, onIOS && view.hasFocus() ? TOUCH_SETTLE_MS : SETTLE_MS);
+            timer = setTimeout(show, settleDelay());
+          };
+          const keyed = () => {
+            byKeyboard = true;
           };
           const blurred = () => {
             if (!onIOS) return;
@@ -26592,6 +26605,7 @@ ${fromBody}`;
           };
           const down = () => {
             pressed = true;
+            byKeyboard = false;
             clearTimeout(timer);
           };
           const up = () => {
@@ -26606,6 +26620,7 @@ ${fromBody}`;
           document.addEventListener("touchend", up, opts);
           document.addEventListener("pointercancel", up, opts);
           view.dom.addEventListener("blur", blurred);
+          view.dom.addEventListener("keydown", keyed, opts);
           let painted = null;
           const unpaint = () => {
             if (painted) {
@@ -26637,6 +26652,7 @@ ${fromBody}`;
               document.removeEventListener("touchend", up, opts);
               document.removeEventListener("pointercancel", up, opts);
               view.dom.removeEventListener("blur", blurred);
+              view.dom.removeEventListener("keydown", keyed, opts);
             }
           };
         }
