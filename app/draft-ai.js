@@ -221,7 +221,7 @@ const DraftAI = (() => {
     for (const item of picked) {
       if (!item.values.synopsis) continue
       const r = await window.quill.updateSceneMeta({ rel: item.id, synopsis: item.values.synopsis }).catch(() => null)
-      if (r?.ok) saved++
+      if (r?.ok) { saved++; if (typeof Editor !== 'undefined') Editor.syncSynopsisFromBoard?.(item.id, item.values.synopsis) }
     }
     return saved
   }

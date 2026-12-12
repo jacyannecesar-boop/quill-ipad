@@ -968,6 +968,7 @@ const Editor = (() => {
       extraMeta.timeline_track = _inspTimelineTrack
     }
     const title = document.getElementById('entry-title').value
+    const synopsisOut = _inspSynopsis === _inspSynopsisDisk ? undefined : (_inspSynopsis || '')
     let saved
     try {
       saved = await window.quill.saveFile({
@@ -984,7 +985,7 @@ const Editor = (() => {
         sceneStatus:   _inspSceneStatus || '',
         scenePov:      _inspPov || '',
         sceneSetting:  _inspSetting || '',
-        sceneSynopsis: _inspSynopsis || '',
+        sceneSynopsis: synopsisOut,
         scenePurpose:  _inspPurpose || '',
       })
     } catch (error) {
@@ -999,6 +1000,7 @@ const Editor = (() => {
     _saveError = ''
     _saveFailures = 0
     if (_path === rel) _loadedMd = md
+    if (_path === rel && synopsisOut !== undefined) _inspSynopsisDisk = synopsisOut
     // save() ran flushAfterEdit first, so _totalWords is this text's count.
     if (_path === rel) updateInspGoalProgress(_totalWords)
     // update daily word snapshot (census-based, runs after file is written)
@@ -1074,6 +1076,9 @@ const Editor = (() => {
   // ── inspector ──────────────────────────────────────────────
   let _inspSceneStatus  = 'drafting'
   let _inspSynopsis     = ''
+  // The synopsis as last read from or written to disk. A save sends the synopsis only when the
+  // inspector changed it, so one set elsewhere (Outliner, Scene Builder, Bridge, AI) isn't undone.
+  let _inspSynopsisDisk = ''
   let _inspPov          = ''
   let _inspServes       = []   // structure beat ids (scene_beats); saved on its own, not by save()
   let _servesTemplate   = 'generic'
@@ -1250,6 +1255,7 @@ const Editor = (() => {
   function populateInspector(meta) {
     _inspSceneStatus = meta.scene_status || 'drafting'
     _inspSynopsis    = meta.scene_synopsis || ''
+    _inspSynopsisDisk = _inspSynopsis
     _inspPov         = meta.scene_pov || ''
     _inspSetting     = meta.scene_setting || ''
     _inspPurpose     = meta.scene_purpose || ''
@@ -1297,6 +1303,7 @@ const Editor = (() => {
   function syncSynopsisFromBoard(path, synopsis) {
     if (_path !== path) return
     _inspSynopsis = synopsis || ''
+    _inspSynopsisDisk = _inspSynopsis
     const field = document.getElementById('insp-synopsis')
     if (field) field.value = _inspSynopsis
   }

@@ -617,6 +617,7 @@ const Landing = (() => {
     inner.querySelector('#structure-stuck-btn').onclick = () => QuillHelp.open('stuck')
     inner.querySelector('#outliner-synopses-btn').onclick = async () => {
       const novelPath = _path
+      await flushOutliner()   // a synopsis just cleared here must be on disk before the AI picks scenes
       const saved = await DraftAI.synopses({ novelPath, pov: _meta.pov || '' })
       if (saved && _path === novelPath) loadNovelOutliner(novelPath)
     }
