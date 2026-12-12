@@ -82,12 +82,14 @@ const DraftAI = (() => {
     list.innerHTML = `${scope.redo ? `<label class="check aip-redo"><input type="checkbox" id="aip-redo"${_open.redo ? ' checked' : ''}> ${esc(scope.redo)}</label>` : ''}
       ${chapters.map((ch, i) => {
         const n = scopeScenes(ch).length
+        // Written scenes left out only because redo is off (e.g. they already have a synopsis).
+        const held = !n && scope.redo && !_open.redo ? ch.scenes.filter(sc => scope.eligible(sc, true)).length : 0
         const head = ch.act && ch.act !== lastAct ? `<div class="aip-act">${esc(ch.act)}</div>` : ''
         lastAct = ch.act
         return `${head}<label class="aip-chapter${n ? '' : ' none'}">
           <input type="checkbox" data-ch="${i}"${ch.on && n ? ' checked' : ''}${n ? '' : ' disabled'}>
           <span class="aip-ch-title">${esc(ch.title)}</span>
-          <span class="aip-ch-meta">${n ? `${n} ${unit}${n === 1 ? '' : 's'} · ${scopeWords(scopeScenes(ch)).toLocaleString()} words` : `nothing to read`}</span></label>`
+          <span class="aip-ch-meta">${n ? `${n} ${unit}${n === 1 ? '' : 's'} · ${scopeWords(scopeScenes(ch)).toLocaleString()} words` : held && scope.held ? esc(scope.held(held)) : ch.scenes.length && !ch.scenes.some(sc => Number(sc.word_count) > 0) ? `${ch.scenes.length} ${unit}${ch.scenes.length === 1 ? '' : 's'}, no words saved yet` : 'nothing to read'}</span></label>`
       }).join('') || '<p class="aip-empty">No chapters yet.</p>'}`
     list.querySelectorAll('[data-ch]').forEach(box => { box.onchange = () => { chapters[Number(box.dataset.ch)].on = box.checked; paintScope() } })
     const redo = $('aip-redo')
@@ -188,6 +190,7 @@ const DraftAI = (() => {
       // From the Outliner the writer picks chapters; Bridge names its scenes.
       scope: paths ? null : {
         novelPath, unit: 'scene', redo: 'Also redo scenes that already have a synopsis',
+        held: n => n === 1 ? 'has a synopsis' : `${n} scenes have synopses`,
         eligible: (sc, redo) => Number(sc.word_count) > 0 && (redo || !String(sc.synopsis || '').trim()),
       },
       run: async ({ signal, report, picked }) => {

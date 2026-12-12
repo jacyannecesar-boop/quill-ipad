@@ -326,6 +326,6 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:p
 .aip-chapter.none { opacity:.55; cursor:default; }
 .aip-ch-title { flex:1; min-width:0; color:var(--text); }
 .aip-ch-meta { font-size:var(--fs-xs); color:var(--subtle); white-space:nowrap; }
-.aip-redo { margin:0 0 6px; }
+.aip-redo { margin:0 0 6px; position:sticky; top:0; z-index:1; padding:6px 0; background:var(--surface); }
 .aip-empty { font-size:var(--fs-sm); color:var(--subtle); }
 .settings-cg-hidden { display:flex; margin-top:6px; }
