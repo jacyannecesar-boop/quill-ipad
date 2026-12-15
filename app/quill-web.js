@@ -3531,6 +3531,12 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         copyIdeaImages: (args) => ipcRenderer2.invoke("copy-idea-images", args),
         hatchIdeaPreview: (args) => ipcRenderer2.invoke("hatch-idea-preview", args),
         hatchIdeaCommit: (args) => ipcRenderer2.invoke("hatch-idea-commit", args),
+        // Author HQ
+        getAuthor: () => ipcRenderer2.invoke("get-author"),
+        saveAuthor: (data) => ipcRenderer2.invoke("save-author", data),
+        addAuthorCover: (args) => ipcRenderer2.invoke("add-author-cover", args),
+        authorCoverPath: (file) => ipcRenderer2.invoke("author-cover-path", file),
+        deleteAuthorCover: (file) => ipcRenderer2.invoke("delete-author-cover", file),
         // trash
         getTrash: () => ipcRenderer2.invoke("get-trash"),
         restoreTrash: (name2) => ipcRenderer2.invoke("restore-trash", name2),
@@ -7415,6 +7421,446 @@ ${raw}` : raw;
           return threads.filter((t) => t.status === "open").map((t, i2) => ({ t, i: i2, at: at(t.raised?.path) })).sort((a, b) => a.at - b.at || a.i - b.i).map((x2) => x2.t);
         }
         return { KINDS, STATUSES, clean: clean2, make, isDuplicate, seedsFrom, counts, sortOpen };
+      });
+    }
+  });
+
+  // author.js
+  var require_author = __commonJS({
+    "author.js"(exports, module) {
+      (function(root2, factory) {
+        const api = factory();
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillAuthor = api;
+      })(typeof self !== "undefined" ? self : globalThis, function() {
+        const VERSION = 1;
+        const STAGES = [
+          { id: "idea", label: "Idea", at: 0 },
+          { id: "drafting", label: "Drafting", at: 5 },
+          { id: "revising", label: "Revising", at: 55 },
+          { id: "editing", label: "Editing", at: 70 },
+          { id: "cover", label: "Cover & blurb", at: 80 },
+          { id: "launch", label: "Launch-ready", at: 90 },
+          { id: "published", label: "Published", at: 100 }
+        ];
+        const STAGE_IDS = STAGES.map((s) => s.id);
+        const GOAL_KINDS = [
+          { id: "books", label: "Books published", unit: "books" },
+          { id: "royalties", label: "Yearly royalties", unit: "$ a year" },
+          { id: "words", label: "Words written", unit: "words" },
+          { id: "custom", label: "Something else", unit: "" }
+        ];
+        const GOAL_KIND_IDS = GOAL_KINDS.map((k) => k.id);
+        const DEFAULT_RATES = {
+          ebookHighRate: 0.7,
+          ebookLowRate: 0.35,
+          ebookHighMin: 2.99,
+          ebookHighMax: 9.99,
+          deliveryPerMB: 0.15,
+          ebookMB: 2,
+          paperbackRate: 0.6,
+          paperbackLowRate: 0.5,
+          paperbackLowBelow: 9.99,
+          printFixed: 1,
+          printPerPage: 0.012,
+          printShortFlat: 2.3,
+          printShortMaxPages: 108,
+          kenpRate: 45e-4
+        };
+        const RESEARCH_KINDS = [
+          { id: "comp", label: "Comp", plural: "Comps", hint: "A book like yours that sells: its cover, price, rank and what readers say." },
+          { id: "trend", label: "Trend", plural: "Trends", hint: "Something moving: a trope, a subgenre, a cover style, a TikTok wave." },
+          { id: "keyword", label: "Keyword", plural: "Keywords", hint: "A phrase readers type into Amazon. Your books get seven." },
+          { id: "category", label: "Category", plural: "Categories", hint: "A browse category worth ranking in, and how hard it is." },
+          { id: "idea", label: "Book idea", plural: "Book ideas", hint: "A book you could write for what you see. Put it on the shelf when it\u2019s real." }
+        ];
+        const RESEARCH_KIND_IDS = RESEARCH_KINDS.map((k) => k.id);
+        const RESEARCH_STATUSES = ["watching", "acting", "done"];
+        const HEAT = ["rising", "steady", "fading"];
+        const PALETTE = ["#8a4b5c", "#3f6e8c", "#5f7a3a", "#9a6d1f", "#6b4f8a", "#2f7f78", "#a0522d"];
+        const BRAND_FONTS = ["Lora", "Poppins", "Georgia", "Playfair Display", "Cinzel", "Courier New"];
+        const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+        const str = (v, max2 = 400) => typeof v === "string" ? v.slice(0, max2) : "";
+        const num2 = (v, min = 0, max2 = 1e9) => {
+          const n = Number(v);
+          return Number.isFinite(n) ? Math.min(max2, Math.max(min, n)) : 0;
+        };
+        const optNum = (v, min = 0, max2 = 1e9) => v === "" || v == null || !Number.isFinite(Number(v)) ? null : num2(v, min, max2);
+        const dateStr = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "";
+        const monthStr = (v) => typeof v === "string" && /^\d{4}-\d{2}$/.test(v) ? v : "";
+        const color = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : "";
+        const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+        const ids = /* @__PURE__ */ new Set();
+        function makeId(prefix = "a") {
+          return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        }
+        function cleanList(list2, cleanOne) {
+          ids.clear();
+          return (Array.isArray(list2) ? list2 : []).filter(isObj).map(cleanOne).filter((item) => {
+            if (!item || !SAFE_ID.test(item.id) || ids.has(item.id)) return false;
+            ids.add(item.id);
+            return true;
+          });
+        }
+        function cleanPenName(p, i2) {
+          return {
+            ...p,
+            id: str(p.id, 64),
+            name: str(p.name, 120).trim() || "Untitled pen name",
+            genres: str(p.genres, 200),
+            tagline: str(p.tagline, 200),
+            bio: str(p.bio, 4e3),
+            notes: str(p.notes, 8e3),
+            color: color(p.color) || PALETTE[i2 % PALETTE.length],
+            font: BRAND_FONTS.includes(p.font) ? p.font : "Lora"
+          };
+        }
+        function cleanBook(b) {
+          return {
+            ...b,
+            id: str(b.id, 64),
+            title: str(b.title, 200).trim() || "Untitled book",
+            penNameId: str(b.penNameId, 64),
+            series: str(b.series, 200),
+            seriesNo: optNum(b.seriesNo, 0, 999),
+            stage: STAGE_IDS.includes(b.stage) ? b.stage : "idea",
+            projectId: str(b.projectId, 64),
+            cover: typeof b.cover === "string" && /^[A-Za-z0-9_-]+\.(png|jpe?g|webp|gif)$/.test(b.cover) ? b.cover : "",
+            published: dateStr(b.published),
+            ebookPrice: optNum(b.ebookPrice, 0, 999),
+            paperbackPrice: optNum(b.paperbackPrice, 0, 999),
+            pages: optNum(b.pages, 0, 2e3),
+            blurb: str(b.blurb, 8e3),
+            keywords: str(b.keywords, 2e3)
+          };
+        }
+        function cleanGoal(g) {
+          return {
+            ...g,
+            id: str(g.id, 64),
+            kind: GOAL_KIND_IDS.includes(g.kind) ? g.kind : "custom",
+            title: str(g.title, 200),
+            target: num2(g.target, 0, 1e12),
+            current: num2(g.current, 0, 1e12),
+            unit: str(g.unit, 40),
+            start: dateStr(g.start),
+            deadline: dateStr(g.deadline),
+            penNameId: str(g.penNameId, 64),
+            pinned: !!g.pinned
+          };
+        }
+        function cleanRoyalty(r) {
+          return {
+            ...r,
+            id: str(r.id, 64),
+            month: monthStr(r.month),
+            penNameId: str(r.penNameId, 64),
+            bookId: str(r.bookId, 64),
+            amount: num2(r.amount, -1e9, 1e9),
+            units: num2(r.units, 0, 1e9),
+            kenp: num2(r.kenp, 0, 1e12)
+          };
+        }
+        function cleanResearch(r) {
+          return {
+            ...r,
+            id: str(r.id, 64),
+            kind: RESEARCH_KIND_IDS.includes(r.kind) ? r.kind : "comp",
+            title: str(r.title, 200).trim() || "Untitled",
+            by: str(r.by, 200),
+            url: typeof r.url === "string" && /^https?:\/\//i.test(r.url.trim()) ? r.url.trim().slice(0, 2e3) : "",
+            notes: str(r.notes, 8e3),
+            action: str(r.action, 2e3),
+            status: RESEARCH_STATUSES.includes(r.status) ? r.status : "watching",
+            heat: HEAT.includes(r.heat) ? r.heat : "",
+            penNameId: str(r.penNameId, 64),
+            added: dateStr(r.added),
+            price: optNum(r.price, 0, 999),
+            rank: optNum(r.rank, 0, 1e8),
+            reviews: optNum(r.reviews, 0, 1e8),
+            rating: optNum(r.rating, 0, 5),
+            cover: typeof r.cover === "string" && /^[A-Za-z0-9_-]+\.(png|jpe?g|webp|gif)$/.test(r.cover) ? r.cover : ""
+          };
+        }
+        function cleanRates(r) {
+          const out = { ...DEFAULT_RATES };
+          if (isObj(r)) for (const key of Object.keys(DEFAULT_RATES)) {
+            if (r[key] !== "" && r[key] != null && Number.isFinite(Number(r[key]))) out[key] = num2(r[key], 0, 1e4);
+          }
+          return out;
+        }
+        function normalize2(raw) {
+          const d = isObj(raw) ? raw : {};
+          return {
+            ...d,
+            version: VERSION,
+            penNames: cleanList(d.penNames, cleanPenName),
+            books: cleanList(d.books, cleanBook),
+            goals: cleanList(d.goals, cleanGoal).filter((g) => g.target > 0 || g.kind === "custom"),
+            royalties: cleanList(d.royalties, cleanRoyalty).filter((r) => r.month),
+            nameIdeas: (Array.isArray(d.nameIdeas) ? d.nameIdeas : []).map((n) => str(n, 120).trim()).filter(Boolean).slice(0, 500),
+            rates: cleanRates(d.rates),
+            research: cleanList(d.research, cleanResearch)
+          };
+        }
+        const projectFor = (book, census) => book.projectId ? (census?.projects || []).find((p) => p.id === book.projectId) || null : null;
+        function bookProgress(book, census) {
+          const project = projectFor(book, census);
+          const words2 = project ? project.totalWords || 0 : 0;
+          const goal = project ? project.goal || 0 : 0;
+          const draftPct = goal > 0 ? Math.min(100, Math.round(words2 / goal * 100)) : null;
+          const stage = STAGES.find((s) => s.id === book.stage) || STAGES[0];
+          const next = STAGES[STAGE_IDS.indexOf(stage.id) + 1];
+          let overall = stage.at;
+          if (stage.id === "drafting" && draftPct != null && next) overall = stage.at + (next.at - stage.at) * draftPct / 100;
+          const shownDraft = STAGE_IDS.indexOf(stage.id) > STAGE_IDS.indexOf("drafting") ? 100 : draftPct;
+          return {
+            stage: stage.id,
+            stageLabel: stage.label,
+            linked: !!project,
+            projectTitle: project?.title || "",
+            words: words2,
+            goal,
+            draftPct: shownDraft,
+            overall: Math.round(overall)
+          };
+        }
+        function parseDate(s) {
+          const [y, m, d] = String(s).split("-").map(Number);
+          return new Date(y, (m || 1) - 1, d || 1);
+        }
+        function isoDate(dt) {
+          const p = (n) => String(n).padStart(2, "0");
+          return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
+        }
+        function addMonths(s, months) {
+          const dt = parseDate(s);
+          const whole = Math.floor(months);
+          const out = new Date(dt.getFullYear(), dt.getMonth() + whole, dt.getDate());
+          out.setDate(out.getDate() + Math.round((months - whole) * 30.44));
+          return isoDate(out);
+        }
+        function monthsBetween(a, b) {
+          const x2 = parseDate(a), y = parseDate(b);
+          return (y.getFullYear() - x2.getFullYear()) * 12 + (y.getMonth() - x2.getMonth()) + (y.getDate() - x2.getDate()) / 30.44;
+        }
+        function royaltyTotal(author, { penNameId = "", from = "", to = "" } = {}) {
+          const bookPen = new Map(author.books.map((b) => [b.id, b.penNameId]));
+          return author.royalties.filter((r) => !penNameId || r.penNameId === penNameId || bookPen.get(r.bookId) === penNameId).filter((r) => (!from || r.month >= from) && (!to || r.month <= to)).reduce((sum, r) => sum + r.amount, 0);
+        }
+        function goalProgress(goal, author, census, today) {
+          const books = author.books.filter((b) => !goal.penNameId || b.penNameId === goal.penNameId);
+          let current2 = 0, work = null, detail = "";
+          if (goal.kind === "books") {
+            current2 = books.filter((b) => b.stage === "published").length;
+            work = books.reduce((sum, b) => sum + bookProgress(b, census).overall / 100, 0);
+            detail = `${current2} published so far`;
+          } else if (goal.kind === "royalties") {
+            const end = today.slice(0, 7);
+            const from = addMonths(today, -11).slice(0, 7);
+            current2 = royaltyTotal(author, { penNameId: goal.penNameId, from, to: end });
+            detail = "last 12 months";
+          } else if (goal.kind === "words") {
+            const linked = new Set(books.map((b) => b.projectId).filter(Boolean));
+            const projects = (census?.projects || []).filter((p) => goal.penNameId ? linked.has(p.id) : true);
+            current2 = projects.reduce((sum, p) => sum + (p.totalWords || 0), 0);
+            detail = goal.penNameId ? "in linked novels" : "across all novels";
+          } else {
+            current2 = goal.current;
+          }
+          const target2 = goal.target;
+          const measured = work != null ? Math.min(work, target2) : current2;
+          const pct = target2 > 0 ? Math.min(100, Math.round(measured / target2 * 100)) : 0;
+          const done = target2 > 0 && current2 >= target2;
+          let pace = null;
+          if (goal.start && goal.deadline && goal.deadline > goal.start && target2 > 0 && goal.kind !== "royalties") {
+            const span = monthsBetween(goal.start, goal.deadline);
+            const gone = Math.max(0, Math.min(span, monthsBetween(goal.start, today)));
+            const expected = target2 * gone / span;
+            const slack = Math.max(target2 * 0.05, goal.kind === "books" ? 0.25 : 0);
+            const status2 = done ? "done" : today > goal.deadline ? "missed" : measured >= expected + slack ? "ahead" : measured >= expected - slack ? "on-pace" : "behind";
+            const every = span / target2;
+            const pace_ = { status: status2, expected, monthsLeft: Math.max(0, span - gone), every };
+            if (goal.kind === "books" && !done) {
+              const nth = current2 + 1;
+              pace_.next = { n: nth, due: addMonths(goal.start, every * nth) };
+            }
+            pace = pace_;
+          } else if (goal.kind === "royalties" && goal.deadline) {
+            pace = { status: done ? "done" : today > goal.deadline ? "missed" : "open", monthsLeft: Math.max(0, monthsBetween(today, goal.deadline)) };
+          } else if (done) {
+            pace = { status: "done" };
+          }
+          return { current: current2, target: target2, work, pct, done, detail, pace };
+        }
+        function milestones(goal, progress) {
+          const out = [];
+          for (let p = 10; p <= 100; p += 10) if (progress.pct >= p) out.push(`${goal.id}:${p}`);
+          return out;
+        }
+        const cents = (n) => Math.round(n * 100) / 100;
+        function printCost(rates, pages) {
+          const p = Math.max(0, Number(pages) || 0);
+          if (!p) return 0;
+          return cents(p <= rates.printShortMaxPages ? rates.printShortFlat : rates.printFixed + rates.printPerPage * p);
+        }
+        function royalty(ratesIn, format, price, pages) {
+          const rates = cleanRates(ratesIn);
+          const list2 = Math.max(0, Number(price) || 0);
+          if (format === "ebook") {
+            const high = list2 >= rates.ebookHighMin && list2 <= rates.ebookHighMax;
+            const delivery = high ? rates.deliveryPerMB * rates.ebookMB : 0;
+            const each = high ? list2 * rates.ebookHighRate - delivery : list2 * rates.ebookLowRate;
+            return { each: cents(Math.max(0, each)), rate: high ? rates.ebookHighRate : rates.ebookLowRate, delivery: cents(delivery), band: high ? "high" : "low" };
+          }
+          if (format === "paperback") {
+            const rate = list2 < rates.paperbackLowBelow ? rates.paperbackLowRate : rates.paperbackRate;
+            const print = printCost(rates, pages);
+            const each = list2 * rate - print;
+            const minPrice = cents(print / rates.paperbackRate);
+            return { each: cents(each), rate, print, minPrice, band: rate === rates.paperbackRate ? "high" : "low" };
+          }
+          if (format === "kenp") return { each: cents(list2 * rates.kenpRate * 1e3) / 1e3, rate: rates.kenpRate };
+          return { each: 0, rate: 0 };
+        }
+        function whatItTakes(target2, ratesIn, books, { defaultPrice = 4.99 } = {}) {
+          const catalog = (books || []).length ? books : [{ ebookPrice: defaultPrice }];
+          const perSale = catalog.reduce((sum, b) => sum + royalty(ratesIn, "ebook", b.ebookPrice ?? defaultPrice).each, 0) / catalog.length;
+          const t = Math.max(0, Number(target2) || 0);
+          if (!perSale || !t) return { perSale: cents(perSale), perYear: 0, perMonth: 0, perDay: 0, perBookPerMonth: 0, books: catalog.length };
+          const perYear = Math.ceil(t / perSale);
+          return {
+            perSale: cents(perSale),
+            perYear,
+            perMonth: Math.ceil(perYear / 12),
+            perDay: Math.ceil(perYear / 365 * 10) / 10,
+            perBookPerMonth: Math.ceil(perYear / 12 / catalog.length),
+            books: catalog.length
+          };
+        }
+        function monthlySeries(author, today, n = 12, penNameId = "") {
+          const out = [];
+          for (let i2 = n - 1; i2 >= 0; i2--) {
+            const month = addMonths(today.slice(0, 7) + "-01", -i2).slice(0, 7);
+            out.push({ month, amount: cents(royaltyTotal(author, { penNameId, from: month, to: month })) });
+          }
+          return out;
+        }
+        function coversInUse(author) {
+          return new Set([...author.books, ...author.research].map((x2) => x2.cover).filter(Boolean));
+        }
+        function isPinnedLink(author, url) {
+          const href = (u) => {
+            try {
+              const p = new URL(String(u));
+              return /^https?:$/.test(p.protocol) ? p.href : null;
+            } catch {
+              return null;
+            }
+          };
+          const wanted = href(url);
+          return !!wanted && (author?.research || []).some((r) => r.url && href(r.url) === wanted);
+        }
+        const KEYWORD_MAX = 50;
+        function suggestionPrompt(author, { penNameId = "", bookId = "" } = {}) {
+          const pen = author.penNames.find((p) => p.id === penNameId) || null;
+          const book = author.books.find((b) => b.id === bookId) || null;
+          const mine = (r) => !penNameId || !r.penNameId || r.penNameId === penNameId;
+          const pins = author.research.filter(mine);
+          const comps = pins.filter((r) => r.kind === "comp");
+          const line = (label, v) => v == null || v === "" ? "" : `${label}: ${v}`;
+          const block = (items) => items.map((x2) => x2.filter(Boolean).join("; ")).join("\n") || "(none)";
+          const user = [
+            pen ? `PEN NAME: ${pen.name}
+${[line("Genres", pen.genres), line("Promise to readers", pen.tagline), line("Notes", pen.notes)].filter(Boolean).join("\n")}` : "PEN NAME: (not chosen)",
+            book ? `BOOK: ${book.title}
+${[line("Series", book.series && `${book.series}${book.seriesNo != null ? " #" + book.seriesNo : ""}`), line("Blurb", book.blurb), line("Current keywords", keywordList(book.keywords).join(" | "))].filter(Boolean).join("\n")}` : "",
+            `COMPS (books like this one that the writer is watching):
+${block(comps.map((c) => [c.title, c.by && `by ${c.by}`, c.price != null && `$${c.price}`, c.rank != null && `Best Sellers Rank #${c.rank}`, c.reviews != null && `${c.reviews} reviews`, c.rating != null && `${c.rating} stars`, c.notes && `notes: ${c.notes}`]))}`,
+            `TRENDS THE WRITER HAS NOTICED:
+${block(pins.filter((r) => r.kind === "trend").map((t) => [t.title, t.heat, t.notes]))}`,
+            `KEYWORDS ALREADY PINNED:
+${block(pins.filter((r) => r.kind === "keyword").map((k) => [k.title]))}`,
+            `CATEGORIES PINNED:
+${block(pins.filter((r) => r.kind === "category").map((c) => [c.title, c.rank != null && `#1 at about #${c.rank} overall`, c.notes]))}`
+          ].filter(Boolean).join("\n\n");
+          const system2 = `You help an indie author publishing on Amazon KDP find search keywords and market trends.
+You cannot see Amazon or any live data. Reason only from the comps and notes you are given and from what you know about the genre and its readers, and say so in "basis" when a point rests on general knowledge rather than the comps.
+
+Keywords are phrases readers type into the Amazon search bar. KDP gives each book seven keyword boxes. Rules: at most ${KEYWORD_MAX} characters; lowercase; no other authors' names, series names or trademarks; no "bestseller", "free", "new", "kindle unlimited" or claims; no words already in the book's title; nothing misleading about the content. Prefer specific multi-word phrases (subgenre + trope + character type + setting + mood) over single broad words. Don't repeat keywords already pinned or on the book.
+
+Trends are patterns you can see across the comps (tropes, cover styles, price points, series length, blurb hooks, subgenre blends) that matter for this book. Each needs a concrete action the author could take.
+
+Reply with JSON only, no prose around it:
+{"keywords":[{"phrase":"...","why":"..."}],"trends":[{"title":"...","heat":"rising|steady|fading","why":"...","action":"...","basis":"comps|general"}],"notes":"one or two sentences on what the comps have in common"}
+Give 10 to 14 keywords and 3 to 5 trends.`;
+          return { system: system2, user, compCount: comps.length };
+        }
+        function parseSuggestions(text, author, { bookId = "" } = {}) {
+          const raw = String(text || "");
+          let data = null;
+          const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+          for (const candidate of [fenced?.[1], raw, raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)]) {
+            if (!candidate) continue;
+            try {
+              data = JSON.parse(candidate);
+              break;
+            } catch {
+            }
+          }
+          if (!isObj(data)) return { keywords: [], trends: [], notes: "", error: "The AI\u2019s reply could not be read. Try again." };
+          const book = (author?.books || []).find((b) => b.id === bookId);
+          const have = /* @__PURE__ */ new Set([
+            ...(author?.research || []).filter((r) => r.kind === "keyword").map((r) => r.title.toLowerCase()),
+            ...keywordList(book?.keywords).map((k) => k.toLowerCase())
+          ]);
+          const banned = /\b(best ?sell(er|ing)|free|kindle unlimited|new release|#1)\b/i;
+          const seen = /* @__PURE__ */ new Set();
+          const keywords = (Array.isArray(data.keywords) ? data.keywords : []).filter(isObj).map((k) => ({
+            phrase: str(k.phrase, 200).toLowerCase().replace(/\s+/g, " ").trim(),
+            why: str(k.why, 400).trim()
+          })).filter((k) => k.phrase && k.phrase.length <= KEYWORD_MAX && !banned.test(k.phrase) && !have.has(k.phrase) && !seen.has(k.phrase) && seen.add(k.phrase)).slice(0, 20);
+          const trends = (Array.isArray(data.trends) ? data.trends : []).filter(isObj).map((t) => ({
+            title: str(t.title, 200).trim(),
+            heat: HEAT.includes(t.heat) ? t.heat : "",
+            why: str(t.why, 600).trim(),
+            action: str(t.action, 400).trim(),
+            basis: t.basis === "comps" ? "comps" : "general"
+          })).filter((t) => t.title).slice(0, 8);
+          return { keywords, trends, notes: str(data.notes, 800).trim() };
+        }
+        function keywordList(text) {
+          return String(text || "").split(/\n|;/).map((s) => s.trim()).filter(Boolean);
+        }
+        return {
+          VERSION,
+          STAGES,
+          GOAL_KINDS,
+          RESEARCH_KINDS,
+          RESEARCH_STATUSES,
+          HEAT,
+          coversInUse,
+          keywordList,
+          isPinnedLink,
+          suggestionPrompt,
+          parseSuggestions,
+          KEYWORD_MAX,
+          DEFAULT_RATES,
+          PALETTE,
+          BRAND_FONTS,
+          makeId,
+          normalize: normalize2,
+          bookProgress,
+          goalProgress,
+          milestones,
+          royalty,
+          printCost,
+          whatItTakes,
+          royaltyTotal,
+          monthlySeries,
+          addMonths,
+          monthsBetween
+        };
       });
     }
   });
@@ -11389,6 +11835,7 @@ ${line}`;
       var CaseKit = require_case();
       var Bridge = require_bridge();
       var Threads = require_threads();
+      var Author = require_author();
       var LanguageTool = require_languagetool();
       var Thesaurus = require_thesaurus();
       var { parseEpub } = require_epub();
@@ -11652,7 +12099,10 @@ ${line}`;
         win2.webContents.on("will-navigate", (event2) => {
           if (event2.url !== win2.webContents.getURL()) event2.preventDefault();
         });
-        win2.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+        win2.webContents.setWindowOpenHandler(({ url }) => {
+          if (isPinnedResearchLink(url)) shell2.openExternal(url);
+          return { action: "deny" };
+        });
         const windowRef = win2;
         win2.loadFile(path5.join("/app", "renderer", "index.html"));
         win2.on("close", (event2) => {
@@ -17728,6 +18178,19 @@ ${sc.text}`);
           sections.push(...getChaptersIn(dir));
           sections.push(...getScenesIn(dir));
         }
+        const unsorted = unsortedDir(dir);
+        if (unsorted) {
+          const loose = getScenesIn(unsorted).filter((s) => s.body);
+          if (loose.length) {
+            sections.push({
+              type: "chapter",
+              title: "Unsorted scenes",
+              unsorted: true,
+              path: path5.relative(ROOT, unsorted).replace(/\\/g, "/")
+            });
+            sections.push(...loose.map((s) => ({ ...s, unsorted: true })));
+          }
+        }
         return sections;
       });
       ipcMain2.handle("open-file-dialog", async (_, { filters } = {}) => {
@@ -18754,7 +19217,8 @@ ${sc.text}`);
         ".bridge.json": "Bridge",
         ".threads.json": "Threads",
         ".revisions.json": "Revision notes",
-        ".brainstorm-history.json": "Brainstorm conversations"
+        ".brainstorm-history.json": "Brainstorm conversations",
+        "author.json": "Author HQ"
       };
       var dataFileName = (name2) => DATA_FILE_NAMES[name2] || name2;
       var COMPANION_LABELS = { ".notes.json": "Notes", ".outline.json": "Outline", ".comments.json": "Comments", ".board.json": "Board card", ".brief.json": "Brief" };
@@ -19272,6 +19736,72 @@ ${sc.text}`);
         const full = ideaImagePath(ideaId, file);
         if (full) fs.rmSync(full, { force: true });
         return { ok: Boolean(full) };
+      });
+      var AUTHOR_DIR = path5.join(ROOT, ".author");
+      var AUTHOR_FILE = path5.join(AUTHOR_DIR, "author.json");
+      var AUTHOR_COVERS_DIR = path5.join(AUTHOR_DIR, "covers");
+      function readAuthor() {
+        let raw = null;
+        try {
+          raw = JSON.parse(fs.readFileSync(AUTHOR_FILE, "utf8"));
+        } catch {
+        }
+        return Author.normalize(raw);
+      }
+      function authorCoverPath(file) {
+        const name2 = String(file || "");
+        const ext = path5.extname(name2).toLowerCase();
+        if (!SAFE_ID.test(path5.basename(name2, ext)) || !CHARACTER_IMAGE_EXTENSIONS.has(ext)) return null;
+        return path5.join(AUTHOR_COVERS_DIR, name2);
+      }
+      ipcMain2.handle("get-author", () => {
+        let census = { projects: [] };
+        try {
+          census = { projects: manuscriptProjectCensus().projects.map((p) => ({
+            id: p.id,
+            path: p.path,
+            title: p.title,
+            color: p.color,
+            active: p.active,
+            totalWords: p.totalWords,
+            goal: p.goal
+          })) };
+        } catch {
+        }
+        return { author: readAuthor(), census };
+      });
+      function isPinnedResearchLink(url) {
+        try {
+          return Author.isPinnedLink(readAuthor(), url);
+        } catch {
+          return false;
+        }
+      }
+      ipcMain2.handle("save-author", (_, data) => {
+        const clean2 = Author.normalize(data);
+        fs.mkdirSync(AUTHOR_DIR, { recursive: true });
+        atomicWriteFileSync(AUTHOR_FILE, JSON.stringify(clean2, null, 2), "utf8");
+        return { ok: true, author: clean2 };
+      });
+      ipcMain2.handle("add-author-cover", (_, { mime, bytes } = {}) => {
+        const ext = IDEA_IMAGE_MIME[String(mime || "").toLowerCase()];
+        const data = bytes instanceof Uint8Array ? Buffer.from(bytes) : bytes instanceof ArrayBuffer ? Buffer.from(new Uint8Array(bytes)) : null;
+        if (!ext || !data?.length) return { ok: false, error: "Not an image Quill can use." };
+        if (data.length > IDEA_IMAGE_MAX_BYTES) return { ok: false, error: "Pictures must be under 15 MB." };
+        fs.mkdirSync(AUTHOR_COVERS_DIR, { recursive: true });
+        const file = "cover_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8) + ext;
+        atomicWriteFileSync(path5.join(AUTHOR_COVERS_DIR, file), data);
+        return { ok: true, file, fullPath: path5.join(AUTHOR_COVERS_DIR, file) };
+      });
+      ipcMain2.handle("author-cover-path", (_, file) => {
+        const full = authorCoverPath(file);
+        return { fullPath: full && safeChildStat(full)?.isFile() ? full : null };
+      });
+      ipcMain2.handle("delete-author-cover", (_, file) => {
+        const full = authorCoverPath(file);
+        if (!full || Author.coversInUse(readAuthor()).has(file)) return { ok: false };
+        fs.rmSync(full, { force: true });
+        return { ok: true };
       });
       function httpsPost(urlStr, extraHeaders, body) {
         return new Promise((resolve, reject) => {
@@ -21933,7 +22463,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-12T00:31:33.989Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-15T23:19:27.301Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

@@ -61,6 +61,11 @@
     </div>
     <div id="idea-list-sidebar"></div>
   </div>
+  <div id="author-sidebar-section">
+    <button type="button" class="sidebar-flush-header" id="author-hq-open" title="Goals, pen names, your bookshelf and royalties">
+      <span class="sidebar-flush-label">✦ Author HQ</span><span class="author-hq-arrow">›</span>
+    </button>
+  </div>
   <div class="sidebar-flush-header" id="projects-sidebar-heading" style="margin-top:4px">
     <span class="sidebar-section-caret" id="projects-section-caret">▸</span>
     <span class="sidebar-flush-label">Projects</span>
@@ -236,6 +241,9 @@
         <!-- ACTIVE MANUSCRIPT: progress + continue writing -->
         <section id="dash-manuscript-card" style="display:none"></section>
 
+        <!-- AUTHOR HQ: top goal and the book on the desk (renderer/authorhq.js) -->
+        <section id="dash-author-card" hidden></section>
+
         <!-- FIRST RUN: no novel or journal yet -->
         <section id="dash-start" class="dash-start" hidden>
           <h2>Start your first project</h2>
@@ -285,6 +293,11 @@
         </section>
 
       </div>
+    </div>
+
+    <!-- AUTHOR HQ (renderer/authorhq.js) -->
+    <div id="view-author" class="view">
+      <div id="author-root" class="page-col wide"></div>
     </div>
 
     <!-- LANDING -->
@@ -1861,6 +1874,7 @@
 <script src="../case.js"></script>
 <script src="../bridge.js"></script>
 <script src="../threads.js"></script>
+<script src="../author.js"></script>
 <script src="../agendas.js"></script>
 <script src="../story-ai.js"></script>
 <script src="../study.js"></script>
@@ -1893,6 +1907,7 @@
 <script src="stylelab-whatif.js"></script>
 <script src="concept-art.js"></script>
 <script src="merge-review.js"></script>
+<script src="authorhq.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

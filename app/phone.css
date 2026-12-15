@@ -104,3 +104,8 @@ html.web-phone .btn{min-height:40px}
 /* ── Ideas: the name gets the full width, its buttons a row of their own ─ */
 html.web-phone .idea-head{flex-wrap:wrap;row-gap:var(--sp-2)}
 html.web-phone .idea-title-input{flex:1 0 100%;min-width:0}
+
+/* Author HQ on the phone: Goals only, to look at. Pen names, the shelf and the numbers are
+   edited on the iPad and the Mac. */
+html.web-phone #view-author .ahq-edit,html.web-phone #view-author .ahq-tabs{display:none !important}
+html.web-phone #view-author .ahq-goal{flex-direction:column;align-items:flex-start}

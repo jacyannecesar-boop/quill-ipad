@@ -3866,6 +3866,8 @@ const Landing = (() => {
     let md = '', act = null, chapter = null, sceneInChapter = false
     sections.forEach(s => {
       if (s.type === 'act')          { act = s.title; chapter = null }
+      // Unsorted scenes sit after the last act, so they get a top-level heading of their own.
+      else if (s.type === 'chapter' && s.unsorted) { act = s.title; chapter = null; sceneInChapter = false }
       else if (s.type === 'chapter') { chapter = s.title; sceneInChapter = false }
       else if (s.type === 'scene' && QuillWords.countPlain(s.body || '') > 0) {
         if (act !== null)     { md += `${md ? '---\n\n' : ''}# ${act}\n\n`; act = null }

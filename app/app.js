@@ -200,6 +200,8 @@ const App = (() => {
     // Collapse carets for Ideas sidebar section
     initSectionCollapse('practice', 'practice-section-caret', 'practice-sidebar-section')
     initSectionCollapse('ideas', 'ideas-section-caret', 'ideas-sidebar-section')
+    AuthorHQ.init()
+    document.getElementById('author-hq-open')?.addEventListener('click', () => openAuthorHQ())
     initSectionCollapse('projects', 'projects-section-caret', 'projects-sidebar-heading')
 
     // tag back button
@@ -331,6 +333,7 @@ const App = (() => {
     await Landing.flushPending?.()
     await Board.flushPending?.()
     await Scraps.flushPending?.()
+    await AuthorHQ.flushPending?.()
     if (typeof FreeWrite !== 'undefined') await FreeWrite.flush?.()
     if (typeof StyleStudy !== 'undefined') await StyleStudy.flushPending?.()
     await flushOutline()
@@ -4061,6 +4064,22 @@ ${fileContext}`
     })
   }
 
+  // Author HQ: the business side (renderer/authorhq.js). A page of its own, like the dashboard.
+  async function openAuthorHQ() {
+    await flushPendingWork()
+    Editor.stopTimeTracking?.()
+    _currentFile = null
+    _currentFolder = ''
+    _currentFolderType = 'general'
+    Tree.setActive?.(null)
+    await Tree.exitProjectFocus?.()
+    showView('author')
+    updateToolbarContext('empty')
+    Toolbar.setKind('')
+    setToolbarLocation('Author HQ')
+    try { await AuthorHQ.open() } catch (e) { console.error('Author HQ failed to open', e) }
+  }
+
   async function loadDashboard() {
     await flushPendingWork()
     Editor.stopTimeTracking?.()
@@ -4091,6 +4110,7 @@ ${fileContext}`
     if (splitDiv) splitDiv.style.display = 'none'
     _splitOpen = false
     renderFirstRun()
+    AuthorHQ.renderDashCard(document.getElementById('dash-author-card')).catch(() => {})
     const last      = localStorage.getItem('quill_last')
     const userName  = localStorage.getItem('quill_user_name') || ''
     const greeting  = document.getElementById('dashboard-greeting')
@@ -4620,7 +4640,7 @@ ${fileContext}`
            toggleSidebar, toggleFocus, toggleBoard, openBoard, toggleBrainstorm, loadDashboard,
            openNovelWorkspace, setManuscriptFont, updateBackBtn, updateConceptArtBtn, openTrashModal,
            openGlobalSearch, openSavedSearch, openCollection, flushPendingWork, requestName, openBackupChoice,
-           toggleOutline }
+           toggleOutline, openAuthorHQ }
 })()
 
 document.addEventListener('DOMContentLoaded', () => App.init())

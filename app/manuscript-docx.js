@@ -163,7 +163,7 @@ const ManuscriptDocx = (() => {
         continue
       }
       if (section.type === 'chapter') {
-        const head = label('chapter', ++chapterNo, section.title)
+        const head = section.unsorted ? { label: section.title, title: '' } : label('chapter', ++chapterNo, section.title)
         const gap = { after: IN / 2 }
         body += head.title && head.title !== head.label
           ? text(head.label, { align: 'center', before: IN * 2.25, pageBreak: !first })

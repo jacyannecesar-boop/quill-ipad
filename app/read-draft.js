@@ -282,6 +282,7 @@ const ReadDraft = (() => {
   // What a chapter or part opening reads as. Shared with the .docx export so the preview and
   // the exported manuscript can never number or name a chapter differently.
   function openingLabel(kind, number, title) {
+    if (kind === 'unsorted') return { label: title || 'Unsorted scenes', title: '' }
     const label = kind === 'act' ? `Part ${spell(number)}` : `Chapter ${spell(number)}`
     // A title that already names itself ("Chapter 3", "Part Two: …") stands alone.
     const selfNamed = new RegExp('^' + (kind === 'act' ? 'part|act' : 'chapter') + '\\b', 'i').test(title || '')
@@ -311,6 +312,8 @@ const ReadDraft = (() => {
     for (const s of sections) {
       if (state.cancelled) return words
       if (s.type === 'act') { openingPage(state, 'act', ++actNo, s.title); continue }
+      // Unsorted scenes close the draft under a plain heading that takes no chapter number.
+      if (s.type === 'chapter' && s.unsorted) { openingPage(state, 'unsorted', 0, s.title); sceneInChapter = 0; continue }
       if (s.type === 'chapter') { openingPage(state, 'chapter', ++chapterNo, s.title); sceneInChapter = 0; continue }
       if (s.type !== 'scene' || !s.body) continue
       // A scene of nothing but stubs has no page to show, nor a break before it.
