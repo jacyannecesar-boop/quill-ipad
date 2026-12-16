@@ -111,6 +111,7 @@
       projectId: str(b.projectId, 64),
       cover: typeof b.cover === 'string' && /^[A-Za-z0-9_-]+\.(png|jpe?g|webp|gif)$/.test(b.cover) ? b.cover : '',
       published: dateStr(b.published),
+      draftBy: dateStr(b.draftBy),
       ebookPrice: optNum(b.ebookPrice, 0, 999),
       paperbackPrice: optNum(b.paperbackPrice, 0, 999),
       pages: optNum(b.pages, 0, 2000),
@@ -211,11 +212,61 @@
     if (stage.id === 'drafting' && draftPct != null && next) overall = stage.at + (next.at - stage.at) * draftPct / 100
     // Past drafting, the draft is done whatever the count says.
     const shownDraft = STAGE_IDS.indexOf(stage.id) > STAGE_IDS.indexOf('drafting') ? 100 : draftPct
+    const stageIndex = STAGE_IDS.indexOf(stage.id)
     return {
-      stage: stage.id, stageLabel: stage.label,
+      stage: stage.id, stageLabel: stage.label, stageIndex,
+      nextStage: next ? next.id : '', nextLabel: next ? next.label : '',
+      // Progress inside the step the book is on. Only drafting has a measure (the word count).
+      stagePct: stage.id === 'drafting' ? draftPct : null,
       linked: !!project, projectTitle: project?.title || '', words, goal,
-      draftPct: shownDraft, overall: Math.round(overall),
+      draftPct: shownDraft,
+      // The whole road to published, used only to credit work in progress toward a books goal.
+      overall: Math.round(overall),
     }
+  }
+
+  // One line about where a book is, in terms of the step it's on and the one after it.
+  function progressLine(p, book = {}) {
+    if (p.stage === 'published') return book.published ? `Published ${monthName(book.published)}` : 'Published'
+    const next = p.nextLabel ? ` · next: ${p.nextLabel}` : ''
+    if (p.stage === 'drafting') {
+      if (p.stagePct != null) return `${p.stagePct}% drafted${next}`
+      return `Drafting${next}`
+    }
+    return `${p.stageLabel}${next}`
+  }
+
+  function monthName(iso) {
+    const d = parseDate(iso)
+    return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+  }
+
+  // Words a day to finish the draft by a date: the book's own draft-by, else `fallbackDue`
+  // (the books goal's next due date). Null without a word goal, a date, or words left.
+  function dailyQuota(book, census, today, fallbackDue = '') {
+    const p = bookProgress(book, census)
+    if (p.stage !== 'drafting' || !p.goal) return null
+    const by = book.draftBy || fallbackDue
+    if (!by) return null
+    const left = Math.max(0, p.goal - p.words)
+    if (!left) return { words: 0, left: 0, days: 0, by, late: false }
+    const days = Math.round((parseDate(by) - parseDate(today)) / 86400000)
+    if (days <= 0) return { words: left, left, days: 0, by, late: true }
+    return { words: Math.ceil(left / days), left, days, by, late: false }
+  }
+
+  // Quick-add goals. Every one stays offered; one that already exists is marked `added`.
+  const GOAL_TEMPLATES = [
+    { id: 'books', kind: 'books', target: 6, years: 8, label: '6 novels in 8 years' },
+    { id: 'royalties', kind: 'royalties', target: 12000, years: 4, label: '$12,000 a year from KDP' },
+    { id: 'words', kind: 'words', target: 500000, years: 5, label: '500,000 words in 5 years' },
+    { id: 'books-year', kind: 'books', target: 2, years: 1, label: '2 books this year' },
+  ]
+  function goalTemplates(author, penNameId = '') {
+    return GOAL_TEMPLATES.map(t => ({
+      ...t,
+      added: author.goals.some(g => g.kind === t.kind && g.target === t.target && (g.penNameId || '') === (penNameId || '')),
+    }))
   }
 
   function parseDate(s) {
@@ -454,7 +505,7 @@ Give 10 to 14 keywords and 3 to 5 trends.`
   }
 
   return {
-    VERSION, STAGES, GOAL_KINDS, RESEARCH_KINDS, RESEARCH_STATUSES, HEAT, coversInUse, keywordList, isPinnedLink, suggestionPrompt, parseSuggestions, KEYWORD_MAX, DEFAULT_RATES, PALETTE, BRAND_FONTS,
+    VERSION, STAGES, GOAL_KINDS, RESEARCH_KINDS, RESEARCH_STATUSES, HEAT, coversInUse, keywordList, isPinnedLink, progressLine, dailyQuota, goalTemplates, STAGE_IDS, suggestionPrompt, parseSuggestions, KEYWORD_MAX, DEFAULT_RATES, PALETTE, BRAND_FONTS,
     makeId, normalize, bookProgress, goalProgress, milestones,
     royalty, printCost, whatItTakes, royaltyTotal, monthlySeries, addMonths, monthsBetween,
   }

@@ -108,4 +108,15 @@ html.web-phone .idea-title-input{flex:1 0 100%;min-width:0}
 /* Author HQ on the phone: Goals only, to look at. Pen names, the shelf and the numbers are
    edited on the iPad and the Mac. */
 html.web-phone #view-author .ahq-edit,html.web-phone #view-author .ahq-tabs{display:none !important}
-html.web-phone #view-author .ahq-goal{flex-direction:column;align-items:flex-start}
+html.web-phone #view-author .ahq-head{align-items:flex-start}
+html.web-phone #view-author .ahq-pens{justify-content:flex-start}
+html.web-phone #view-author .ahq-hero{align-items:flex-start;gap:var(--sp-3);padding:var(--sp-4)}
+html.web-phone #view-author .ahq-hero-main{width:100%}
+html.web-phone #view-author .ahq-cover.hero{width:64px;padding:var(--sp-1)}
+html.web-phone #view-author .ahq-cover.hero>span{display:none}
+html.web-phone #view-author .ahq-hero-title{font-size:var(--fs-2xl)}
+html.web-phone #view-author .ahq-goals{grid-template-columns:1fr}
+html.web-phone #view-author .ahq-pipe{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}
+html.web-phone #view-author .ahq-col-stage{min-height:0}
+html.web-phone #view-author .ahq-col-stage:not(:has(.ahq-card)){display:none}
+html.web-phone #view-author .ahq-card{cursor:default}
