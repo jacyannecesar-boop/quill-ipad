@@ -8371,20 +8371,39 @@ Give 10 to 14 keywords and 3 to 5 trends.`;
             perReader: book1Monthly > 0 ? month / book1Monthly : 0
           };
         }
-        function solveScenario(targetYear, input) {
+        function extendSeries(books, readThrough2, n, laterRt = 0.75) {
+          const out = [], rt = [];
+          for (let i2 = 0; i2 < n; i2++) out.push(books[Math.min(i2, books.length - 1)]);
+          for (let i2 = 0; i2 < n - 1; i2++) rt.push(i2 < books.length - 1 && readThrough2[i2] != null ? readThrough2[i2] : i2 === 0 && readThrough2[0] != null && books.length > 1 ? readThrough2[0] : laterRt);
+          return { books: out, readThrough: rt };
+        }
+        function goalPaths(targetYear, input, sizes, laterRt = 0.75) {
+          if (!input.books?.length) return [];
+          return sizes.map((n) => {
+            const ext = extendSeries(input.books, input.readThrough || [], n, laterRt);
+            const m = seriesModel({ ...input, ...ext, book1Monthly: 1 });
+            const perReaderYear = m.perReader * 12;
+            const readersMonth = perReaderYear > 0 ? Math.ceil(targetYear / perReaderYear) : null;
+            return { books: n, perReader: cents(m.perReader), perReaderYear: cents(perReaderYear), readersMonth, readersDay: readersMonth == null ? null : readersMonth * 12 / 365 };
+          });
+        }
+        function solveScenario(targetYear, input, laterRt = 0.75) {
           const base = seriesModel({ ...input, book1Monthly: 1 });
           const book1Needed = base.perReader ? Math.ceil(targetYear / 12 / base.perReader) : null;
+          const books = input.books || [], rt = input.readThrough || [];
+          const yearAt = (n) => seriesModel({ ...input, ...extendSeries(books, rt, n, laterRt) }).year;
           let booksNeeded = null;
-          const extra = [...input.books];
-          const last = input.books.at(-1);
-          for (let n = 1; n <= 30 && last; n++) {
-            if (n > extra.length) extra.push(last);
-            if (seriesModel({ ...input, books: extra.slice(0, n) }).year >= targetYear) {
-              booksNeeded = n;
-              break;
-            }
+          for (let n = 1; n <= 30 && books.length; n++) if (yearAt(n) >= targetYear) {
+            booksNeeded = n;
+            break;
           }
-          return { book1Needed, booksNeeded, perReaderMonth: base.perReader };
+          let ceiling = null, readersForReachable = null;
+          if (booksNeeded == null && books.length) {
+            ceiling = cents(yearAt(Math.min(1, laterRt) < 1 ? 200 : 30));
+            const per30 = seriesModel({ ...input, ...extendSeries(books, rt, 30, laterRt), book1Monthly: 1 }).perReader * 12;
+            readersForReachable = per30 > 0 ? Math.ceil(targetYear / per30) : null;
+          }
+          return { book1Needed, booksNeeded, perReaderMonth: base.perReader, ceiling, readersForReachable };
         }
         function compareLengths(presets, { rates, wordsPerHour = 1e3, readers = 1e3, kuShare = 0.5 } = {}) {
           return presets.map((p) => {
@@ -8419,6 +8438,8 @@ Give 10 to 14 keywords and 3 to 5 trends.`;
           readThrough,
           bookEconomics,
           seriesModel,
+          extendSeries,
+          goalPaths,
           solveScenario,
           compareLengths,
           adsBreakEven,
@@ -23080,7 +23101,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-16T02:12:44.088Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-16T21:40:38.048Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

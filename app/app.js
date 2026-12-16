@@ -4110,7 +4110,6 @@ ${fileContext}`
     if (splitDiv) splitDiv.style.display = 'none'
     _splitOpen = false
     renderFirstRun()
-    AuthorHQ.renderDashCard(document.getElementById('dash-author-card')).catch(() => {})
     const last      = localStorage.getItem('quill_last')
     const userName  = localStorage.getItem('quill_user_name') || ''
     const greeting  = document.getElementById('dashboard-greeting')

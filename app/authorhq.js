@@ -6,8 +6,9 @@
  *   Pen names personas with a brand colour and font, plus a brainstorm list of names
  *   Market    pinned comps, trends, keywords, categories and book ideas, and what you'll do about them
  *   Numbers   the business dashboard, planners and KDP import (renderer/authorhq-numbers.js)
- * Books, goals and pen names open in a side panel that saves as you type. The dashboard shows a
- * small card (renderDashCard). On the iPhone only Home shows, read-only (web/phone.css).
+ * Books, goals and pen names open in a side panel that saves as you type. On the iPhone only Home
+ * shows, read-only (web/phone.css). The writing dashboard has no Author HQ card: it repeated the
+ * manuscript card, so Author HQ is reached from the sidebar.
  */
 const AuthorHQ = (() => {
   const A = () => window.QuillAuthor
@@ -1131,37 +1132,5 @@ const AuthorHQ = (() => {
     el.addEventListener('keydown', e => { if (e.key === 'Escape' && inPanel()) { e.preventDefault(); closePanel() } })
   }
 
-  // ── dashboard card ────────────────────────────────────────
-  async function renderDashCard(el) {
-    if (!el) return
-    try { await load() } catch { el.hidden = true; return }
-    const goal = _author.goals.find(g => g.pinned) || _author.goals[0]
-    const desk = _author.books.filter(b => b.stage !== 'published' && b.stage !== 'idea')
-      .map(b => ({ b, p: progressOf(b) }))
-      .sort((x, y) => y.p.stageIndex - x.p.stageIndex || (y.p.stagePct ?? 0) - (x.p.stagePct ?? 0))[0]
-    if (!goal && !desk) { el.hidden = true; return }
-    const g = goal ? A().goalProgress(goal, _author, _census, today()) : null
-    const quota = desk ? quotaLine(desk.b) : ''
-    el.hidden = false
-    el.innerHTML = `
-      <div class="section-label dash-section-header"><span class="dash-section-label">Author HQ</span>
-        <span class="section-actions dash-section-links"><button class="dash-text-btn" type="button" data-open-author>Open →</button></span></div>
-      <div class="ahq-dash">
-        ${g ? `<div class="ahq-dash-goal">${ring(g.pct, `${g.pct}% of the goal`, 'sm')}<div>
-          <div class="ahq-dash-title">${esc(goalTitle(goal))}</div>
-          ${paceChip(g)}
-          ${g.pace?.next ? `<div class="hint">Book ${g.pace.next.n} due ${esc(monthLabel(g.pace.next.due))}</div>` : ''}
-        </div></div>` : ''}
-        ${desk ? `<div class="ahq-dash-draft">
-          <div class="ahq-dash-title">${esc(desk.b.title)}</div>
-          ${stepperHTML(desk.p)}
-          <div class="hint">${esc(A().progressLine(desk.p, desk.b))}</div>
-          ${quota ? `<div class="hint">${quota}</div>` : ''}
-        </div>` : ''}
-      </div>`
-    applyDynamicStyles(el)
-    el.querySelector('[data-open-author]')?.addEventListener('click', () => App.openAuthorHQ())
-  }
-
-  return { init, open, flushPending, renderDashCard, _state: () => ({ author: _author, census: _census, editing: _editing }) }
+  return { init, open, flushPending, _state: () => ({ author: _author, census: _census, editing: _editing }) }
 })()

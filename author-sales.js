@@ -375,18 +375,45 @@
     }
   }
 
-  /** Work a yearly target backwards: book-1 readers a month needed, and books needed at today's book-1 sales. */
-  function solveScenario(targetYear, input) {
+  /** Stretch a planned series to n books: extra books copy the last one, and every missing
+   *  read-through step uses laterRt (the 1 → 2 step keeps readThrough[0] when there is one). */
+  function extendSeries(books, readThrough, n, laterRt = 0.75) {
+    const out = [], rt = []
+    for (let i = 0; i < n; i++) out.push(books[Math.min(i, books.length - 1)])
+    for (let i = 0; i < n - 1; i++) rt.push(i < books.length - 1 && readThrough[i] != null ? readThrough[i] : (i === 0 && readThrough[0] != null && books.length > 1 ? readThrough[0] : laterRt))
+    return { books: out, readThrough: rt }
+  }
+
+  /** For each series length: what one new reader earns across it in a year, and how many new
+   *  readers a month (and a day) it takes to reach the target. */
+  function goalPaths(targetYear, input, sizes, laterRt = 0.75) {
+    if (!input.books?.length) return []
+    return sizes.map(n => {
+      const ext = extendSeries(input.books, input.readThrough || [], n, laterRt)
+      const m = seriesModel({ ...input, ...ext, book1Monthly: 1 })
+      const perReaderYear = m.perReader * 12
+      const readersMonth = perReaderYear > 0 ? Math.ceil(targetYear / perReaderYear) : null
+      return { books: n, perReader: cents(m.perReader), perReaderYear: cents(perReaderYear), readersMonth, readersDay: readersMonth == null ? null : readersMonth * 12 / 365 }
+    })
+  }
+
+  /** Work a yearly target backwards: new readers a month needed with the planned books, books
+   *  needed at today's readers (up to 30), and when that's out of reach, the most a long series
+   *  could make and the readers it takes to bring the goal within 30 books. */
+  function solveScenario(targetYear, input, laterRt = 0.75) {
     const base = seriesModel({ ...input, book1Monthly: 1 })
     const book1Needed = base.perReader ? Math.ceil(targetYear / 12 / base.perReader) : null
+    const books = input.books || [], rt = input.readThrough || []
+    const yearAt = n => seriesModel({ ...input, ...extendSeries(books, rt, n, laterRt) }).year
     let booksNeeded = null
-    const extra = [...input.books]
-    const last = input.books.at(-1)
-    for (let n = 1; n <= 30 && last; n++) {
-      if (n > extra.length) extra.push(last)
-      if (seriesModel({ ...input, books: extra.slice(0, n) }).year >= targetYear) { booksNeeded = n; break }
+    for (let n = 1; n <= 30 && books.length; n++) if (yearAt(n) >= targetYear) { booksNeeded = n; break }
+    let ceiling = null, readersForReachable = null
+    if (booksNeeded == null && books.length) {
+      ceiling = cents(yearAt(Math.min(1, laterRt) < 1 ? 200 : 30))
+      const per30 = seriesModel({ ...input, ...extendSeries(books, rt, 30, laterRt), book1Monthly: 1 }).perReader * 12
+      readersForReachable = per30 > 0 ? Math.ceil(targetYear / per30) : null
     }
-    return { book1Needed, booksNeeded, perReaderMonth: base.perReader }
+    return { book1Needed, booksNeeded, perReaderMonth: base.perReader, ceiling, readersForReachable }
   }
 
   /** Novel vs novella vs short: per sale, per KU read, per paperback, and per hour of writing. */
@@ -408,6 +435,6 @@
   return {
     FORMATS, cleanSales, cleanRow, parseKdpReport, toDate, mergeSales, matchBooks, totals, toUSD, kuValue,
     rangeFor, previousRange, monthTotals, bucketOf, salesSeries, kpis, bookTable, readThrough,
-    bookEconomics, seriesModel, solveScenario, compareLengths, adsBreakEven, addDays, daysBetween,
+    bookEconomics, seriesModel, extendSeries, goalPaths, solveScenario, compareLengths, adsBreakEven, addDays, daysBetween,
   }
 })

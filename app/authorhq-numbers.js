@@ -31,7 +31,7 @@ const AuthorNumbers = (() => {
     series: '', book1: 100, ku: 50, print: 5, rt: [50, 80, 85, 85, 85, 85, 85, 85, 85],
     books: ['novel', 'novel', 'novel'], prices: {}, target: 12000, wph: 1000, kuCompare: 50,
     lengths: Object.fromEntries(A().LENGTH_PRESETS.map(l => [l.id, { price: l.price, kenpc: l.kenpc, words: l.words, paperback: l.paperback, pages: l.pages }])),
-    cpc: 0.6, conv: 8, scenarioName: '',
+    cpc: 0.6, conv: 8, scenarioName: '', laterRt: 75,
   })
   let _plan = (() => { try { return { ...defaultPlan(), ...JSON.parse(localStorage.getItem(PLAN_KEY) || '{}') } } catch { return defaultPlan() } })()
   const savePlan = () => localStorage.setItem(PLAN_KEY, JSON.stringify(_plan))
@@ -263,7 +263,6 @@ const AuthorNumbers = (() => {
     const lengths = A().LENGTH_PRESETS
     const maxAdd = Math.max(...m.books.map(b => b.month), 0.01)
     const actual = actualReadThrough()
-    const solve = S().solveScenario(_plan.target, modelInput())
     const cmp = S().compareLengths(lengths.map(l => ({ ...l, ..._plan.lengths[l.id] })), { rates: rates(), wordsPerHour: _plan.wph, kuShare: _plan.kuCompare / 100 })
     const ads = S().adsBreakEven({ cpc: _plan.cpc, conversion: _plan.conv / 100, seriesValue: m.perReader })
     return `
@@ -272,7 +271,7 @@ const AuthorNumbers = (() => {
         <div class="ahq-n-plan-grid">
           <div class="ahq-n-inputs">
             <label>Start from<select class="field" data-plan-series><option value="">My own plan</option>${shelfSeries.map(s => `<option${_plan.series === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-            <label>Book 1 readers a month${num('book1', _plan.book1, 'min="0" step="10"')}</label>
+            <label>New readers a month (start book 1)${num('book1', _plan.book1, 'min="0" step="10"')}</label>
             <div class="ahq-n-pair">
               <label>Kindle Unlimited %${num('ku', _plan.ku, 'min="0" max="100"')}</label>
               <label>Print %${num('print', _plan.print, 'min="0" max="100"')}</label>
@@ -299,7 +298,7 @@ const AuthorNumbers = (() => {
               <div><b>${big(m.week)}</b><span>a week</span></div>
               <div><b>${big(m.year)}</b><span>a year</span></div>
             </div>
-            <p class="hint">Each book-1 reader is worth <b>${money(m.perReader)}</b> across the series.</p>
+            <p class="hint">Each new reader is worth <b>${money(m.perReader)}</b> across the series.</p>
             <div class="ahq-n-adds">${m.books.map((b, i) => `<div class="ahq-n-add">
               <span class="ahq-n-add-label">Book ${i + 1}<em>${whole(b.readers)} readers</em></span>
               <span class="ahq-n-add-bar"><span data-pct="${(b.month / maxAdd * 100).toFixed(1)}"></span></span>
@@ -308,23 +307,7 @@ const AuthorNumbers = (() => {
         </div>
       </section>
 
-      <section class="ahq-n-card ahq-n-plan">
-        <div class="ahq-n-card-head"><h3>Goal, worked backwards</h3><span class="hint">Uses the series above.</span></div>
-        <div class="ahq-n-plan-grid">
-          <div class="ahq-n-inputs">
-            <label>To make $ a year${num('target', _plan.target, 'min="0" step="500"')}</label>
-            <label>Name this scenario<input class="field" data-plan="scenarioName" value="${esc(_plan.scenarioName)}" placeholder="e.g. 3-book series, KU heavy"></label>
-            <div class="btn-row"><button type="button" class="btn primary sm" data-nact="save-scenario">Save scenario</button></div>
-          </div>
-          <div class="ahq-n-results">
-            <div class="ahq-n-bignums">
-              <div><b>${solve.book1Needed != null ? whole(solve.book1Needed) : '—'}</b><span>book-1 readers a month needed with ${_plan.books.length} book${_plan.books.length === 1 ? '' : 's'}</span></div>
-              <div><b>${solve.booksNeeded != null ? solve.booksNeeded : '30+'}</b><span>books needed at ${whole(_plan.book1)} book-1 readers a month</span></div>
-            </div>
-          </div>
-        </div>
-        ${scenariosHTML()}
-      </section>
+      ${goalHTML(m)}
 
       <section class="ahq-n-card">
         <div class="ahq-n-card-head"><h3>Novel, novella or short?</h3><span class="hint">What each length earns per reader and per hour of writing.</span></div>
@@ -345,7 +328,7 @@ const AuthorNumbers = (() => {
       </section>
 
       <section class="ahq-n-card ahq-n-plan">
-        <div class="ahq-n-card-head"><h3>Do ads pay?</h3><span class="hint">A click is worth what a book-1 reader earns across the series, times how often a click buys.</span></div>
+        <div class="ahq-n-card-head"><h3>Do ads pay?</h3><span class="hint">A click is worth what a new reader earns across the series, times how often a click buys.</span></div>
         <div class="ahq-n-plan-grid">
           <div class="ahq-n-inputs">
             <div class="ahq-n-pair">
@@ -373,10 +356,76 @@ const AuthorNumbers = (() => {
     return s ? s.steps.map(st => st.pct).filter(x => x != null) : []
   }
 
+  // ── Your income goal ──────────────────────────────────────
+  // Worked backwards from "$X a year", said in plain words: where the plan above lands, how many
+  // new readers each series length needs, and — when it can't be done at today's readers — why.
+  const GOAL_SIZES = [1, 2, 3, 5, 8, 10]
+  function feelOf(perDay) {
+    if (perDay == null) return ''
+    if (perDay < 1) return 'less than one a day'
+    if (perDay < 5) return 'a few a day'
+    if (perDay < 15) return 'steady marketing'
+    if (perDay < 60) return 'ads and launches doing real work'
+    return 'a big, sustained ad budget'
+  }
+  function homeIncomeGoal() {
+    return ctx.author.goals.find(g => g.kind === 'royalties' && g.target > 0 && (!ctx.pen || !g.penNameId || g.penNameId === ctx.pen)) || null
+  }
+  function actualPace() {
+    if (!_sales.rows.length) return null
+    const { rows, ids } = viewRows()
+    const range = S().rangeFor('90d', ctx.today(), rows)
+    const k = S().kpis(rows, ctx.author.costs, { ...range, bookIds: ids, ...opts() })
+    const days = Math.max(1, S().daysBetween(range.from, range.to) + 1)
+    return k.royalties / days * 365
+  }
+  function goalHTML(m) {
+    const target = Math.max(0, _plan.target || 0)
+    const laterRt = Math.max(0, Math.min(100, _plan.laterRt ?? 75)) / 100
+    const input = modelInput()
+    const n = _plan.books.length
+    const solve = S().solveScenario(target, input, laterRt)
+    const sizes = [...new Set([...GOAL_SIZES, n])].sort((a, b) => a - b)
+    const paths = S().goalPaths(target, input, sizes, laterRt)
+    const home = homeIncomeGoal()
+    const pace = actualPace()
+    const share = v => target > 0 ? Math.min(100, v / target * 100) : 0
+    const readers = whole(_plan.book1)
+    let today
+    if (!target) today = 'Enter a yearly amount to see what it takes.'
+    else if (solve.booksNeeded === 1 || (solve.booksNeeded != null && solve.booksNeeded <= n)) today = `At <b>${readers}</b> new readers a month your plan already gets there${solve.booksNeeded < n ? ` by book <b>${solve.booksNeeded}</b>` : ''}.`
+    else if (solve.booksNeeded != null) today = `At <b>${readers}</b> new readers a month you'd reach ${big(target)} a year with <b>${solve.booksNeeded} books</b> in the series.`
+    else today = `At <b>${readers}</b> new readers a month, even a very long series tops out around <b>${big(solve.ceiling || 0)} a year</b>, because each book keeps only part of its readers. ` +
+      (solve.readersForReachable ? `Bring in at least <b>${whole(solve.readersForReachable)} new readers a month</b> to make ${big(target)} reachable.` : '')
+    return `<section class="ahq-n-card ahq-n-plan ahq-n-goal">
+      <div class="ahq-n-card-head"><h3>Your income goal</h3><span class="hint">Worked backwards from the series above.</span></div>
+      <div class="ahq-n-goal-line">
+        <label>I want to earn <span class="ahq-n-goal-amt">$${num('target', _plan.target, 'min="0" step="1000" aria-label="Yearly royalties goal"')}</span> a year</label>
+        ${home && home.target !== _plan.target ? `<button type="button" class="chip" data-nact="use-goal">Use my goal: ${big(home.target)} a year</button>` : ''}
+      </div>
+      <div class="ahq-n-goal-bars">
+        <div class="ahq-n-goal-bar"><div><b>Your plan above</b> earns <b>${big(m.year)}</b> a year${target ? `: <b>${Math.round(share(m.year))}%</b> of ${big(target)}` : ''}.</div><div class="ahq-prog" data-pct="${share(m.year).toFixed(1)}"><span></span></div></div>
+        ${pace != null ? `<div class="ahq-n-goal-bar actual"><div><b>Your actual pace</b> is about <b>${big(pace)}</b> a year (last 90 days)${target ? `: <b>${Math.round(share(pace))}%</b>` : ''}.</div><div class="ahq-prog" data-pct="${share(pace).toFixed(1)}"><span></span></div></div>` : ''}
+      </div>
+      <p class="ahq-n-goal-today">${today}</p>
+      ${target && paths.length ? `<h4 class="ahq-n-goal-h">Ways to get there</h4>
+      <p class="hint">A new reader is someone who picks up book 1. The longer the series, the more each one earns you, so you need fewer of them.</p>
+      <div class="ahq-n-scroll"><table class="ahq-n-table ahq-n-paths"><thead><tr><th>Books in the series</th><th>Each new reader earns you</th><th>New readers needed a month</th><th>…a day</th><th>What that looks like</th></tr></thead><tbody>
+        ${paths.map(p => `<tr${p.books === n ? ' class="mine"' : ''}><td><b>${p.books}</b>${p.books === n ? ' <span class="ahq-n-you">your plan</span>' : ''}</td><td>${money(p.perReaderYear)} a year</td><td><b>${p.readersMonth == null ? '—' : whole(p.readersMonth)}</b></td><td>${p.readersDay == null ? '—' : p.readersDay < 10 ? p.readersDay.toFixed(1) : whole(p.readersDay)}</td><td class="subtle">${esc(feelOf(p.readersDay))}</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="hint ahq-n-goal-assume">Books beyond your plan: same length and price as your last book, and <label class="ahq-n-inline">${num('laterRt', _plan.laterRt ?? 75, 'min="0" max="100" step="5" aria-label="Read-through for later books"')}%</label> of readers carry on to each one.</p>` : ''}
+      <div class="ahq-n-goal-save">
+        <input class="field" data-plan="scenarioName" value="${esc(_plan.scenarioName)}" placeholder="Name this plan, e.g. 3-book series, KU heavy" aria-label="Scenario name">
+        <button type="button" class="btn primary sm" data-nact="save-scenario">Save as a scenario</button>
+      </div>
+      ${scenariosHTML()}
+    </section>`
+  }
+
   function scenariosHTML() {
     const list = ctx.author.scenarios
     if (!list.length) return ''
-    return `<div class="ahq-n-scroll"><table class="ahq-n-table"><thead><tr><th>Scenario</th><th>Target / yr</th><th>Books</th><th>Book-1 readers</th><th>KU %</th><th>Read-through</th><th>Earns / yr</th><th></th></tr></thead><tbody>
+    return `<div class="ahq-n-scroll"><table class="ahq-n-table"><thead><tr><th>Scenario</th><th>Target / yr</th><th>Books</th><th>New readers/mo</th><th>KU %</th><th>Read-through</th><th>Earns / yr</th><th></th></tr></thead><tbody>
       ${list.map(s => { const i = s.inputs; return `<tr><td><b>${esc(s.name)}</b><span class="subtle"> ${esc(s.saved)}</span></td><td>${big(i.target || 0)}</td><td>${i.books || '—'}</td><td>${whole(i.book1 || 0)}</td><td>${i.ku ?? '—'}%</td><td>${esc((i.rt || []).slice(0, Math.max(0, (i.books || 1) - 1)).map(x => x + '%').join(' → ') || '—')}</td><td><b>${big(i.year || 0)}</b></td>
         <td class="ahq-edit"><button type="button" class="btn ghost sm" data-nload-scenario="${esc(s.id)}">Load</button><button type="button" class="btn ghost sm" data-ndelete-scenario="${esc(s.id)}" aria-label="Delete">×</button></td></tr>` }).join('')}
     </tbody></table></div>`
@@ -537,6 +586,7 @@ const AuthorNumbers = (() => {
       if (ds.nact === 'plan-add') { _plan.books.push(_plan.books.at(-1) || 'novel'); if (_plan.rt.length < _plan.books.length - 1) _plan.rt.push(80); savePlan(); ctx.render(); return true }
       if (ds.nact === 'plan-remove') { _plan.books.pop(); delete _plan.prices[_plan.books.length]; savePlan(); ctx.render(); return true }
       if (ds.nact === 'plan-actual') { actualReadThrough().forEach((p, i) => { _plan.rt[i] = Math.round(p * 100) }); savePlan(); ctx.render(); return true }
+      if (ds.nact === 'use-goal') { const g = homeIncomeGoal(); if (g) { _plan.target = g.target; savePlan(); ctx.render() } return true }
       if (ds.nact === 'save-scenario') {
         const m = S().seriesModel(modelInput())
         ctx.author.scenarios.push({ id: A().makeId('s'), name: _plan.scenarioName.trim() || `${_plan.books.length} books · $${whole(_plan.target)}`, saved: ctx.today(),
