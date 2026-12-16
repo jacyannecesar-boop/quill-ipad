@@ -42,6 +42,24 @@
     kenpRate: 0.0045,
   }
 
+  // Royalties arrive in each store's currency. Approximate rates to US dollars, editable on the
+  // Numbers tab, because what lands in the bank depends on the day Amazon pays.
+  const DEFAULT_FX = { USD: 1, GBP: 1.27, EUR: 1.08, CAD: 0.73, AUD: 0.66, INR: 0.012, JPY: 0.0067, MXN: 0.055, BRL: 0.18 }
+
+  // Book lengths and what they usually sell for. All editable in the planner.
+  const LENGTH_PRESETS = [
+    { id: 'novel', label: 'Novel', words: 90000, price: 4.99, kenpc: 450, pages: 320, paperback: 15.99 },
+    { id: 'novella', label: 'Novella', words: 35000, price: 2.99, kenpc: 180, pages: 130, paperback: 9.99 },
+    { id: 'short', label: 'Short', words: 10000, price: 0.99, kenpc: 60, pages: 50, paperback: 0 },
+  ]
+  const LENGTH_IDS = LENGTH_PRESETS.map(l => l.id)
+
+  const COST_KINDS = [
+    { id: 'ads', label: 'Ads' }, { id: 'cover', label: 'Cover' }, { id: 'editing', label: 'Editing' },
+    { id: 'formatting', label: 'Formatting' }, { id: 'other', label: 'Other' },
+  ]
+  const COST_KIND_IDS = COST_KINDS.map(k => k.id)
+
   // Market research: what you pin while you watch the shelf, and what you mean to do about it.
   const RESEARCH_KINDS = [
     { id: 'comp', label: 'Comp', plural: 'Comps',  hint: 'A book like yours that sells: its cover, price, rank and what readers say.' },
@@ -117,7 +135,34 @@
       pages: optNum(b.pages, 0, 2000),
       blurb: str(b.blurb, 8000),
       keywords: str(b.keywords, 2000),
+      length: LENGTH_IDS.includes(b.length) ? b.length : '',
+      kenpc: optNum(b.kenpc, 0, 10000),
+      // The ASINs and ISBNs KDP reports this book under (ebook, paperback, hardcover).
+      asins: (Array.isArray(b.asins) ? b.asins : []).map(a => str(a, 20).trim().toUpperCase()).filter(a => /^[A-Z0-9-]{10,17}$/.test(a)).slice(0, 12),
     }
+  }
+
+  function cleanCost(c) {
+    return {
+      ...c,
+      id: str(c.id, 64),
+      date: dateStr(c.date),
+      bookId: str(c.bookId, 64),
+      penNameId: str(c.penNameId, 64),
+      kind: COST_KIND_IDS.includes(c.kind) ? c.kind : 'other',
+      amount: num(c.amount, 0, 1e9),
+      note: str(c.note, 400),
+    }
+  }
+
+  // A saved planner scenario: a name and the inputs it was saved with (plain numbers).
+  function cleanScenario(s) {
+    const inputs = {}
+    if (isObj(s.inputs)) for (const [k, v] of Object.entries(s.inputs).slice(0, 40)) {
+      if (Array.isArray(v)) inputs[k] = v.slice(0, 30).map(x => num(x, -1e9, 1e9))
+      else if (typeof v === 'number' || (typeof v === 'string' && v.length < 80)) inputs[k] = v
+    }
+    return { ...s, id: str(s.id, 64), name: str(s.name, 120).trim() || 'Scenario', saved: dateStr(s.saved), inputs }
   }
 
   function cleanGoal(g) {
@@ -176,6 +221,10 @@
     if (isObj(r)) for (const key of Object.keys(DEFAULT_RATES)) {
       if (r[key] !== '' && r[key] != null && Number.isFinite(Number(r[key]))) out[key] = num(r[key], 0, 10000)
     }
+    out.fx = { ...DEFAULT_FX }
+    if (isObj(r) && isObj(r.fx)) for (const [k, v] of Object.entries(r.fx)) {
+      if (/^[A-Z]{3}$/.test(k) && Number(v) > 0) out.fx[k] = num(v, 0, 10000)
+    }
     return out
   }
 
@@ -191,6 +240,8 @@
       nameIdeas: (Array.isArray(d.nameIdeas) ? d.nameIdeas : []).map(n => str(n, 120).trim()).filter(Boolean).slice(0, 500),
       rates: cleanRates(d.rates),
       research: cleanList(d.research, cleanResearch),
+      costs: cleanList(d.costs, cleanCost).filter(c => c.date),
+      scenarios: cleanList(d.scenarios, cleanScenario),
     }
   }
 
@@ -290,12 +341,17 @@
     return (y.getFullYear() - x.getFullYear()) * 12 + (y.getMonth() - x.getMonth()) + (y.getDate() - x.getDate()) / 30.44
   }
 
-  function royaltyTotal(author, { penNameId = '', from = '', to = '' } = {}) {
+  // Royalties logged by hand, plus `imported` month totals from KDP reports
+  // ([{ month, penNameId, amount }], from author-sales.js monthTotals). A month with imported
+  // sales uses them in place of what was typed in for it.
+  function royaltyTotal(author, { penNameId = '', from = '', to = '' } = {}, imported = null) {
     const bookPen = new Map(author.books.map(b => [b.id, b.penNameId]))
-    return author.royalties
-      .filter(r => !penNameId || r.penNameId === penNameId || bookPen.get(r.bookId) === penNameId)
-      .filter(r => (!from || r.month >= from) && (!to || r.month <= to))
-      .reduce((sum, r) => sum + r.amount, 0)
+    const inPen = r => !penNameId || r.penNameId === penNameId || bookPen.get(r.bookId) === penNameId
+    const inRange = r => (!from || r.month >= from) && (!to || r.month <= to)
+    const imp = (imported || []).filter(inRange).filter(r => !penNameId || r.penNameId === penNameId)
+    const covered = new Set((imported || []).map(r => r.month))
+    return author.royalties.filter(inPen).filter(inRange).filter(r => !covered.has(r.month)).reduce((sum, r) => sum + r.amount, 0)
+      + imp.reduce((sum, r) => sum + r.amount, 0)
   }
 
   // Where a goal stands: current against target, and against the straight line from its start
@@ -312,7 +368,7 @@
     } else if (goal.kind === 'royalties') {
       const end = today.slice(0, 7)
       const from = addMonths(today, -11).slice(0, 7)
-      current = royaltyTotal(author, { penNameId: goal.penNameId, from, to: end })
+      current = royaltyTotal(author, { penNameId: goal.penNameId, from, to: end }, census?.salesMonths)
       detail = 'last 12 months'
     } else if (goal.kind === 'words') {
       const linked = new Set(books.map(b => b.projectId).filter(Boolean))
@@ -508,5 +564,6 @@ Give 10 to 14 keywords and 3 to 5 trends.`
     VERSION, STAGES, GOAL_KINDS, RESEARCH_KINDS, RESEARCH_STATUSES, HEAT, coversInUse, keywordList, isPinnedLink, progressLine, dailyQuota, goalTemplates, STAGE_IDS, suggestionPrompt, parseSuggestions, KEYWORD_MAX, DEFAULT_RATES, PALETTE, BRAND_FONTS,
     makeId, normalize, bookProgress, goalProgress, milestones,
     royalty, printCost, whatItTakes, royaltyTotal, monthlySeries, addMonths, monthsBetween,
+    DEFAULT_FX, LENGTH_PRESETS, COST_KINDS,
   }
 })

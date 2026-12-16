@@ -5,7 +5,7 @@
  *             that keeps every template, and a pipeline board with a column per stage
  *   Pen names personas with a brand colour and font, plus a brainstorm list of names
  *   Market    pinned comps, trends, keywords, categories and book ideas, and what you'll do about them
- *   Numbers   KDP royalty calculator, "what it takes", and a monthly royalty log
+ *   Numbers   the business dashboard, planners and KDP import (renderer/authorhq-numbers.js)
  * Books, goals and pen names open in a side panel that saves as you type. The dashboard shows a
  * small card (renderDashCard). On the iPhone only Home shows, read-only (web/phone.css).
  */
@@ -21,8 +21,6 @@ const AuthorHQ = (() => {
   // AI suggestions on the Market tab. Not saved: what's worth keeping gets pinned.
   let _ai = { bookId: '', busy: false, result: null, error: '', pinned: new Set() }
   let _saveTimer = null
-  let _calc = { format: 'ebook', price: { ebook: 4.99, paperback: 15.99, kenp: 300 }, pages: 300 }
-  let _target = null
   const coverUrls = new Map()
 
   // ── dates & numbers ───────────────────────────────────────
@@ -48,9 +46,10 @@ const AuthorHQ = (() => {
 
   // ── load & save ───────────────────────────────────────────
   async function load() {
-    const res = await window.quill.getAuthor()
+    const [res] = await Promise.all([window.quill.getAuthor(), AuthorNumbers.load()])
     _author = res.author
     _census = res.census || { projects: [] }
+    _census.salesMonths = AuthorNumbers.salesMonths(_author)
     if (_pen && !penById(_pen)) _pen = ''
   }
 
@@ -137,6 +136,7 @@ const AuthorHQ = (() => {
     if (!el || !_author) return
     // Tabs from before the redesign land on Home.
     if (!TABS.some(([id]) => id === _tab)) _tab = 'home'
+    _census.salesMonths = AuthorNumbers.salesMonths(_author)
     // The phone shows Home only, read-only (web/phone.css).
     if (isPhone()) { _tab = 'home'; _editing = null }
     const pens = _author.penNames
@@ -158,10 +158,11 @@ const AuthorHQ = (() => {
     applyDynamicStyles(el)
     loadCovers(el)
     bindPipeline(el)
+    if (_tab === 'numbers') AuthorNumbers.bindDrop(el)
   }
 
   function mainHTML() {
-    return _tab === 'pens' ? pensHTML() : _tab === 'market' ? marketHTML() : _tab === 'numbers' ? numbersHTML() : homeHTML()
+    return _tab === 'pens' ? pensHTML() : _tab === 'market' ? marketHTML() : _tab === 'numbers' ? AuthorNumbers.html(numbersCtx()) : homeHTML()
   }
 
   // Redraw the page behind the panel without touching the panel (so typing keeps its focus).
@@ -880,86 +881,10 @@ const AuthorHQ = (() => {
 
   async function flushNow() { _saveTimer = _saveTimer || 1; await flushPending() }
 
-  // ── Numbers ───────────────────────────────────────────────
-  function numbersHTML() {
-    const rates = _author.rates
-    const price = _calc.price[_calc.format]
-    const r = A().royalty(rates, _calc.format, price, _calc.pages)
-    const books = _author.books.filter(inPen)
-    const royaltyGoal = _author.goals.find(g => g.kind === 'royalties' && inPen(g))
-    const target = _target ?? royaltyGoal?.target ?? 12000
-    const w = A().whatItTakes(target, rates, books.filter(b => b.stage !== 'idea').length ? books.filter(b => b.stage !== 'idea') : books)
-    const series = A().monthlySeries(_author, today(), 12, _pen)
-    const max = Math.max(1, ...series.map(s => s.amount))
-    const year = series.reduce((s, m) => s + m.amount, 0)
-    const all = A().royaltyTotal(_author, { penNameId: _pen })
-    const log = _author.royalties.filter(x => !_pen || x.penNameId === _pen || bookById(x.bookId)?.penNameId === _pen)
-      .slice().sort((a, b) => b.month.localeCompare(a.month))
-    let resultLine
-    if (_calc.format === 'ebook') resultLine = `<b>${money(r.each)}</b> a sale · ${Math.round(r.rate * 100)}% royalty${r.delivery ? `, less ${money(r.delivery)} delivery` : ''}${r.band === 'low' ? ` <span class="hint">(70% needs a list price of ${money(rates.ebookHighMin)}–${money(rates.ebookHighMax)})</span>` : ''}`
-    else if (_calc.format === 'paperback') resultLine = `<b>${money(r.each)}</b> a copy · ${Math.round(r.rate * 100)}% of list, less ${money(r.print)} printing <span class="hint">(earns nothing under about ${money(r.minPrice)})</span>`
-    else resultLine = `<b>${money(r.each)}</b> for ${whole(price)} pages read · about ${money(rates.kenpRate * 300)} per 300-page read-through`
-    return `
-      <section class="section">
-        <div class="section-label"><span>What a sale earns</span></div>
-        <div class="ahq-calc">
-          <div class="seg">${[['ebook', 'Ebook'], ['paperback', 'Paperback'], ['kenp', 'Kindle Unlimited']].map(([id, label]) =>
-            `<button type="button" data-format="${id}" aria-pressed="${_calc.format === id}">${label}</button>`).join('')}</div>
-          <label>${_calc.format === 'kenp' ? 'Pages read' : 'List price $'}<input class="field auto" data-calc="price" type="number" min="0" step="${_calc.format === 'kenp' ? 1 : 0.01}" value="${esc(price)}"></label>
-          ${_calc.format === 'paperback' ? `<label>Pages<input class="field auto" data-calc="pages" type="number" min="0" value="${esc(_calc.pages)}"></label>` : ''}
-        </div>
-        <p class="ahq-result">${resultLine}</p>
-      </section>
-      <section class="section">
-        <div class="section-label"><span>What it takes</span></div>
-        <div class="ahq-calc"><label>To make $<input class="field auto" data-target type="number" min="0" step="100" value="${esc(target)}"> a year</label></div>
-        ${w.perYear ? `<div class="ahq-takes">
-          <div><b>${whole(w.perYear)}</b><span>ebook sales a year</span></div>
-          <div><b>${whole(w.perMonth)}</b><span>a month</span></div>
-          <div><b>${w.perDay}</b><span>a day</span></div>
-          <div><b>${whole(w.perBookPerMonth)}</b><span>a month per book, with ${w.books} book${w.books === 1 ? '' : 's'}</span></div>
-        </div>
-        <p class="hint">At ${money(w.perSale)} a sale on average, from each book's ebook price (blank counts as $4.99). More books means fewer sales each: that's the case for a series.</p>` : ''}
-      </section>
-      <section class="section">
-        <div class="section-label"><span>Royalties</span></div>
-        <div class="ahq-money-line"><span><b>${money(year)}</b> last 12 months</span><span><b>${money(all)}</b> all time</span></div>
-        <div class="ahq-chart" role="img" aria-label="Royalties by month, last 12 months">
-          ${series.map(s => `<div class="ahq-col" title="${esc(monthLabel(s.month))}: ${esc(money(s.amount))}">
-            <span class="ahq-col-val">${s.amount ? esc('$' + whole(s.amount)) : ''}</span>
-            <span class="ahq-col-bar${s.amount ? '' : ' zero'}" data-h="${(Math.max(0, s.amount) / max).toFixed(3)}"></span>
-            <span class="ahq-col-label">${esc(monthLabel(s.month).split(' ')[0])}</span>
-          </div>`).join('')}
-        </div>
-        <form class="ahq-log-form ahq-edit" data-form="royalty">
-          <input class="field auto" name="month" type="month" required value="${today().slice(0, 7)}" aria-label="Month">
-          <select class="field auto" name="bookId" aria-label="Book"><option value="">All books</option>${books.map(b => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join('')}</select>
-          <input class="field auto" name="amount" type="number" step="0.01" required placeholder="Royalties $" aria-label="Royalties">
-          <input class="field auto" name="units" type="number" min="0" placeholder="Units" aria-label="Units sold">
-          <input class="field auto" name="kenp" type="number" min="0" placeholder="KU pages" aria-label="KU pages read">
-          <button type="submit" class="btn sm">Log</button>
-        </form>
-        ${log.length ? `<table class="ahq-log"><thead><tr><th>Month</th><th>Book</th><th>Royalties</th><th>Units</th><th>KU pages</th><th></th></tr></thead><tbody>
-          ${log.map(x => `<tr><td>${esc(monthLabel(x.month))}</td><td>${esc(bookById(x.bookId)?.title || penById(x.penNameId)?.name || 'All books')}</td>
-            <td>${esc(money(x.amount))}</td><td>${x.units ? whole(x.units) : ''}</td><td>${x.kenp ? whole(x.kenp) : ''}</td>
-            <td class="ahq-edit"><button type="button" class="btn ghost sm" data-delete-royalty="${esc(x.id)}" aria-label="Delete">×</button></td></tr>`).join('')}
-        </tbody></table>` : `<p class="hint">Log each month's KDP report here; your royalties goal reads from it.</p>`}
-      </section>
-      <section class="section ahq-edit">
-        <details class="ahq-rates"><summary>KDP rates used here</summary>
-          <p class="hint">Amazon.com defaults. KDP changes its terms, so check its royalty and printing-cost pages and correct these when they do.</p>
-          <div class="ahq-grid">${[
-            ['ebookHighRate', 'Ebook high royalty (0.70 = 70%)'], ['ebookLowRate', 'Ebook low royalty'],
-            ['ebookHighMin', 'High royalty from $'], ['ebookHighMax', 'High royalty up to $'],
-            ['deliveryPerMB', 'Delivery $ per MB'], ['ebookMB', 'Ebook file size MB'],
-            ['paperbackRate', 'Paperback royalty'], ['paperbackLowRate', 'Paperback royalty under the price below'],
-            ['paperbackLowBelow', 'Lower paperback royalty below $'], ['printFixed', 'Print cost: fixed $'],
-            ['printPerPage', 'Print cost: $ per page'], ['printShortFlat', 'Short-book flat print cost $'],
-            ['printShortMaxPages', 'Short book up to pages'], ['kenpRate', 'KU $ per page read'],
-          ].map(([k, label]) => `<label>${esc(label)}<input class="field" data-rate="${k}" type="number" step="any" min="0" value="${esc(rates[k])}"></label>`).join('')}</div>
-          <div class="btn-row"><button type="button" class="btn sm" data-act="reset-rates">Reset to defaults</button></div>
-        </details>
-      </section>`
+  // ── Numbers: renderer/authorhq-numbers.js ─────────────────
+  function numbersCtx() {
+    return { author: _author, census: _census, pen: _pen, save, render, toast, today, isPhone,
+      replaceAuthor: a => { if (a) _author = a } }
   }
 
   // ── events ────────────────────────────────────────────────
@@ -1037,6 +962,7 @@ const AuthorHQ = (() => {
     const form = e.target.closest('form[data-form]')
     if (!form) return
     e.preventDefault()
+    if (_tab === 'numbers' && AuthorNumbers.onSubmit(form)) return
     const d = formData(form)
     const id = form.dataset.id
     const kind = form.dataset.form
@@ -1067,17 +993,13 @@ const AuthorHQ = (() => {
         save(); render(); return
       }
       Object.assign(_author.research.find(r => r.id === id) || {}, item)
-    } else if (kind === 'royalty') {
-      if (!d.month || d.amount === '') return
-      const book = bookById(d.bookId)
-      _author.royalties.push({ id: A().makeId('r'), month: d.month, bookId: d.bookId, penNameId: book?.penNameId || _pen, amount: Number(d.amount) || 0, units: Number(d.units) || 0, kenp: Number(d.kenp) || 0 })
-      save(); render(); return
     }
     _editing = null
     save(); render(); celebrate()
   }
 
   function onClick(e) {
+    if (_tab === 'numbers' && root()?.contains(e.target) && AuthorNumbers.handle(e, 'click')) return
     const t = e.target.closest('button, [data-open-book], [data-act="close-panel"]')
     if (!t || !root()?.contains(t)) return
     const ds = t.dataset
@@ -1158,14 +1080,10 @@ const AuthorHQ = (() => {
       _author.nameIdeas.splice(Number(ds.adoptName), 1)
       save(); render(); return
     }
-    if (ds.format) {
-      _calc.format = ds.format
-      render(); return
-    }
-    if (ds.deleteRoyalty) { _author.royalties = _author.royalties.filter(r => r.id !== ds.deleteRoyalty); save(); render() }
   }
 
   function onInput(e) {
+    if (_tab === 'numbers' && root()?.contains(e.target) && !e.target.closest('.ahq-panel') && AuthorNumbers.handle(e, 'input')) return
     const form = e.target.closest?.('form[data-autosave]')
     if (!form || !root()?.contains(form) || e.target.type === 'file') return
     // Selects, colours and dates change the look of the panel itself; text just saves.
@@ -1176,6 +1094,7 @@ const AuthorHQ = (() => {
   function onChange(e) {
     const t = e.target
     if (!root()?.contains(t)) return
+    if (_tab === 'numbers' && !t.closest('.ahq-panel') && AuthorNumbers.handle(e, 'change')) return
     if (t.dataset.coverFor && t.files?.[0]) { addCover(t.dataset.coverFor, t.files[0]); return }
     const auto = t.closest('form[data-autosave]')
     if (auto) {
@@ -1197,21 +1116,8 @@ const AuthorHQ = (() => {
       form.className = form.className.replace(/\bk-\w+/, 'k-' + t.value)
       return
     }
-    if (t.dataset.calc === 'price') { _calc.price[_calc.format] = Number(t.value) || 0; rerenderKeepingFocus(t); return }
-    if (t.dataset.calc) { _calc[t.dataset.calc] = Number(t.value) || 0; rerenderKeepingFocus(t); return }
-    if ('target' in t.dataset) { _target = Number(t.value) || 0; rerenderKeepingFocus(t); return }
-    if (t.dataset.rate) { _author.rates[t.dataset.rate] = Number(t.value) || 0; save(); rerenderKeepingFocus(t); return }
     // A new goal: only "Something else" asks for its own progress and unit.
     if (t.name === 'kind') t.closest('form')?.classList.toggle('custom', t.value === 'custom')
-  }
-
-  function rerenderKeepingFocus(t) {
-    const sel = t.dataset.calc ? `[data-calc="${t.dataset.calc}"]` : t.dataset.rate ? `[data-rate="${t.dataset.rate}"]` : '[data-target]'
-    const open = root()?.querySelector('.ahq-rates')?.open
-    render()
-    if (open) root()?.querySelector('.ahq-rates')?.setAttribute('open', '')
-    const again = root()?.querySelector(sel)
-    again?.focus()
   }
 
   function init() {

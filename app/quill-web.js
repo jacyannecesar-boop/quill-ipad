@@ -3534,6 +3534,10 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         // Author HQ
         getAuthor: () => ipcRenderer2.invoke("get-author"),
         saveAuthor: (data) => ipcRenderer2.invoke("save-author", data),
+        getSales: () => ipcRenderer2.invoke("get-sales"),
+        importSales: (data) => ipcRenderer2.invoke("import-sales", data),
+        assignSalesTitle: (data) => ipcRenderer2.invoke("assign-sales-title", data),
+        clearSales: () => ipcRenderer2.invoke("clear-sales"),
         addAuthorCover: (args) => ipcRenderer2.invoke("add-author-cover", args),
         authorCoverPath: (file) => ipcRenderer2.invoke("author-cover-path", file),
         deleteAuthorCover: (file) => ipcRenderer2.invoke("delete-author-cover", file),
@@ -7467,6 +7471,21 @@ ${raw}` : raw;
           printShortMaxPages: 108,
           kenpRate: 45e-4
         };
+        const DEFAULT_FX = { USD: 1, GBP: 1.27, EUR: 1.08, CAD: 0.73, AUD: 0.66, INR: 0.012, JPY: 67e-4, MXN: 0.055, BRL: 0.18 };
+        const LENGTH_PRESETS = [
+          { id: "novel", label: "Novel", words: 9e4, price: 4.99, kenpc: 450, pages: 320, paperback: 15.99 },
+          { id: "novella", label: "Novella", words: 35e3, price: 2.99, kenpc: 180, pages: 130, paperback: 9.99 },
+          { id: "short", label: "Short", words: 1e4, price: 0.99, kenpc: 60, pages: 50, paperback: 0 }
+        ];
+        const LENGTH_IDS = LENGTH_PRESETS.map((l) => l.id);
+        const COST_KINDS = [
+          { id: "ads", label: "Ads" },
+          { id: "cover", label: "Cover" },
+          { id: "editing", label: "Editing" },
+          { id: "formatting", label: "Formatting" },
+          { id: "other", label: "Other" }
+        ];
+        const COST_KIND_IDS = COST_KINDS.map((k) => k.id);
         const RESEARCH_KINDS = [
           { id: "comp", label: "Comp", plural: "Comps", hint: "A book like yours that sells: its cover, price, rank and what readers say." },
           { id: "trend", label: "Trend", plural: "Trends", hint: "Something moving: a trope, a subgenre, a cover style, a TikTok wave." },
@@ -7532,8 +7551,32 @@ ${raw}` : raw;
             paperbackPrice: optNum(b.paperbackPrice, 0, 999),
             pages: optNum(b.pages, 0, 2e3),
             blurb: str(b.blurb, 8e3),
-            keywords: str(b.keywords, 2e3)
+            keywords: str(b.keywords, 2e3),
+            length: LENGTH_IDS.includes(b.length) ? b.length : "",
+            kenpc: optNum(b.kenpc, 0, 1e4),
+            // The ASINs and ISBNs KDP reports this book under (ebook, paperback, hardcover).
+            asins: (Array.isArray(b.asins) ? b.asins : []).map((a) => str(a, 20).trim().toUpperCase()).filter((a) => /^[A-Z0-9-]{10,17}$/.test(a)).slice(0, 12)
           };
+        }
+        function cleanCost(c) {
+          return {
+            ...c,
+            id: str(c.id, 64),
+            date: dateStr(c.date),
+            bookId: str(c.bookId, 64),
+            penNameId: str(c.penNameId, 64),
+            kind: COST_KIND_IDS.includes(c.kind) ? c.kind : "other",
+            amount: num2(c.amount, 0, 1e9),
+            note: str(c.note, 400)
+          };
+        }
+        function cleanScenario(s) {
+          const inputs = {};
+          if (isObj(s.inputs)) for (const [k, v] of Object.entries(s.inputs).slice(0, 40)) {
+            if (Array.isArray(v)) inputs[k] = v.slice(0, 30).map((x2) => num2(x2, -1e9, 1e9));
+            else if (typeof v === "number" || typeof v === "string" && v.length < 80) inputs[k] = v;
+          }
+          return { ...s, id: str(s.id, 64), name: str(s.name, 120).trim() || "Scenario", saved: dateStr(s.saved), inputs };
         }
         function cleanGoal(g) {
           return {
@@ -7588,6 +7631,10 @@ ${raw}` : raw;
           if (isObj(r)) for (const key of Object.keys(DEFAULT_RATES)) {
             if (r[key] !== "" && r[key] != null && Number.isFinite(Number(r[key]))) out[key] = num2(r[key], 0, 1e4);
           }
+          out.fx = { ...DEFAULT_FX };
+          if (isObj(r) && isObj(r.fx)) for (const [k, v] of Object.entries(r.fx)) {
+            if (/^[A-Z]{3}$/.test(k) && Number(v) > 0) out.fx[k] = num2(v, 0, 1e4);
+          }
           return out;
         }
         function normalize2(raw) {
@@ -7601,7 +7648,9 @@ ${raw}` : raw;
             royalties: cleanList(d.royalties, cleanRoyalty).filter((r) => r.month),
             nameIdeas: (Array.isArray(d.nameIdeas) ? d.nameIdeas : []).map((n) => str(n, 120).trim()).filter(Boolean).slice(0, 500),
             rates: cleanRates(d.rates),
-            research: cleanList(d.research, cleanResearch)
+            research: cleanList(d.research, cleanResearch),
+            costs: cleanList(d.costs, cleanCost).filter((c) => c.date),
+            scenarios: cleanList(d.scenarios, cleanScenario)
           };
         }
         const projectFor = (book, census) => book.projectId ? (census?.projects || []).find((p) => p.id === book.projectId) || null : null;
@@ -7688,9 +7737,13 @@ ${raw}` : raw;
           const x2 = parseDate(a), y = parseDate(b);
           return (y.getFullYear() - x2.getFullYear()) * 12 + (y.getMonth() - x2.getMonth()) + (y.getDate() - x2.getDate()) / 30.44;
         }
-        function royaltyTotal(author, { penNameId = "", from = "", to = "" } = {}) {
+        function royaltyTotal(author, { penNameId = "", from = "", to = "" } = {}, imported = null) {
           const bookPen = new Map(author.books.map((b) => [b.id, b.penNameId]));
-          return author.royalties.filter((r) => !penNameId || r.penNameId === penNameId || bookPen.get(r.bookId) === penNameId).filter((r) => (!from || r.month >= from) && (!to || r.month <= to)).reduce((sum, r) => sum + r.amount, 0);
+          const inPen = (r) => !penNameId || r.penNameId === penNameId || bookPen.get(r.bookId) === penNameId;
+          const inRange = (r) => (!from || r.month >= from) && (!to || r.month <= to);
+          const imp = (imported || []).filter(inRange).filter((r) => !penNameId || r.penNameId === penNameId);
+          const covered = new Set((imported || []).map((r) => r.month));
+          return author.royalties.filter(inPen).filter(inRange).filter((r) => !covered.has(r.month)).reduce((sum, r) => sum + r.amount, 0) + imp.reduce((sum, r) => sum + r.amount, 0);
         }
         function goalProgress(goal, author, census, today) {
           const books = author.books.filter((b) => !goal.penNameId || b.penNameId === goal.penNameId);
@@ -7702,7 +7755,7 @@ ${raw}` : raw;
           } else if (goal.kind === "royalties") {
             const end = today.slice(0, 7);
             const from = addMonths(today, -11).slice(0, 7);
-            current2 = royaltyTotal(author, { penNameId: goal.penNameId, from, to: end });
+            current2 = royaltyTotal(author, { penNameId: goal.penNameId, from, to: end }, census?.salesMonths);
             detail = "last 12 months";
           } else if (goal.kind === "words") {
             const linked = new Set(books.map((b) => b.projectId).filter(Boolean));
@@ -7907,7 +7960,470 @@ Give 10 to 14 keywords and 3 to 5 trends.`;
           royaltyTotal,
           monthlySeries,
           addMonths,
-          monthsBetween
+          monthsBetween,
+          DEFAULT_FX,
+          LENGTH_PRESETS,
+          COST_KINDS
+        };
+      });
+    }
+  });
+
+  // author-sales.js
+  var require_author_sales = __commonJS({
+    "author-sales.js"(exports, module) {
+      (function(root2, factory) {
+        const Author = typeof module !== "undefined" && module.exports ? require_author() : root2.QuillAuthor;
+        const api = factory(Author);
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillSales = api;
+      })(typeof self !== "undefined" ? self : globalThis, function(Author) {
+        const FORMATS = ["ebook", "paperback", "hardcover", "kenp"];
+        const cents = (n) => Math.round(n * 100) / 100;
+        const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+        const str = (v, max2 = 200) => v == null ? "" : String(v).slice(0, max2);
+        function cleanRow(r) {
+          if (!isObj(r) || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !FORMATS.includes(r.format)) return null;
+          const n = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+          return {
+            date: r.date,
+            asin: str(r.asin, 20).toUpperCase(),
+            title: str(r.title, 300),
+            marketplace: str(r.marketplace, 40),
+            format: r.format,
+            units: n(r.units),
+            kenp: Math.max(0, n(r.kenp)),
+            royalty: n(r.royalty),
+            currency: /^[A-Z]{3}$/.test(r.currency) ? r.currency : "USD",
+            bookId: str(r.bookId, 64)
+          };
+        }
+        function cleanSales(doc) {
+          const d = isObj(doc) ? doc : {};
+          return {
+            version: 1,
+            rows: (Array.isArray(d.rows) ? d.rows : []).map(cleanRow).filter(Boolean),
+            imports: (Array.isArray(d.imports) ? d.imports : []).filter(isObj).slice(-50).map((i2) => ({
+              file: str(i2.file, 200),
+              at: str(i2.at, 30),
+              from: str(i2.from, 10),
+              to: str(i2.to, 10),
+              rows: Number(i2.rows) || 0,
+              unmatched: (Array.isArray(i2.unmatched) ? i2.unmatched : []).map((t) => str(t, 300)).slice(0, 50)
+            }))
+          };
+        }
+        const COLS = {
+          date: [/^royalty date$/i, /^date$/i, /^order date$/i, /date/i],
+          title: [/^title$/i, /title/i],
+          asin: [/^asin$/i, /asin/i, /isbn/i],
+          marketplace: [/marketplace/i, /^store$/i],
+          units: [/^net units sold$/i, /net units/i, /^units sold$/i, /units/i],
+          royalty: [/^royalty$/i, /^royalty amount$/i, /^royalties$/i],
+          currency: [/^currency$/i, /currency/i],
+          kenp: [/kenp/i, /normali[sz]ed pages/i, /pages read/i],
+          type: [/^format$/i, /royalty type/i, /transaction type/i]
+        };
+        const MARKET_CURRENCY = { "amazon.com": "USD", "amazon.co.uk": "GBP", "amazon.de": "EUR", "amazon.fr": "EUR", "amazon.es": "EUR", "amazon.it": "EUR", "amazon.nl": "EUR", "amazon.ca": "CAD", "amazon.com.au": "AUD", "amazon.in": "INR", "amazon.co.jp": "JPY", "amazon.com.mx": "MXN", "amazon.com.br": "BRL" };
+        function findCols(header) {
+          const out = {};
+          const cells = header.map((h) => String(h ?? "").trim());
+          for (const [key, patterns] of Object.entries(COLS)) {
+            for (const re of patterns) {
+              const i2 = cells.findIndex((c, idx) => re.test(c) && !Object.values(out).includes(idx));
+              if (i2 >= 0) {
+                out[key] = i2;
+                break;
+              }
+            }
+          }
+          return out;
+        }
+        function toDate(v) {
+          if (v == null || v === "") return "";
+          if (typeof v === "number" || /^\d{5}(\.\d+)?$/.test(String(v))) {
+            const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(v)) * 864e5);
+            return d.toISOString().slice(0, 10);
+          }
+          const s = String(v).trim();
+          let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+          if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+          m = s.match(/^(\d{4})-(\d{1,2})$/);
+          if (m) return `${m[1]}-${m[2].padStart(2, "0")}-01`;
+          m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+          if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+          const t = Date.parse(s);
+          if (!Number.isNaN(t)) {
+            const d = new Date(t);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          }
+          return "";
+        }
+        const toNum = (v) => {
+          if (typeof v === "number") return v;
+          const n = Number(String(v ?? "").replace(/[^0-9.\-]/g, ""));
+          return Number.isFinite(n) ? n : 0;
+        };
+        function sheetFormat(name2) {
+          const n = name2.toLowerCase();
+          if (/kenp|page/.test(n)) return "kenp";
+          if (/hardcover/.test(n)) return "hardcover";
+          if (/paperback/.test(n)) return "paperback";
+          if (/ebook|e-book|kindle/.test(n)) return "ebook";
+          if (/combined|sales|royalt/.test(n)) return "combined";
+          return "";
+        }
+        function rowFormat(asin, type) {
+          const t = String(type || "").toLowerCase();
+          if (/hardcover/.test(t)) return "hardcover";
+          if (/paperback|print/.test(t)) return "paperback";
+          return /^\d{9}[\dX]$|^\d{13}$/.test(String(asin).replace(/-/g, "")) ? "paperback" : "ebook";
+        }
+        function parseKdpReport(sheets) {
+          const skipped = [];
+          const found = [];
+          for (const sheet2 of sheets || []) {
+            let kind = sheetFormat(sheet2.name || "");
+            const rows2 = sheet2.rows || [];
+            let h = -1, cols = null;
+            for (let i2 = 0; i2 < Math.min(10, rows2.length); i2++) {
+              const c = findCols(rows2[i2] || []);
+              if (c.title != null && c.date != null) {
+                h = i2;
+                cols = c;
+                break;
+              }
+            }
+            if (h < 0) {
+              skipped.push(`${sheet2.name}: no header row with a title and a date`);
+              continue;
+            }
+            if (!kind) kind = cols.kenp != null && cols.units == null ? "kenp" : cols.units != null || cols.royalty != null ? "combined" : "";
+            if (!kind) {
+              skipped.push(`${sheet2.name}: not a sales or KENP tab`);
+              continue;
+            }
+            if (kind === "kenp" ? cols.kenp == null : cols.units == null && cols.royalty == null) {
+              skipped.push(`${sheet2.name}: no ${kind === "kenp" ? "KENP" : "units or royalty"} column`);
+              continue;
+            }
+            const out = [];
+            for (const r of rows2.slice(h + 1)) {
+              if (!r || !r.length) continue;
+              const title = String(r[cols.title] ?? "").trim();
+              const date = toDate(r[cols.date]);
+              if (!title || !date || /^total/i.test(title)) continue;
+              const asin = String(r[cols.asin] ?? "").trim().toUpperCase();
+              const marketplace = String(r[cols.marketplace] ?? "").trim().toLowerCase();
+              const currency = String(r[cols.currency] ?? "").trim().toUpperCase() || MARKET_CURRENCY[marketplace] || "USD";
+              if (kind === "kenp") {
+                out.push({ date, title, asin, marketplace, format: "kenp", units: 0, kenp: toNum(r[cols.kenp]), royalty: 0, currency });
+              } else {
+                const format = kind === "combined" ? rowFormat(asin, r[cols.type]) : kind;
+                out.push({ date, title, asin, marketplace, format, units: toNum(r[cols.units]), kenp: 0, royalty: toNum(r[cols.royalty]), currency });
+              }
+            }
+            found.push({ kind, name: sheet2.name, rows: out });
+          }
+          const perFormat = found.filter((f) => ["ebook", "paperback", "hardcover"].includes(f.kind) && f.rows.length);
+          const use = found.filter((f) => f.kind === "kenp" || (perFormat.length ? f.kind !== "combined" : true));
+          for (const f of found) if (!use.includes(f) && f.rows.length) skipped.push(`${f.name}: same sales as the per-format tabs`);
+          const rows = sumByKey(use.flatMap((f) => f.rows));
+          const dates = rows.map((r) => r.date).sort();
+          return { rows, skipped, from: dates[0] || "", to: dates.at(-1) || "" };
+        }
+        const keyOf = (r) => `${r.date}|${r.asin || r.title}|${r.marketplace}|${r.format}`;
+        function sumByKey(rows) {
+          const map = /* @__PURE__ */ new Map();
+          for (const r of rows) {
+            const k = keyOf(r);
+            const prev = map.get(k);
+            if (prev) {
+              prev.units += r.units;
+              prev.kenp += r.kenp;
+              prev.royalty = cents(prev.royalty + r.royalty);
+            } else map.set(k, { ...r });
+          }
+          return [...map.values()];
+        }
+        function mergeSales(existing, incoming) {
+          const map = new Map((existing || []).map((r) => [keyOf(r), r]));
+          for (const r of incoming) map.set(keyOf(r), r);
+          return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+        }
+        function matchBooks(rows, books) {
+          const norm3 = (s) => String(s || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+          const byAsin = /* @__PURE__ */ new Map();
+          for (const b of books) for (const a of b.asins || []) byAsin.set(a, b.id);
+          const byTitle = new Map(books.map((b) => [norm3(b.title), b.id]));
+          const learned = [];
+          const unmatched = /* @__PURE__ */ new Set();
+          for (const r of rows) {
+            let id = r.asin && byAsin.get(r.asin);
+            if (!id) {
+              const t = norm3(r.title);
+              id = byTitle.get(t) || [...byTitle.entries()].find(([bt]) => bt && (t.startsWith(bt + " ") || t === bt))?.[1];
+              if (id && r.asin) {
+                byAsin.set(r.asin, id);
+                learned.push({ bookId: id, asin: r.asin });
+              }
+            }
+            r.bookId = id || "";
+            if (!id) unmatched.add(r.title);
+          }
+          return { learned, unmatched: [...unmatched] };
+        }
+        const toUSD = (amount, currency, fx) => amount * ((fx || {})[currency] ?? 1);
+        const kuValue = (kenp, rates) => kenp * (rates?.kenpRate ?? 45e-4);
+        function totals(rows, { fx, rates } = {}) {
+          const t = { ebook: 0, ku: 0, print: 0, royalties: 0, units: 0, ebookUnits: 0, printUnits: 0, kenp: 0 };
+          for (const r of rows) {
+            if (r.format === "kenp") {
+              t.kenp += r.kenp;
+              t.ku += kuValue(r.kenp, rates);
+              continue;
+            }
+            const usd = toUSD(r.royalty, r.currency, fx);
+            t.units += r.units;
+            if (r.format === "ebook") {
+              t.ebook += usd;
+              t.ebookUnits += r.units;
+            } else {
+              t.print += usd;
+              t.printUnits += r.units;
+            }
+          }
+          t.ebook = cents(t.ebook);
+          t.ku = cents(t.ku);
+          t.print = cents(t.print);
+          t.royalties = cents(t.ebook + t.ku + t.print);
+          return t;
+        }
+        const parse = (s) => {
+          const [y, m, d] = s.split("-").map(Number);
+          return new Date(Date.UTC(y, m - 1, d || 1));
+        };
+        const iso = (d) => d.toISOString().slice(0, 10);
+        const addDays = (s, n) => {
+          const d = parse(s);
+          d.setUTCDate(d.getUTCDate() + n);
+          return iso(d);
+        };
+        const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+        function bucketOf(date, by) {
+          if (by === "year") return date.slice(0, 4);
+          if (by === "month") return date.slice(0, 7);
+          if (by === "week") {
+            const d = parse(date);
+            const dow = (d.getUTCDay() + 6) % 7;
+            return addDays(date, -dow);
+          }
+          return date;
+        }
+        function nextBucket(b, by) {
+          if (by === "year") return String(Number(b) + 1);
+          if (by === "month") {
+            const [y, m] = b.split("-").map(Number);
+            return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+          }
+          return addDays(b, by === "week" ? 7 : 1);
+        }
+        function rangeFor(preset, today, rows = []) {
+          const to = today;
+          if (preset === "7d") return { from: addDays(to, -6), to };
+          if (preset === "30d") return { from: addDays(to, -29), to };
+          if (preset === "90d") return { from: addDays(to, -89), to };
+          if (preset === "12m") return { from: addDays(Author.addMonths(to, -12), 1), to };
+          if (preset === "ytd") return { from: to.slice(0, 4) + "-01-01", to };
+          const first = rows.reduce((m, r) => !m || r.date < m ? r.date : m, "");
+          return { from: first || addDays(to, -29), to };
+        }
+        function previousRange({ from, to }) {
+          const n = daysBetween(from, to) + 1;
+          return { from: addDays(from, -n), to: addDays(from, -1) };
+        }
+        const inRange = (r, { from, to }) => r.date >= from && r.date <= to;
+        function filterRows(rows, { from, to, bookIds = null } = {}) {
+          return rows.filter((r) => (!from || r.date >= from) && (!to || r.date <= to) && (!bookIds || bookIds.has(r.bookId)));
+        }
+        function salesSeries(rows, { from, to, by = "day", bookIds = null, fx, rates } = {}) {
+          const list2 = filterRows(rows, { from, to, bookIds });
+          const groups = /* @__PURE__ */ new Map();
+          for (const r of list2) {
+            const b = bucketOf(r.date, by);
+            if (!groups.has(b)) groups.set(b, []);
+            groups.get(b).push(r);
+          }
+          const out = [];
+          let guard = 0;
+          for (let b = bucketOf(from, by), end = bucketOf(to, by); b <= end && guard < 2e3; b = nextBucket(b, by), guard++) {
+            out.push({ bucket: b, ...totals(groups.get(b) || [], { fx, rates }) });
+          }
+          return out;
+        }
+        function monthTotals(rows, books, { fx, rates } = {}) {
+          const pen = new Map(books.map((b) => [b.id, b.penNameId || ""]));
+          const map = /* @__PURE__ */ new Map();
+          for (const r of rows) {
+            const k = r.date.slice(0, 7) + "|" + (pen.get(r.bookId) || "");
+            const usd = r.format === "kenp" ? kuValue(r.kenp, rates) : toUSD(r.royalty, r.currency, fx);
+            map.set(k, (map.get(k) || 0) + usd);
+          }
+          return [...map].map(([k, amount]) => {
+            const [month, penNameId] = k.split("|");
+            return { month, penNameId, amount: cents(amount) };
+          });
+        }
+        const change = (now, before) => before ? (now - before) / Math.abs(before) : null;
+        function kpis(rows, costs, { from, to, bookIds = null, fx, rates } = {}) {
+          const days = daysBetween(from, to) + 1;
+          const cost = (range) => {
+            const list2 = (costs || []).filter((c) => inRange(c, range) && (!bookIds || bookIds.has(c.bookId)));
+            return { ads: cents(list2.filter((c) => c.kind === "ads").reduce((s, c) => s + c.amount, 0)), other: cents(list2.filter((c) => c.kind !== "ads").reduce((s, c) => s + c.amount, 0)) };
+          };
+          const one = (range) => {
+            const t = totals(filterRows(rows, { ...range, bookIds }), { fx, rates });
+            const c = cost(range);
+            return {
+              ...t,
+              ads: c.ads,
+              other: c.other,
+              profit: cents(t.royalties - c.ads - c.other),
+              perDay: cents(t.royalties / days),
+              roas: c.ads ? t.royalties / c.ads : null,
+              costPerUnit: c.ads && t.units ? cents(c.ads / t.units) : null
+            };
+          };
+          const now = one({ from, to });
+          const prev = one(previousRange({ from, to }));
+          const delta = {};
+          for (const k of ["royalties", "units", "kenp", "ku", "perDay", "ads", "profit"]) delta[k] = change(now[k], prev[k]);
+          delta.roas = now.roas != null && prev.roas != null ? change(now.roas, prev.roas) : null;
+          return { ...now, days, prev, delta };
+        }
+        const reads = (t, book) => t.units + (book.kenpc ? t.kenp / book.kenpc : 0);
+        function bookTable(books, rows, costs, { from, to, fx, rates } = {}) {
+          return books.map((book) => {
+            const own = rows.filter((r) => r.bookId === book.id);
+            const t = totals(filterRows(own, { from, to }), { fx, rates });
+            const allTime = totals(own, { fx, rates });
+            const spent = cents((costs || []).filter((c) => c.bookId === book.id).reduce((s, c) => s + c.amount, 0));
+            const inRangeCost = cents((costs || []).filter((c) => c.bookId === book.id && inRange(c, { from, to })).reduce((s, c) => s + c.amount, 0));
+            const each = book.ebookPrice != null ? Author.royalty(rates, "ebook", book.ebookPrice).each : 0;
+            const left = Math.max(0, spent - allTime.royalties);
+            return {
+              book,
+              ...t,
+              reads: Math.round(reads(t, book)),
+              costs: inRangeCost,
+              profit: cents(t.royalties - inRangeCost),
+              spent,
+              earned: allTime.royalties,
+              paidOff: spent > 0 && allTime.royalties >= spent,
+              breakEvenUnits: left && each ? Math.ceil(left / each) : 0
+            };
+          });
+        }
+        function readThrough(books, rows, range, opts = {}) {
+          const series = /* @__PURE__ */ new Map();
+          for (const b of books) if (b.series) {
+            if (!series.has(b.series)) series.set(b.series, []);
+            series.get(b.series).push(b);
+          }
+          const out = [];
+          for (const [name2, list2] of series) {
+            list2.sort((a, b) => (a.seriesNo ?? 99) - (b.seriesNo ?? 99));
+            if (list2.length < 2) continue;
+            const r = list2.map((b) => reads(totals(filterRows(rows.filter((x2) => x2.bookId === b.id), range), opts), b));
+            out.push({
+              series: name2,
+              books: list2,
+              reads: r.map(Math.round),
+              steps: list2.slice(1).map((b, i2) => ({ from: list2[i2], to: b, pct: r[i2] ? Math.min(2, r[i2 + 1] / r[i2]) : null }))
+            });
+          }
+          return out;
+        }
+        function bookEconomics(b, rates) {
+          return {
+            ebook: b.price ? Author.royalty(rates, "ebook", b.price).each : 0,
+            ku: cents((b.kenpc || 0) * (rates?.kenpRate ?? 45e-4)),
+            print: b.paperback && b.pages ? Math.max(0, Author.royalty(rates, "paperback", b.paperback, b.pages).each) : 0
+          };
+        }
+        function seriesModel({ books, book1Monthly, kuShare = 0, printShare = 0, readThrough: readThrough2 = [], rates }) {
+          const ku = Math.min(1, Math.max(0, kuShare)), pr = Math.min(1 - ku, Math.max(0, printShare));
+          let readers = Math.max(0, book1Monthly);
+          const per = (books || []).map((b, i2) => {
+            if (i2 > 0) readers *= Math.max(0, readThrough2[i2 - 1] ?? readThrough2.at(-1) ?? 0.5);
+            const e = bookEconomics(b, rates);
+            const units = { ebook: readers * (1 - ku - pr), ku: readers * ku, print: readers * pr };
+            const month2 = units.ebook * e.ebook + units.ku * e.ku + units.print * e.print;
+            return { readers, units, each: e, month: cents(month2), year: cents(month2 * 12) };
+          });
+          const month = cents(per.reduce((s, p) => s + p.month, 0));
+          return {
+            books: per,
+            month,
+            week: cents(month * 12 / 52),
+            year: cents(month * 12),
+            // Money from one book-1 reader across the whole series.
+            perReader: book1Monthly > 0 ? month / book1Monthly : 0
+          };
+        }
+        function solveScenario(targetYear, input) {
+          const base = seriesModel({ ...input, book1Monthly: 1 });
+          const book1Needed = base.perReader ? Math.ceil(targetYear / 12 / base.perReader) : null;
+          let booksNeeded = null;
+          const extra = [...input.books];
+          const last = input.books.at(-1);
+          for (let n = 1; n <= 30 && last; n++) {
+            if (n > extra.length) extra.push(last);
+            if (seriesModel({ ...input, books: extra.slice(0, n) }).year >= targetYear) {
+              booksNeeded = n;
+              break;
+            }
+          }
+          return { book1Needed, booksNeeded, perReaderMonth: base.perReader };
+        }
+        function compareLengths(presets, { rates, wordsPerHour = 1e3, readers = 1e3, kuShare = 0.5 } = {}) {
+          return presets.map((p) => {
+            const e = bookEconomics(p, rates);
+            const perThousand = readers * ((1 - kuShare) * e.ebook + kuShare * e.ku);
+            const hours = p.words / Math.max(1, wordsPerHour);
+            return { ...p, each: e, perThousand: cents(perThousand), hours: Math.round(hours), perHour: cents(perThousand / Math.max(1, hours)) };
+          });
+        }
+        function adsBreakEven({ cpc, conversion, seriesValue }) {
+          const value = (conversion || 0) * (seriesValue || 0);
+          return { valuePerClick: cents(value), profitPerClick: cents(value - (cpc || 0)), maxCpc: cents(value), roas: cpc ? value / cpc : null };
+        }
+        return {
+          FORMATS,
+          cleanSales,
+          cleanRow,
+          parseKdpReport,
+          toDate,
+          mergeSales,
+          matchBooks,
+          totals,
+          toUSD,
+          kuValue,
+          rangeFor,
+          previousRange,
+          monthTotals,
+          bucketOf,
+          salesSeries,
+          kpis,
+          bookTable,
+          readThrough,
+          bookEconomics,
+          seriesModel,
+          solveScenario,
+          compareLengths,
+          adsBreakEven,
+          addDays,
+          daysBetween
         };
       });
     }
@@ -11884,6 +12400,7 @@ ${line}`;
       var Bridge = require_bridge();
       var Threads = require_threads();
       var Author = require_author();
+      var Sales = require_author_sales();
       var LanguageTool = require_languagetool();
       var Thesaurus = require_thesaurus();
       var { parseEpub } = require_epub();
@@ -19266,7 +19783,8 @@ ${sc.text}`);
         ".threads.json": "Threads",
         ".revisions.json": "Revision notes",
         ".brainstorm-history.json": "Brainstorm conversations",
-        "author.json": "Author HQ"
+        "author.json": "Author HQ",
+        "sales.json": "Author HQ sales"
       };
       var dataFileName = (name2) => DATA_FILE_NAMES[name2] || name2;
       var COMPANION_LABELS = { ".notes.json": "Notes", ".outline.json": "Outline", ".comments.json": "Comments", ".board.json": "Board card", ".brief.json": "Brief" };
@@ -19850,6 +20368,57 @@ ${sc.text}`);
         if (!full || Author.coversInUse(readAuthor()).has(file)) return { ok: false };
         fs.rmSync(full, { force: true });
         return { ok: true };
+      });
+      var SALES_FILE = path5.join(AUTHOR_DIR, "sales.json");
+      function readSales() {
+        let raw = null;
+        try {
+          raw = JSON.parse(fs.readFileSync(SALES_FILE, "utf8"));
+        } catch {
+        }
+        return Sales.cleanSales(raw);
+      }
+      function writeSales(doc) {
+        fs.mkdirSync(AUTHOR_DIR, { recursive: true });
+        atomicWriteFileSync(SALES_FILE, JSON.stringify(Sales.cleanSales(doc)), "utf8");
+      }
+      ipcMain2.handle("get-sales", () => readSales());
+      ipcMain2.handle("import-sales", (_, { file, sheets } = {}) => {
+        if (!Array.isArray(sheets)) return { ok: false, error: "That file has no sheets Quill can read." };
+        const parsed = Sales.parseKdpReport(sheets.slice(0, 40).map((s) => ({ name: String(s?.name || ""), rows: Array.isArray(s?.rows) ? s.rows.slice(0, 2e5) : [] })));
+        if (!parsed.rows.length) return { ok: false, error: "No sales or KENP rows found. Export the report from KDP Reports and import the Excel file as it comes.", skipped: parsed.skipped };
+        const author = readAuthor();
+        const { learned, unmatched } = Sales.matchBooks(parsed.rows, author.books);
+        if (learned.length) {
+          for (const { bookId, asin } of learned) {
+            const book = author.books.find((b) => b.id === bookId);
+            if (book && !book.asins.includes(asin)) book.asins.push(asin);
+          }
+          atomicWriteFileSync(AUTHOR_FILE, JSON.stringify(Author.normalize(author), null, 2), "utf8");
+        }
+        const doc = readSales();
+        doc.rows = Sales.mergeSales(doc.rows, parsed.rows.map(Sales.cleanRow).filter(Boolean));
+        doc.imports.push({ file: path5.basename(String(file || "KDP report")), at: (/* @__PURE__ */ new Date()).toISOString(), from: parsed.from, to: parsed.to, rows: parsed.rows.length, unmatched });
+        writeSales(doc);
+        return { ok: true, rows: parsed.rows.length, from: parsed.from, to: parsed.to, unmatched, skipped: parsed.skipped, sales: readSales(), author: readAuthor() };
+      });
+      ipcMain2.handle("assign-sales-title", (_, { title, bookId } = {}) => {
+        const doc = readSales();
+        const author = readAuthor();
+        const book = author.books.find((b) => b.id === bookId);
+        if (!book || !title) return { ok: false };
+        for (const r of doc.rows) if (r.title === title) {
+          r.bookId = bookId;
+          if (r.asin && !book.asins.includes(r.asin)) book.asins.push(r.asin);
+        }
+        for (const i2 of doc.imports) i2.unmatched = i2.unmatched.filter((t) => t !== title);
+        writeSales(doc);
+        atomicWriteFileSync(AUTHOR_FILE, JSON.stringify(Author.normalize(author), null, 2), "utf8");
+        return { ok: true, sales: readSales(), author: readAuthor() };
+      });
+      ipcMain2.handle("clear-sales", () => {
+        writeSales({ rows: [], imports: [] });
+        return { ok: true, sales: readSales() };
       });
       function httpsPost(urlStr, extraHeaders, body) {
         return new Promise((resolve, reject) => {
@@ -22511,7 +23080,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-16T00:31:37.992Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-16T02:12:44.088Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
