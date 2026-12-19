@@ -24,6 +24,7 @@ const Editor = (() => {
   let _ntimer    = null
   let _openWords      = 0
   let _trackedWords   = 0
+  let _opensAtTop = false   // journal entries are read back from the start, not resumed
   let _placeReady = false  // true once this scene's cursor has been put back; only then is it recorded
   let _placeTimer = null
   let _restorable = false  // scenes and entries reopen where they were left; World Bible entries open at the top
@@ -636,9 +637,16 @@ const Editor = (() => {
   function restorePlace({ focus = true } = {}) {
     if (!_path || _loadingDocument || _loadedMd === null) return
     _placeReady = true
-    if (!_restorable) return
     const path = _path
     const touch = navigator.maxTouchPoints > 0 && window.matchMedia?.('(pointer: coarse)').matches
+    // A journal entry is written once and read later, so it opens at its first line.
+    if (_opensAtTop) {
+      window.QuillEditor.placeCursor?.(0, { focus: focus && !touch })
+      const wrap = document.getElementById('editor-wrap')
+      if (wrap) wrap.scrollTop = 0
+      return
+    }
+    if (!_restorable) return
     const head = window.QuillEditor.placeCursor?.(readPlaces()[path]?.pos ?? 'end', { focus: focus && !touch })
     if (head == null) return
     scrollToCursor()
@@ -687,7 +695,8 @@ const Editor = (() => {
     // open is cancelled at one of the awaits below, the previous scene's inspector values,
     // timeline fields, font or notes would otherwise be saved into this scene.
     _isNovelScene = data.folder_type === 'novel' || data.folder_type === 'act'
-    _restorable = data.folder_type !== 'worldbible'
+    _opensAtTop = data.folder_type === 'journal'
+    _restorable = data.folder_type !== 'worldbible' && !_opensAtTop
     _visit = _isNovelScene ? { path, md: _loadedMd, startedAt: Date.now(), empty: !_loadedMd.trim() } : null
     document.getElementById('insp-timeline-section').style.display = _isNovelScene ? '' : 'none'
     _timelineSceneState = { status:'none' }
