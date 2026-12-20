@@ -26266,22 +26266,26 @@ ${fromBody}`;
       return button2;
     });
     const fonts = globalThis.QuillNoteFonts;
-    if (fonts?.list) {
-      const select = el("select", "rv-font");
-      select.title = "Font for revision notes (all notes; also in Settings \u2192 Appearance)";
-      select.setAttribute("aria-label", "Revision note font");
-      for (const { id, label } of fonts.list()) {
-        const option = el("option", "", label);
+    const pickers = [];
+    const picker = (cls, label, options, get2, set) => {
+      const select = el("select", cls);
+      select.title = `${label} for revision notes (all notes; also in Settings \u2192 Appearance)`;
+      select.setAttribute("aria-label", `Revision note ${label.toLowerCase()}`);
+      for (const { id, label: text } of options) {
+        const option = el("option", "", text);
         option.value = id;
         select.append(option);
       }
-      select.value = fonts.get();
-      select.addEventListener("change", () => fonts.set(select.value));
+      select.value = get2();
+      select.addEventListener("change", () => set(select.value));
       bar.append(select);
-      bar.syncFont = () => {
-        if (select.value !== fonts.get()) select.value = fonts.get();
-      };
-    }
+      pickers.push(() => {
+        if (select.value !== get2()) select.value = get2();
+      });
+    };
+    if (fonts?.list) picker("rv-font", "Font", fonts.list(), fonts.get, fonts.set);
+    if (fonts?.sizes) picker("rv-size", "Size", fonts.sizes(), fonts.getSize, fonts.setSize);
+    bar.syncFont = () => pickers.forEach((sync) => sync());
     bar.sync = () => {
       const editor3 = getEditor();
       if (!editor3 || editor3.isDestroyed) return;
@@ -26293,6 +26297,65 @@ ${fromBody}`;
       bar.syncFont?.();
     };
     return bar;
+  }
+  var COLLAPSED_KEY = "quill_rv_collapsed";
+  var collapsedIds = () => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(COLLAPSED_KEY) || "[]"));
+    } catch {
+      return /* @__PURE__ */ new Set();
+    }
+  };
+  function isNoteCollapsed(id) {
+    return collapsedIds().has(id);
+  }
+  function rememberCollapsed(id, on) {
+    const ids = collapsedIds();
+    if (on) ids.add(id);
+    else ids.delete(id);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...ids].slice(-500)));
+    } catch {
+    }
+  }
+  function minimizer(box, head, before, { id, text, onExpand }) {
+    const peek = el("button", "rv-peek");
+    peek.type = "button";
+    peek.title = "Expand note";
+    const button2 = el("button", "rv-min");
+    button2.type = "button";
+    for (const b of [peek, button2]) b.addEventListener("mousedown", (event) => event.preventDefault());
+    head.insertBefore(peek, before);
+    head.insertBefore(button2, before);
+    const api = {
+      id,
+      setText(value) {
+        peek.textContent = noteToPlain(value || "") || "Empty note";
+      },
+      set(on, { remember = true } = {}) {
+        box.classList.toggle("rv-collapsed", on);
+        button2.textContent = on ? "\u25B8" : "\u25BE";
+        button2.title = on ? "Expand note" : "Minimize note";
+        button2.setAttribute("aria-label", button2.title);
+        button2.setAttribute("aria-expanded", String(!on));
+        if (remember) rememberCollapsed(api.id, on);
+      },
+      get collapsed() {
+        return box.classList.contains("rv-collapsed");
+      }
+    };
+    api.setText(text);
+    api.set(isNoteCollapsed(id), { remember: false });
+    button2.addEventListener("click", () => {
+      api.set(!api.collapsed);
+      if (!api.collapsed) onExpand?.();
+    });
+    peek.addEventListener("click", () => {
+      api.set(false);
+      onExpand?.();
+    });
+    box._rvMin = api;
+    return api;
   }
   var RevisionNoteView = class {
     constructor({ node, editor: editor3, getPos }) {
@@ -26312,6 +26375,13 @@ ${fromBody}`;
       this.closeBtn.title = "Close \u2014 the note moves to the Revision notes archive";
       this.closeBtn.setAttribute("aria-label", "Close revision note");
       head.append(this.closeBtn);
+      this.min = minimizer(this.dom, head, this.closeBtn, {
+        id: node.attrs.id,
+        text: node.attrs.text,
+        onExpand: () => requestAnimationFrame(() => {
+          if (!this.inner.isDestroyed) this.inner.commands.focus("end");
+        })
+      });
       this.tools = noteTools(() => this.inner);
       this.text = el("div", "rv-text");
       this.dom.append(head, this.tools, this.text);
@@ -26321,17 +26391,31 @@ ${fromBody}`;
         onSelection: () => this.tools.sync()
       });
       this.dom._rvEditor = this.inner;
+      this._editing = (on) => {
+        this.dom.classList.toggle("rv-editing", on);
+        if (on) this.tools.sync();
+      };
+      this._outside = (event) => {
+        if (this.dom.classList.contains("rv-editing") && !this.dom.contains(event.target)) this._editing(false);
+      };
+      this.dom.addEventListener("focusin", () => this._editing(true));
+      this.text.addEventListener("mousedown", () => this._editing(true));
+      document.addEventListener("focusin", this._outside);
+      document.addEventListener("mousedown", this._outside, true);
       this.closeBtn.addEventListener("mousedown", (event) => event.preventDefault());
       this.closeBtn.addEventListener("click", () => this.close());
       this.renderScope();
       if (_focusId === node.attrs.id) {
         _focusId = null;
+        this.min.set(false);
         requestAnimationFrame(() => {
           if (!this.inner.isDestroyed) this.inner.commands.focus("end");
         });
       }
     }
     destroy() {
+      document.removeEventListener("focusin", this._outside);
+      document.removeEventListener("mousedown", this._outside, true);
       this.inner?.destroy();
     }
     renderScope() {
@@ -26388,6 +26472,11 @@ ${fromBody}`;
       const idChanged = node.attrs.id !== this.node.attrs.id;
       this.node = node;
       this.dom.dataset.rvId = node.attrs.id;
+      if (idChanged) {
+        this.min.id = node.attrs.id;
+        this.min.set(isNoteCollapsed(node.attrs.id), { remember: false });
+      }
+      this.min.setText(node.attrs.text);
       if (!this._committing && !this.inner.isDestroyed && docToNote(this.inner.getJSON()) !== (node.attrs.text || "")) {
         const { from: from2, to } = this.inner.state.selection;
         this.inner.commands.setContent(noteToDoc(node.attrs.text || ""), { emitUpdate: false });
@@ -26544,6 +26633,7 @@ ${fromBody}`;
       close2.setAttribute("aria-label", "Close revision note");
       close2.addEventListener("click", () => host()?.closeGhost?.(ghost.id));
       head.append(go, close2);
+      minimizer(box, head, go, { id: ghost.id, text: ghost.text });
       const body = el("div", "rv-ghost-text rv-note-body");
       body.innerHTML = noteToHtml(ghost.text || "");
       const scope = el("div", "rv-scope rv-scope-static", ghost.scopeLabel || "");
@@ -26573,6 +26663,7 @@ ${fromBody}`;
     if (!editor3 || editor3.isDestroyed) return false;
     const dom = editor3.view.dom.querySelector(`.rv-callout[data-rv-id="${CSS.escape(id)}"]:not(.rv-ghost)`);
     if (!dom) return false;
+    if (dom._rvMin?.collapsed) dom._rvMin.set(false);
     dom.scrollIntoView({ block: "center", behavior: "smooth" });
     if (dom._rvEditor) setTimeout(() => {
       if (!dom._rvEditor.isDestroyed) dom._rvEditor.commands.focus("end");

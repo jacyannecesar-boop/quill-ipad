@@ -38,8 +38,17 @@ const Settings = (() => {
     mono: { label: 'Typewriter (monospace)', css: "ui-monospace,'SF Mono',Menlo,Consolas,monospace" },
   }
 
+  // Revision note text size (the callout's labels and chips keep theirs).
+  const NOTE_SIZES = {
+    small: { label: 'Small', px: 12 },
+    default: { label: 'Normal', px: 14 },
+    large: { label: 'Large', px: 16 },
+    larger: { label: 'Larger', px: 18 },
+    largest: { label: 'Largest', px: 21 },
+  }
+
   const DEFAULTS = {
-    uiFont: 'poppins', headingFont: 'lora', noteFont: 'ui',
+    uiFont: 'poppins', headingFont: 'lora', noteFont: 'ui', noteSize: 'default',
     palette: 'light', systemLight: 'light', systemDark: 'dark', accent: '', uiSize: 'default',
     zoom: 1, pageWidth: 820, margin: 60, lineHeight: 1.85,
     spellcheck: true, autoCapitalize: false, languageTool: false, dialect: 'american',
@@ -74,6 +83,7 @@ const Settings = (() => {
     if (raw.uiFont in UI_FONTS) s.uiFont = raw.uiFont
     if (raw.headingFont in UI_FONTS) s.headingFont = raw.headingFont
     if (raw.noteFont in NOTE_FONTS) s.noteFont = raw.noteFont
+    if (raw.noteSize in NOTE_SIZES) s.noteSize = raw.noteSize
     if (typeof raw.spellcheck === 'boolean') s.spellcheck = raw.spellcheck
     if (typeof raw.autoCapitalize === 'boolean') s.autoCapitalize = raw.autoCapitalize
     if (typeof raw.languageTool === 'boolean') s.languageTool = raw.languageTool
@@ -120,6 +130,7 @@ const Settings = (() => {
     root.style.setProperty('--ui', UI_FONTS[_s.uiFont])
     root.style.setProperty('--heading', UI_FONTS[_s.headingFont])
     root.style.setProperty('--note-font', NOTE_FONTS[_s.noteFont].css)
+    root.style.setProperty('--note-size', NOTE_SIZES[_s.noteSize].px + 'px')
     root.style.setProperty('--editor-zoom', String(_s.zoom))
     root.style.setProperty('--page-width', _s.pageWidth + 'px')
     root.style.setProperty('--page-margin', _s.margin + 'px')
@@ -229,6 +240,7 @@ const Settings = (() => {
     $('settings-ui-font').value = _s.uiFont
     $('settings-heading-font').value = _s.headingFont
     if ($('settings-note-font')) $('settings-note-font').value = _s.noteFont
+    if ($('settings-note-size')) $('settings-note-size').value = _s.noteSize
   }
 
   function _cssVar(name) {
@@ -547,6 +559,12 @@ const Settings = (() => {
       noteFont.value = _s.noteFont
       noteFont.onchange = e => set('noteFont', e.target.value)
     }
+    const noteSize = $('settings-note-size')
+    if (noteSize) {
+      noteSize.replaceChildren(...Object.entries(NOTE_SIZES).map(([id, { label }]) => new Option(label, id)))
+      noteSize.value = _s.noteSize
+      noteSize.onchange = e => set('noteSize', e.target.value)
+    }
     $('settings-dialect').onchange = e => {
       set('dialect', e.target.value)
       _recheckGrammar()
@@ -688,8 +706,9 @@ const Settings = (() => {
   apply()
 
   const noteFonts = () => Object.entries(NOTE_FONTS).map(([id, { label }]) => ({ id, label }))
+  const noteSizes = () => Object.entries(NOTE_SIZES).map(([id, { label }]) => ({ id, label }))
 
-  return { init, apply, get, set, noteFonts, warmGrammar, zoomBy, resetZoom, toggleDark, resetAll, open, close, isOpen, PALETTES }
+  return { init, apply, get, set, noteFonts, noteSizes, warmGrammar, zoomBy, resetZoom, toggleDark, resetAll, open, close, isOpen, PALETTES }
 })()
 
 window.QuillSettings = Settings
@@ -698,4 +717,7 @@ globalThis.QuillNoteFonts = {
   list: () => Settings.noteFonts(),
   get: () => Settings.get('noteFont'),
   set: id => Settings.set('noteFont', id),
+  sizes: () => Settings.noteSizes(),
+  getSize: () => Settings.get('noteSize'),
+  setSize: id => Settings.set('noteSize', id),
 }

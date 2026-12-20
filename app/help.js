@@ -23,7 +23,7 @@ window.QuillHelp = (() => {
     ]],
     ['Notes and revision', [
       ['Comments', 'Select text and pick Revisit, Rewrite, Research, Cut or Note. Comments stay attached to those exact words.'],
-      ['Revision notes 💡', 'A reminder parked in the page (⌘⇧R) that can apply to several scenes. Format it with paragraphs, bold, italic, underline and strike, and pick its font from the bar above it or in Settings → Appearance. Never exported or counted.'],
+      ['Revision notes 💡', 'A reminder parked in the page (⌘⇧R) that can apply to several scenes. Format it with paragraphs, bold, italic, underline and strike, and pick its font and size from the bar above it or in Settings → Appearance. ▾ minimizes a note to one line; click the line to open it again. Never exported or counted.'],
       ['Scene notes', 'Free notes about one scene, in the Inspector.'],
       ['Synopsis', 'One paragraph on what happens in a scene. The same text shows on the Board and in the Outliner.'],
       ['Scraps', 'Loose lines and ideas for this novel. Drag one into a scene, or press Insert.'],
