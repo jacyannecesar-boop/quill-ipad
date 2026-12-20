@@ -1826,6 +1826,19 @@ const Landing = (() => {
     addRow.appendChild(outlinerAddButton('outliner-add-scene', '+ Scene', () => outlinerAddScene(chapter.path)))
     addRow.appendChild(outlinerAddButton('outliner-add-scene outliner-build-scene', unsorted ? '✦ Scene idea' : '✦ Build scene',
       () => build()))
+    // Unsorted scenes have no chapter to be found under, so a line of synopsis matters more here.
+    const unsummarised = unsorted ? scenes.filter(scene => scene.word_count > 0 && !String(scene.synopsis || '').trim()).length : 0
+    if (unsummarised) {
+      const ai = outlinerAddButton('outliner-add-scene outliner-unsorted-synopses',
+        `✦ Draft ${unsummarised === 1 ? 'a synopsis' : `${unsummarised} synopses`} with AI`, async () => {
+          const novelPath = _path
+          await flushOutliner()
+          const saved = await DraftAI.synopses({ novelPath, pov: _meta.pov || '', only: 'unsorted' })
+          if (saved && _path === novelPath) loadNovelOutliner(novelPath)
+        })
+      ai.title = 'AI reads your unsorted scenes that have no synopsis and suggests one line for each. You edit and choose what’s saved.'
+      addRow.appendChild(ai)
+    }
     wrap.appendChild(addRow)
     if (!scenes.length) {
       rows.innerHTML = '<div class="outliner-chapter-empty">No scenes in this chapter yet.</div>'

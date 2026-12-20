@@ -11,6 +11,11 @@
  */
 const RevisionNotes = (() => {
   const esc = s => escapeHtml(s)
+  // Note text is inline Markdown (bold, italic…), one paragraph per line (note-text.mjs).
+  const notePlain = text => window.QuillMd?.notePlain ? window.QuillMd.notePlain(text) : String(text).replace(/\n/g, ' ')
+  const noteHtml = text => window.QuillMd?.noteHtml
+    ? window.QuillMd.noteHtml(text)
+    : String(text).split('\n').map(line => `<p>${esc(line)}</p>`).join('')
   const Rev = () => window.QuillRevisions
 
   let _novel = null
@@ -297,7 +302,7 @@ const RevisionNotes = (() => {
     const item = (note, ghost) => {
       const row = document.createElement('div')
       row.className = 'stub-item rv-insp-item' + (ghost ? ' rv-insp-ghost' : '')
-      row.innerHTML = `<span class="stub-item-num">💡</span><span class="stub-item-text">${note.text ? esc(note.text) : '<em>empty note</em>'}`
+      row.innerHTML = `<span class="stub-item-num">💡</span><span class="stub-item-text">${note.text ? esc(notePlain(note.text)) : '<em>empty note</em>'}`
         + `${ghost ? `<small>from ${esc(ghost)}</small>` : ''}</span>`
       row.onclick = () => {
         if (ghost) document.getElementById('editor-wrap')?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -348,7 +353,7 @@ const RevisionNotes = (() => {
         : `In ${homeLabel(note) || 'a scene'}`
       return `<article class="rv-ov-note${closedNote ? ' closed' : ''}" data-rv-note="${esc(note.id)}">
         <div class="rv-ov-copy">
-          <p>${esc(note.text || '(empty note)').replace(/\n/g, '<br>')}</p>
+          <div class="rv-note-body">${note.text ? noteHtml(note.text) : '<p>(empty note)</p>'}</div>
           <div class="rv-ov-meta"><span>${esc(where)}</span><span>${esc(scopeText(note.scope))}</span></div>
         </div>
         <div class="rv-ov-actions">${closedNote
@@ -434,7 +439,7 @@ const RevisionNotes = (() => {
     if (!notes.length) { container.innerHTML = ''; return }
     container.innerHTML = `<div class="rv-char-title">💡 Revision notes <span>${notes.length}</span></div>
       ${notes.map(note => `<button type="button" class="rv-char-note" data-rv-note="${esc(note.id)}">
-        <span>${esc(note.text || '(empty note)')}</span><small>${esc(homeLabel(note))}</small></button>`).join('')}`
+        <span>${esc(note.text ? notePlain(note.text) : '(empty note)')}</span><small>${esc(homeLabel(note))}</small></button>`).join('')}`
     container.querySelectorAll('[data-rv-note]').forEach(button => { button.onclick = () => goTo(button.dataset.rvNote) })
   }
 
@@ -456,7 +461,7 @@ const RevisionNotes = (() => {
     container.hidden = false
     container.innerHTML = `<div class="rv-chapter-title">💡 ${notes.length} revision note${notes.length === 1 ? '' : 's'} for this chapter</div>
       ${notes.map(note => `<button type="button" class="rv-char-note" data-rv-note="${esc(note.id)}" title="Open this note in its scene">
-        <span>${esc(note.text || '(empty note)')}</span><small>${esc(note.scope?.book ? 'Whole book · ' + homeLabel(note) : homeLabel(note))}</small></button>`).join('')}`
+        <span>${esc(note.text ? notePlain(note.text) : '(empty note)')}</span><small>${esc(note.scope?.book ? 'Whole book · ' + homeLabel(note) : homeLabel(note))}</small></button>`).join('')}`
     container.querySelectorAll('[data-rv-note]').forEach(button => { button.onclick = () => goTo(button.dataset.rvNote) })
   }
 

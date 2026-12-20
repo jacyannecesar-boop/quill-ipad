@@ -77,6 +77,8 @@
 .btn.sm{height:26px;padding:0 var(--sp-3);font-size:var(--fs-sm)}
 .btn.ghost.sm{padding:0 var(--sp-2)}
 .btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:default;filter:none}
+/* .btn's display would otherwise beat the hidden attribute. */
+.btn[hidden]{display:none}
 .btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
 .btn.icon{width:32px;padding:0;font-size:var(--fs-lg)}
 .btn.icon.sm{width:26px;font-size:var(--fs-md)}

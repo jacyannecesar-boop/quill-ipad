@@ -1,5 +1,5 @@
 /* draft-ai.js — AI that reads the writer's draft and proposes, never writes:
- *   synopses(novel)   one-line synopses for written scenes that have none (Outliner, Bridge)
+ *   synopses(novel)   one-line synopses for written scenes that have none, Unsorted included (Outliner, Bridge)
  *   threads(novel)    the open threads the draft raises, with where they're raised and answered
  *   bridgeCards(ctx)  scene cards from the last scene written to Bridge's lighthouse
  * Each opens the AI preview (#ai-preview-modal): every suggestion is editable, ticked by default,
@@ -21,7 +21,8 @@ const DraftAI = (() => {
   // run({ signal, report, picked }) returns items: { id, label, meta, fields: [{ key, label, value, rows }] }.
   // Resolves with the ticked items (fields as edited), or null when cancelled.
   // With `scope`, the writer first chooses which chapters the AI reads, and nothing is sent until
-  // they press Read: scope = { novelPath, eligible(scene, redo), redo: 'label' | undefined, unit }.
+  // they press Read: scope = { novelPath, eligible(scene, redo), redo: 'label' | undefined, unit,
+  // unsorted: true to list the novel's Unsorted scenes too, only: 'unsorted' to tick just those }.
   // `picked` is then the Set of scene paths chosen.
   function preview({ title, intro, accept = 'Add selected', empty = 'Nothing to suggest.', scope = null, run }) {
     if (_open) close(null)
@@ -63,11 +64,19 @@ const DraftAI = (() => {
   // ── Choosing chapters ───────────────────────────────────────
   async function loadScope(scope) {
     status('Loading your chapters…', true)
-    const acts = await window.quill.getNovelStructure(scope.novelPath).catch(() => [])
+    const [acts, loose] = await Promise.all([
+      window.quill.getNovelStructure(scope.novelPath).catch(() => []),
+      scope.unsorted ? window.quill.getUnsortedScenes(scope.novelPath).catch(() => null) : null,
+    ])
     if (!_open || _open.scope !== scope) return
+    const justUnsorted = scope.only === 'unsorted'
     _open.chapters = acts.flatMap(act => (act.chapters || []).map(ch => ({
-      path: ch.path, act: act.folderTitle || '', title: ch.folderTitle || ch.name, scenes: ch.scenes || [], on: true,
+      path: ch.path, act: act.folderTitle || '', title: ch.folderTitle || ch.name, scenes: ch.scenes || [], on: !justUnsorted,
     })))
+    // Scenes waiting for a chapter come last, under their own heading.
+    if (loose?.path && loose.scenes?.length) {
+      _open.chapters.push({ path: loose.path, act: 'Not in a chapter yet', title: 'Unsorted', scenes: loose.scenes, on: true, unsorted: true })
+    }
     renderScope()
   }
 
@@ -181,7 +190,8 @@ const DraftAI = (() => {
   // ── Synopses ────────────────────────────────────────────────
   // `paths` limits it to those scenes (Bridge's read-back); otherwise every written scene with
   // no synopsis. Returns how many were saved.
-  async function synopses({ novelPath, paths = null, pov = '' }) {
+  // `only: 'unsorted'` (the Outliner's Unsorted group) opens with just the Unsorted scenes ticked.
+  async function synopses({ novelPath, paths = null, pov = '', only = '' }) {
     const picked = await preview({
       title: 'Draft synopses from your scenes',
       intro: 'One line per scene, read from what you wrote. They go into each scene’s synopsis (the Outliner, the Board, Bridge). Edit them so they sound like you.',
@@ -189,13 +199,13 @@ const DraftAI = (() => {
       empty: 'Every written scene already has a synopsis.',
       // From the Outliner the writer picks chapters; Bridge names its scenes.
       scope: paths ? null : {
-        novelPath, unit: 'scene', redo: 'Also redo scenes that already have a synopsis',
+        novelPath, unit: 'scene', unsorted: true, only, redo: 'Also redo scenes that already have a synopsis',
         held: n => n === 1 ? 'has a synopsis' : `${n} scenes have synopses`,
         eligible: (sc, redo) => Number(sc.word_count) > 0 && (redo || !String(sc.synopsis || '').trim()),
       },
       run: async ({ signal, report, picked }) => {
         report('Reading your scenes…')
-        const result = await window.quill.getSceneTexts(novelPath)
+        const result = await window.quill.getSceneTexts(novelPath, { unsorted: true })
         if (!result?.ok) throw new Error(result?.error || 'Couldn’t read the scenes.')
         const want = paths ? new Set(paths) : picked
         const scenes = result.scenes.filter(sc => sc.text.trim() && want.has(sc.path))

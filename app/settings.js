@@ -26,8 +26,20 @@ const Settings = (() => {
     baskerville: "'Baskerville','Times New Roman',serif",
   }
 
+  // Revision notes: 'ui' follows the interface font, 'editor' the manuscript font.
+  const NOTE_FONTS = {
+    ui: { label: 'Same as interface', css: 'var(--ui)' },
+    editor: { label: 'Same as manuscript', css: 'var(--editor)' },
+    poppins: { label: 'Poppins', css: UI_FONTS.poppins },
+    lora: { label: 'Lora', css: UI_FONTS.lora },
+    baskerville: { label: 'Baskerville', css: UI_FONTS.baskerville },
+    libsans: { label: 'Sans-Serif', css: UI_FONTS.libsans },
+    system: { label: 'System (San Francisco)', css: UI_FONTS.system },
+    mono: { label: 'Typewriter (monospace)', css: "ui-monospace,'SF Mono',Menlo,Consolas,monospace" },
+  }
+
   const DEFAULTS = {
-    uiFont: 'poppins', headingFont: 'lora',
+    uiFont: 'poppins', headingFont: 'lora', noteFont: 'ui',
     palette: 'light', systemLight: 'light', systemDark: 'dark', accent: '', uiSize: 'default',
     zoom: 1, pageWidth: 820, margin: 60, lineHeight: 1.85,
     spellcheck: true, autoCapitalize: false, languageTool: false, dialect: 'american',
@@ -61,6 +73,7 @@ const Settings = (() => {
     if (raw.uiSize in UI_SCALE) s.uiSize = raw.uiSize
     if (raw.uiFont in UI_FONTS) s.uiFont = raw.uiFont
     if (raw.headingFont in UI_FONTS) s.headingFont = raw.headingFont
+    if (raw.noteFont in NOTE_FONTS) s.noteFont = raw.noteFont
     if (typeof raw.spellcheck === 'boolean') s.spellcheck = raw.spellcheck
     if (typeof raw.autoCapitalize === 'boolean') s.autoCapitalize = raw.autoCapitalize
     if (typeof raw.languageTool === 'boolean') s.languageTool = raw.languageTool
@@ -106,6 +119,7 @@ const Settings = (() => {
 
     root.style.setProperty('--ui', UI_FONTS[_s.uiFont])
     root.style.setProperty('--heading', UI_FONTS[_s.headingFont])
+    root.style.setProperty('--note-font', NOTE_FONTS[_s.noteFont].css)
     root.style.setProperty('--editor-zoom', String(_s.zoom))
     root.style.setProperty('--page-width', _s.pageWidth + 'px')
     root.style.setProperty('--page-margin', _s.margin + 'px')
@@ -214,6 +228,7 @@ const Settings = (() => {
     $('settings-dialect').value = _s.dialect
     $('settings-ui-font').value = _s.uiFont
     $('settings-heading-font').value = _s.headingFont
+    if ($('settings-note-font')) $('settings-note-font').value = _s.noteFont
   }
 
   function _cssVar(name) {
@@ -526,6 +541,12 @@ const Settings = (() => {
     $('settings-autocapitalize').onchange = e => set('autoCapitalize', e.target.checked)
     $('settings-ui-font').onchange = e => set('uiFont', e.target.value)
     $('settings-heading-font').onchange = e => set('headingFont', e.target.value)
+    const noteFont = $('settings-note-font')
+    if (noteFont) {
+      noteFont.replaceChildren(...Object.entries(NOTE_FONTS).map(([id, { label }]) => new Option(label, id)))
+      noteFont.value = _s.noteFont
+      noteFont.onchange = e => set('noteFont', e.target.value)
+    }
     $('settings-dialect').onchange = e => {
       set('dialect', e.target.value)
       _recheckGrammar()
@@ -666,7 +687,15 @@ const Settings = (() => {
   _load()
   apply()
 
-  return { init, apply, get, set, warmGrammar, zoomBy, resetZoom, toggleDark, resetAll, open, close, isOpen, PALETTES }
+  const noteFonts = () => Object.entries(NOTE_FONTS).map(([id, { label }]) => ({ id, label }))
+
+  return { init, apply, get, set, noteFonts, warmGrammar, zoomBy, resetZoom, toggleDark, resetAll, open, close, isOpen, PALETTES }
 })()
 
 window.QuillSettings = Settings
+// The font picker in each revision note's formatting bar (editor bundle, revision-note.js).
+globalThis.QuillNoteFonts = {
+  list: () => Settings.noteFonts(),
+  get: () => Settings.get('noteFont'),
+  set: id => Settings.set('noteFont', id),
+}

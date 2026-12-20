@@ -52,7 +52,7 @@
         }
         function removeStubs(md) {
           const stub = new RegExp(`([ \\t]*)${STUB_PATTERN}([ \\t]*)`, "g");
-          const lines = String(md || "").split("\n").map((line) => {
+          const lines2 = String(md || "").split("\n").map((line) => {
             if (!stubRegExp().test(line)) return line;
             const out = line.replace(stub, (m, before, after, off, str) => {
               const rest = str.slice(off + m.length);
@@ -62,7 +62,7 @@
             }).replace(/[ \t]+$/, "");
             return /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])?\s*$/.test(out) ? null : out;
           });
-          return lines.filter((line) => line !== null).join("\n").replace(/\n{3,}/g, "\n\n");
+          return lines2.filter((line) => line !== null).join("\n").replace(/\n{3,}/g, "\n\n");
         }
         const WORD_BREAK = /[\s\u2014\u2E3A\u2E3B]+/;
         function countWords(text) {
@@ -370,11 +370,11 @@
     blocks2.forEach(walk);
     return out.length ? out : [{ type: "paragraph" }];
   }
-  function parseBlocks(lines) {
+  function parseBlocks(lines2) {
     const out = [];
     let i3 = 0;
-    while (i3 < lines.length) {
-      const raw = lines[i3];
+    while (i3 < lines2.length) {
+      const raw = lines2[i3];
       const lt = raw.replace(/^\s+/, "");
       const t = lt.replace(/\s+$/, "");
       if (t === "") {
@@ -401,13 +401,13 @@
         i3++;
         if (fence.fence === "close") continue;
         const inner = [];
-        while (i3 < lines.length) {
-          const f = import_words.default.parseInsetFence(lines[i3]);
+        while (i3 < lines2.length) {
+          const f = import_words.default.parseInsetFence(lines2[i3]);
           if (f) {
             if (f.fence === "close") i3++;
             break;
           }
-          inner.push(lines[i3]);
+          inner.push(lines2[i3]);
           i3++;
         }
         out.push({ type: "inset", attrs: { kind: fence.kind }, content: insetBlocks(parseBlocks(inner)) });
@@ -427,8 +427,8 @@
       }
       if (RE.quote.test(t)) {
         const inner = [];
-        while (i3 < lines.length && RE.quote.test(lines[i3].replace(/^\s+/, "").replace(/\s+$/, ""))) {
-          inner.push(RE.quote.exec(lines[i3].replace(/^\s+/, ""))[1]);
+        while (i3 < lines2.length && RE.quote.test(lines2[i3].replace(/^\s+/, "").replace(/\s+$/, ""))) {
+          inner.push(RE.quote.exec(lines2[i3].replace(/^\s+/, ""))[1]);
           i3++;
         }
         out.push({ type: "blockquote", content: ensureBlocks(parseBlocks(inner)) });
@@ -441,8 +441,8 @@
         const start = ordered ? parseInt(ordered[1], 10) : null;
         const items = [];
         let prevNum = null;
-        while (i3 < lines.length) {
-          const il = lines[i3].replace(/^\s+/, "");
+        while (i3 < lines2.length) {
+          const il = lines2[i3].replace(/^\s+/, "");
           const b = RE.bullet.exec(il), o = RE.ordered.exec(il);
           if (bullet ? !b : !o) break;
           if (o) {
@@ -453,12 +453,12 @@
           const width = bullet ? 2 : o[1].length + 2;
           const itemLines = [bullet ? b[1] : o[2]];
           i3++;
-          while (i3 < lines.length && (lines[i3].trim() === "" || /^\s{2,}/.test(lines[i3]))) {
-            if (lines[i3].trim() === "") {
+          while (i3 < lines2.length && (lines2[i3].trim() === "" || /^\s{2,}/.test(lines2[i3]))) {
+            if (lines2[i3].trim() === "") {
               i3++;
               continue;
             }
-            itemLines.push(lines[i3].replace(new RegExp("^ {1," + width + "}"), ""));
+            itemLines.push(lines2[i3].replace(new RegExp("^ {1," + width + "}"), ""));
             i3++;
           }
           let content = parseBlocks(itemLines);
@@ -603,33 +603,33 @@
     return out;
   }
   function serializeBlocks(nodes = [], opts = {}) {
-    const lines = [];
+    const lines2 = [];
     for (const node of nodes) {
       switch (node.type) {
         case "paragraph": {
           const s = serializeInline(node.content, opts).replace(/^\s+/, "");
-          if (s.trim()) lines.push(escapeLineStart(s));
+          if (s.trim()) lines2.push(escapeLineStart(s));
           break;
         }
         case "heading": {
           const s = serializeInline(node.content, opts).replace(/^\s+/, "");
-          if (s.trim()) lines.push("#".repeat(node.attrs?.level || 1) + " " + s);
+          if (s.trim()) lines2.push("#".repeat(node.attrs?.level || 1) + " " + s);
           break;
         }
         case "blockquote":
-          serializeBlocks(node.content, opts).forEach((l) => lines.push("> " + l));
+          serializeBlocks(node.content, opts).forEach((l) => lines2.push("> " + l));
           break;
         case "inset":
-          lines.push(import_words2.default.insetOpenLine(node.attrs?.kind));
-          serializeBlocks(node.content, opts).forEach((l) => lines.push(l));
-          lines.push(import_words2.default.insetCloseLine());
+          lines2.push(import_words2.default.insetOpenLine(node.attrs?.kind));
+          serializeBlocks(node.content, opts).forEach((l) => lines2.push(l));
+          lines2.push(import_words2.default.insetCloseLine());
           break;
         case "bulletList":
           for (const item of node.content || []) {
             const sub = serializeBlocks(item.content, opts);
             if (!sub.length) continue;
-            lines.push("- " + sub[0]);
-            sub.slice(1).forEach((l) => lines.push("  " + l));
+            lines2.push("- " + sub[0]);
+            sub.slice(1).forEach((l) => lines2.push("  " + l));
           }
           break;
         case "orderedList": {
@@ -638,33 +638,62 @@
             const sub = serializeBlocks(item.content, opts);
             if (!sub.length) continue;
             const marker = n + ". ";
-            lines.push(marker + sub[0]);
-            sub.slice(1).forEach((l) => lines.push(" ".repeat(marker.length) + l));
+            lines2.push(marker + sub[0]);
+            sub.slice(1).forEach((l) => lines2.push(" ".repeat(marker.length) + l));
             n++;
           }
           break;
         }
         case "horizontalRule":
-          lines.push("---");
+          lines2.push("---");
           break;
         case "sceneBreak":
-          lines.push("* * *");
+          lines2.push("* * *");
           break;
         case "revisionNote":
-          if (node.attrs?.id) lines.push(import_words2.default.noteLine(node.attrs.id, node.attrs.text || ""));
+          if (node.attrs?.id) lines2.push(import_words2.default.noteLine(node.attrs.id, node.attrs.text || ""));
           break;
         default:
-          if (node.content) serializeBlocks(node.content, opts).forEach((l) => lines.push(l));
+          if (node.content) serializeBlocks(node.content, opts).forEach((l) => lines2.push(l));
       }
     }
-    return lines;
+    return lines2;
   }
   function serializeMarkdown(doc3, opts = {}) {
     return serializeBlocks(doc3?.content || [], opts).join("\n");
   }
 
+  // renderer/src/editor/markdown/note-text.mjs
+  var lines = (text) => String(text || "").replace(/\r\n?/g, "\n").split("\n");
+  function noteToDoc(text) {
+    const content = lines(text).map((line) => {
+      const inline = parseInline(line).filter((node) => node.type === "text");
+      return inline.length ? { type: "paragraph", content: inline } : { type: "paragraph" };
+    });
+    return { type: "doc", content };
+  }
+  function docToNote(doc3) {
+    const out = (doc3?.content || []).map((block) => serializeInline((block.content || []).filter((node) => node.type === "text")));
+    while (out.length && !out[out.length - 1].trim()) out.pop();
+    return out.join("\n");
+  }
+  var escapeHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  var TAGS = { bold: "strong", italic: "em", underline: "u", strike: "s" };
+  function noteToHtml(text) {
+    return noteToDoc(text).content.map((block) => {
+      const inner = (block.content || []).map((node) => {
+        const marks = (node.marks || []).map((m) => TAGS[m.type]).filter(Boolean);
+        return marks.map((t) => `<${t}>`).join("") + escapeHtml(node.text) + marks.slice().reverse().map((t) => `</${t}>`).join("");
+      }).join("");
+      return `<p>${inner || "<br>"}</p>`;
+    }).join("");
+  }
+  function noteToPlain(text, sep = " ") {
+    return noteToDoc(text).content.map((block) => (block.content || []).map((node) => node.text).join("")).filter((line) => line.trim()).join(sep);
+  }
+
   // renderer/src/editor/markdown/render-html.mjs
-  function escapeHtml(value) {
+  function escapeHtml2(value) {
     return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   var MARK_TAG = {
@@ -677,7 +706,7 @@
     return nodes.map((node) => {
       if (node.type === "hardBreak") return "<br>";
       if (node.type !== "text") return "";
-      let html = escapeHtml(node.text);
+      let html = escapeHtml2(node.text);
       for (const mark of node.marks || []) {
         const tag = MARK_TAG[mark.type];
         if (tag) html = `<${tag}>${html}</${tag}>`;
@@ -720,7 +749,7 @@
       // Read Draft, PDF and DOCX never carry them by accident.
       case "revisionNote":
         if (!ctx.showNotes) return "";
-        return `<aside class="rd-revision-note" data-note-id="${escapeHtml(node.attrs?.id)}"><span class="rd-revision-label">\u{1F4A1} Revision note:</span> ${escapeHtml(node.attrs?.text).replace(/\n/g, "<br>")}</aside>`;
+        return `<aside class="rd-revision-note" data-note-id="${escapeHtml2(node.attrs?.id)}"><span class="rd-revision-label">\u{1F4A1} Revision note:</span> <div class="rv-note-body">${noteToHtml(node.attrs?.text || "")}</div></aside>`;
       default:
         return children();
     }
@@ -3497,12 +3526,12 @@
         } else if (preserveWS === "full") {
           value = value.replace(/\r\n?/g, "\n");
         } else if (schema.linebreakReplacement && /[\r\n]/.test(value) && this.top.findWrapping(schema.linebreakReplacement.create())) {
-          let lines = value.split(/\r?\n|\r/);
-          for (let i3 = 0; i3 < lines.length; i3++) {
+          let lines2 = value.split(/\r?\n|\r/);
+          for (let i3 = 0; i3 < lines2.length; i3++) {
             if (i3)
               this.insertNode(schema.linebreakReplacement.create(), marks, true);
-            if (lines[i3])
-              this.insertNode(schema.text(lines[i3]), marks, !/\S/.test(lines[i3]));
+            if (lines2[i3])
+              this.insertNode(schema.text(lines2[i3]), marks, !/\S/.test(lines2[i3]));
           }
           value = "";
         } else {
@@ -15689,13 +15718,13 @@
     return value.constructor === Object && Object.getPrototypeOf(value) === Object.prototype;
   }
   function parseIndentedBlocks(src, config, lexer) {
-    const lines = src.split("\n");
+    const lines2 = src.split("\n");
     const items = [];
     let totalRaw = "";
     let i3 = 0;
     const baseIndentSize = config.baseIndentSize || 2;
-    while (i3 < lines.length) {
-      const currentLine = lines[i3];
+    while (i3 < lines2.length) {
+      const currentLine = lines2[i3];
       const itemMatch = currentLine.match(config.itemPattern);
       if (!itemMatch) {
         if (items.length > 0) break;
@@ -15712,14 +15741,14 @@
 `;
       const itemContent = [mainContent];
       i3 += 1;
-      while (i3 < lines.length) {
+      while (i3 < lines2.length) {
         var _nextLine$match;
-        const nextLine = lines[i3];
+        const nextLine = lines2[i3];
         if (nextLine.trim() === "") {
           var _nextNonEmpty$match;
-          const nextNonEmptyIndex = lines.slice(i3 + 1).findIndex((l) => l.trim() !== "");
+          const nextNonEmptyIndex = lines2.slice(i3 + 1).findIndex((l) => l.trim() !== "");
           if (nextNonEmptyIndex === -1) break;
-          if ((((_nextNonEmpty$match = lines[i3 + 1 + nextNonEmptyIndex].match(/^(\s*)/)) === null || _nextNonEmpty$match === void 0 || (_nextNonEmpty$match = _nextNonEmpty$match[1]) === null || _nextNonEmpty$match === void 0 ? void 0 : _nextNonEmpty$match.length) || 0) > indentLevel) {
+          if ((((_nextNonEmpty$match = lines2[i3 + 1 + nextNonEmptyIndex].match(/^(\s*)/)) === null || _nextNonEmpty$match === void 0 || (_nextNonEmpty$match = _nextNonEmpty$match[1]) === null || _nextNonEmpty$match === void 0 ? void 0 : _nextNonEmpty$match.length) || 0) > indentLevel) {
             itemContent.push(nextLine);
             totalRaw = `${totalRaw}${nextLine}
 `;
@@ -19042,12 +19071,12 @@ ${prefix}
       blockLines
     };
   }
-  function collectOrderedListItems(lines) {
+  function collectOrderedListItems(lines2) {
     const listItems = [];
     let currentLineIndex = 0;
     let consumed = 0;
-    while (currentLineIndex < lines.length) {
-      const line = lines[currentLineIndex];
+    while (currentLineIndex < lines2.length) {
+      const line = lines2[currentLineIndex];
       const match = line.match(ORDERED_LIST_ITEM_REGEX);
       if (!match) break;
       const [, indent, marker, _separator, content] = match;
@@ -19059,8 +19088,8 @@ ${prefix}
       let nextLineIndex = currentLineIndex + 1;
       const itemLines = [line];
       let sawBlankLine = false;
-      while (nextLineIndex < lines.length) {
-        const nextLine = lines[nextLineIndex];
+      while (nextLineIndex < lines2.length) {
+        const nextLine = lines2[nextLineIndex];
         if (nextLine.match(ORDERED_LIST_ITEM_REGEX)) break;
         if (nextLine.trim() === "") {
           itemLines.push(nextLine);
@@ -19095,10 +19124,10 @@ ${prefix}
   }
   var PLAIN_TEXT_ORDERED_LIST_LINE_REGEX = new RegExp(`^(${ORDERED_LIST_MARKER_PATTERN})([.)])\\s+(.+)$`);
   function parsePlainTextOrderedListPaste(text) {
-    const lines = text.split("\n").filter((l) => l.trim().length > 0);
-    if (lines.length === 0) return null;
+    const lines2 = text.split("\n").filter((l) => l.trim().length > 0);
+    if (lines2.length === 0) return null;
     const parsedItems = [];
-    for (const line of lines) {
+    for (const line of lines2) {
       const match = line.trim().match(PLAIN_TEXT_ORDERED_LIST_LINE_REGEX);
       if (!match) return null;
       parsedItems.push({
@@ -19300,8 +19329,8 @@ ${prefix}
       start: () => -1,
       tokenize: (src, _tokens, lexer) => {
         var _listItems$, _listItems$2;
-        const lines = src.split("\n");
-        const [listItems, consumed] = collectOrderedListItems(lines);
+        const lines2 = src.split("\n");
+        const [listItems, consumed] = collectOrderedListItems(lines2);
         if (listItems.length === 0) return;
         const items = buildNestedStructure(listItems, listItems[0].indent, lexer);
         if (items.length === 0) return;
@@ -19311,7 +19340,7 @@ ${prefix}
           start: ((_listItems$ = listItems[0]) === null || _listItems$ === void 0 ? void 0 : _listItems$.number) || 1,
           typeMarker: (_listItems$2 = listItems[0]) === null || _listItems$2 === void 0 ? void 0 : _listItems$2.type,
           items,
-          raw: lines.slice(0, consumed).join("\n")
+          raw: lines2.slice(0, consumed).join("\n")
         };
       }
     },
@@ -26166,6 +26195,105 @@ ${fromBody}`;
     });
     return Fragment.fromArray(nodes);
   }
+  function noteEditor(element, text, { onChange, onExit, onSelection }) {
+    const Keys = Extension.create({
+      name: "rvNoteKeys",
+      addKeyboardShortcuts() {
+        const leave = () => {
+          onExit();
+          return true;
+        };
+        return {
+          Escape: leave,
+          "Mod-Enter": leave,
+          Enter: ({ editor: editor3 }) => {
+            const { $from, empty: empty2 } = editor3.state.selection;
+            const last = $from.index(0) === editor3.state.doc.childCount - 1;
+            if (!empty2 || !last || $from.parent.content.size || editor3.state.doc.childCount < 2) return false;
+            editor3.commands.command(({ tr }) => {
+              tr.delete($from.before(1), $from.after(1));
+              return true;
+            });
+            return leave();
+          }
+        };
+      }
+    });
+    const inner = new Editor({
+      element,
+      extensions: [
+        src_default,
+        src_default2,
+        src_default3,
+        src_default5,
+        src_default6,
+        src_default8,
+        src_default7,
+        UndoRedo,
+        Keys,
+        Placeholder.configure({ placeholder: "What needs to change? (Esc to get back to writing)" })
+      ],
+      content: noteToDoc(text),
+      editorProps: { attributes: { class: "rv-note-body", spellcheck: "true", "aria-label": "Revision note" } },
+      onUpdate: ({ editor: editor3 }) => onChange(docToNote(editor3.getJSON())),
+      onSelectionUpdate: onSelection,
+      onTransaction: onSelection
+    });
+    return inner;
+  }
+  var MARKS = [
+    { mark: "bold", label: "B", title: "Bold (\u2318B)", cmd: "toggleBold" },
+    { mark: "italic", label: "I", title: "Italic (\u2318I)", cmd: "toggleItalic" },
+    { mark: "underline", label: "U", title: "Underline (\u2318U)", cmd: "toggleUnderline" },
+    { mark: "strike", label: "S", title: "Strikethrough (\u2318\u21E7S)", cmd: "toggleStrike" }
+  ];
+  function noteTools(getEditor) {
+    const bar = el("div", "rv-tools");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "Format note");
+    const buttons = MARKS.map(({ mark, label, title, cmd }) => {
+      const button2 = el("button", `rv-tool rv-tool-${mark}`, label);
+      button2.type = "button";
+      button2.title = title;
+      button2.setAttribute("aria-label", title.replace(/ \(.*\)$/, ""));
+      button2.dataset.mark = mark;
+      button2.addEventListener("mousedown", (event) => event.preventDefault());
+      button2.addEventListener("click", () => {
+        const editor3 = getEditor();
+        editor3?.chain().focus()[cmd]().run();
+      });
+      bar.append(button2);
+      return button2;
+    });
+    const fonts = globalThis.QuillNoteFonts;
+    if (fonts?.list) {
+      const select = el("select", "rv-font");
+      select.title = "Font for revision notes (all notes; also in Settings \u2192 Appearance)";
+      select.setAttribute("aria-label", "Revision note font");
+      for (const { id, label } of fonts.list()) {
+        const option = el("option", "", label);
+        option.value = id;
+        select.append(option);
+      }
+      select.value = fonts.get();
+      select.addEventListener("change", () => fonts.set(select.value));
+      bar.append(select);
+      bar.syncFont = () => {
+        if (select.value !== fonts.get()) select.value = fonts.get();
+      };
+    }
+    bar.sync = () => {
+      const editor3 = getEditor();
+      if (!editor3 || editor3.isDestroyed) return;
+      buttons.forEach((button2) => {
+        const on = editor3.isActive(button2.dataset.mark);
+        button2.classList.toggle("on", on);
+        button2.setAttribute("aria-pressed", String(on));
+      });
+      bar.syncFont?.();
+    };
+    return bar;
+  }
   var RevisionNoteView = class {
     constructor({ node, editor: editor3, getPos }) {
       this.node = node;
@@ -26184,32 +26312,27 @@ ${fromBody}`;
       this.closeBtn.title = "Close \u2014 the note moves to the Revision notes archive";
       this.closeBtn.setAttribute("aria-label", "Close revision note");
       head.append(this.closeBtn);
-      this.text = el("textarea", "rv-text");
-      this.text.rows = 1;
-      this.text.placeholder = "What needs to change? (Enter to get back to writing)";
-      this.text.spellcheck = true;
-      this.text.value = node.attrs.text || "";
-      this.dom.append(head, this.text);
-      this.text.addEventListener("input", () => {
-        this.grow();
-        this.commitText();
+      this.tools = noteTools(() => this.inner);
+      this.text = el("div", "rv-text");
+      this.dom.append(head, this.tools, this.text);
+      this.inner = noteEditor(this.text, node.attrs.text || "", {
+        onChange: (value) => this.commitText(value),
+        onExit: () => this.exit(),
+        onSelection: () => this.tools.sync()
       });
-      this.text.addEventListener("keydown", (event) => this.onKey(event));
+      this.dom._rvEditor = this.inner;
       this.closeBtn.addEventListener("mousedown", (event) => event.preventDefault());
       this.closeBtn.addEventListener("click", () => this.close());
       this.renderScope();
-      requestAnimationFrame(() => this.grow());
       if (_focusId === node.attrs.id) {
         _focusId = null;
         requestAnimationFrame(() => {
-          this.text.focus();
-          this.text.setSelectionRange(this.text.value.length, this.text.value.length);
+          if (!this.inner.isDestroyed) this.inner.commands.focus("end");
         });
       }
     }
-    grow() {
-      this.text.style.height = "auto";
-      this.text.style.height = this.text.scrollHeight + "px";
+    destroy() {
+      this.inner?.destroy();
     }
     renderScope() {
       const h2 = host();
@@ -26222,24 +26345,15 @@ ${fromBody}`;
         sceneRel: typeof this.getPos === "function" ? sceneRelAt(this.editor, this.getPos()) : null
       });
     }
-    commitText() {
+    commitText(value) {
       const pos = this.getPos();
       if (typeof pos !== "number") return;
-      const value = this.text.value;
       if (value === this.node.attrs.text) return;
       this._committing = true;
       try {
         this.editor.view.dispatch(this.editor.state.tr.setNodeMarkup(pos, void 0, { ...this.node.attrs, text: value }));
       } finally {
         this._committing = false;
-      }
-    }
-    // Enter (or Escape) hands the caret back to the prose right after the note; Shift+Enter is
-    // a line break inside the note.
-    onKey(event) {
-      if (event.key === "Enter" && !event.shiftKey || event.key === "Escape") {
-        event.preventDefault();
-        this.exit();
       }
     }
     exit() {
@@ -26274,11 +26388,13 @@ ${fromBody}`;
       const idChanged = node.attrs.id !== this.node.attrs.id;
       this.node = node;
       this.dom.dataset.rvId = node.attrs.id;
-      if (!this._committing && this.text.value !== (node.attrs.text || "")) {
-        const { selectionStart, selectionEnd } = this.text;
-        this.text.value = node.attrs.text || "";
-        if (document.activeElement === this.text) this.text.setSelectionRange(selectionStart, selectionEnd);
-        this.grow();
+      if (!this._committing && !this.inner.isDestroyed && docToNote(this.inner.getJSON()) !== (node.attrs.text || "")) {
+        const { from: from2, to } = this.inner.state.selection;
+        this.inner.commands.setContent(noteToDoc(node.attrs.text || ""), { emitUpdate: false });
+        if (this.inner.isFocused) {
+          const size = this.inner.state.doc.content.size;
+          this.inner.commands.setTextSelection({ from: Math.min(from2, size), to: Math.min(to, size) });
+        }
       }
       if (idChanged) this.renderScope();
       return true;
@@ -26315,7 +26431,7 @@ ${fromBody}`;
         "data-revision-note": HTMLAttributes.id || "",
         "data-text": HTMLAttributes.text || "",
         class: "rv-callout"
-      }, `\u{1F4A1} ${HTMLAttributes.text || ""}`];
+      }, `\u{1F4A1} ${noteToPlain(HTMLAttributes.text || "", " / ")}`];
     },
     // Plain-text views (copy as text, textBetween) should not pick the note up as prose.
     renderText() {
@@ -26428,7 +26544,8 @@ ${fromBody}`;
       close2.setAttribute("aria-label", "Close revision note");
       close2.addEventListener("click", () => host()?.closeGhost?.(ghost.id));
       head.append(go, close2);
-      const body = el("div", "rv-ghost-text", ghost.text || "");
+      const body = el("div", "rv-ghost-text rv-note-body");
+      body.innerHTML = noteToHtml(ghost.text || "");
       const scope = el("div", "rv-scope rv-scope-static", ghost.scopeLabel || "");
       box.append(head, body, scope);
       wrap2.append(box);
@@ -26457,8 +26574,9 @@ ${fromBody}`;
     const dom = editor3.view.dom.querySelector(`.rv-callout[data-rv-id="${CSS.escape(id)}"]:not(.rv-ghost)`);
     if (!dom) return false;
     dom.scrollIntoView({ block: "center", behavior: "smooth" });
-    const text = dom.querySelector(".rv-text");
-    if (text) setTimeout(() => text.focus(), 200);
+    if (dom._rvEditor) setTimeout(() => {
+      if (!dom._rvEditor.isDestroyed) dom._rvEditor.commands.focus("end");
+    }, 200);
     dom.classList.add("rv-flash");
     setTimeout(() => dom.classList.remove("rv-flash"), 1200);
     return true;
@@ -27219,7 +27337,9 @@ ${fromBody}`;
     parseInline,
     serializeInline,
     renderMarkdownHtml,
-    renderDocumentHtml
+    renderDocumentHtml,
+    noteHtml: noteToHtml,
+    notePlain: noteToPlain
   };
   window.QuillDates = { localDateKey, addLocalDays, localWeekKey };
   window.QuillEditor = {

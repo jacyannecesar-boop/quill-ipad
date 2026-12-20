@@ -3414,7 +3414,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         saveThreads: (args) => ipcRenderer2.invoke("save-threads", args),
         getCastAgendas: (rel) => ipcRenderer2.invoke("get-cast-agendas", rel),
         saveCastAgendas: (args) => ipcRenderer2.invoke("save-cast-agendas", args),
-        getSceneTexts: (rel) => ipcRenderer2.invoke("get-scene-texts", rel),
+        getSceneTexts: (rel, opts) => ipcRenderer2.invoke("get-scene-texts", rel, opts),
         getCases: (rel) => ipcRenderer2.invoke("get-cases", rel),
         saveCases: (args) => ipcRenderer2.invoke("save-cases", args),
         getBrief: (rel) => ipcRenderer2.invoke("get-brief", rel),
@@ -15152,10 +15152,34 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         writeMeta(dir, { cast_agendas: clean2 });
         return { ok: true, agendas: clean2 };
       });
-      ipcMain2.handle("get-scene-texts", (_, novelRel) => {
+      ipcMain2.handle("get-scene-texts", (_, novelRel, { unsorted = false } = {}) => {
         if (!timelineProjectDir(novelRel)) return { ok: false, error: "Scene text belongs to a novel folder.", scenes: [] };
         const synopses = new Map(novelStructure(novelRel).flatMap((act) => act.chapters.flatMap((ch) => ch.scenes)).map((sc) => [sc.path, sc.synopsis || ""]));
-        return { ok: true, scenes: novelSceneTexts(novelRel).map((sc) => ({ path: sc.path, title: sc.title, chapter: sc.chapter, synopsis: synopses.get(sc.path) || "", text: sc.text })) };
+        const scenes = novelSceneTexts(novelRel).map((sc) => ({ path: sc.path, title: sc.title, chapter: sc.chapter, synopsis: synopses.get(sc.path) || "", text: sc.text }));
+        if (unsorted) {
+          try {
+            const found = unsortedDir(topNovelDir(novelRel));
+            if (found) {
+              const rel = path5.relative(ROOT, found).replace(/\\/g, "/");
+              for (const sc of structureScenes(found, rel)) {
+                try {
+                  const { body } = parseFM(fs.readFileSync(inRoot(sc.path), "utf8"));
+                  scenes.push({
+                    path: sc.path,
+                    title: sc.title,
+                    chapter: "Unsorted",
+                    unsorted: true,
+                    synopsis: sc.synopsis || "",
+                    text: stripStubs(stripRevisionNotes(stripInsetFences(body || ""))).trim()
+                  });
+                } catch {
+                }
+              }
+            }
+          } catch {
+          }
+        }
+        return { ok: true, scenes };
       });
       var SCRAP_COLOR = /^[a-z]{1,20}$/;
       function scrapsDir(novelRel) {
@@ -23625,7 +23649,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-20T03:48:27.358Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-20T06:12:06.856Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

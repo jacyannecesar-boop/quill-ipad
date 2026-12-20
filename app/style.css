@@ -1509,6 +1509,7 @@ body.project-workspace #toolbar[data-view="landing"] #read-btn{display:none!impo
 .outliner-add-scene:hover{opacity:1;background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .outliner-add-row{display:flex;align-items:center}
 .outliner-add-row .outliner-build-scene{margin-left:4px}
+.outliner-add-row .outliner-unsorted-synopses{margin-left:auto}
 .outliner-build{flex-shrink:0;padding:1px 6px;border:1px solid var(--border);border-radius:4px;background:none;
   color:var(--muted);font:11px var(--ui);cursor:pointer;opacity:0;transition:opacity var(--ease)}
 .outliner-row:hover .outliner-build,.outliner-build:focus-visible{opacity:1}
@@ -5961,17 +5962,37 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 .rv-scope-add { border-color: var(--rv-edge); border-style: dashed; padding: 2px 7px; }
 .rv-scope-add:hover, .rv-close:hover, .rv-go:hover { color: var(--text); background: var(--surface); border-color: var(--rv-edge); }
 .rv-close { margin-left: auto; font-size: 13px; }
-.rv-text {
-  display: block; width: 100%; margin-top: 6px; padding: 0; resize: none; overflow: hidden;
-  border: 0; outline: none; background: transparent; color: var(--text);
-  font: inherit; font-size: 14px; line-height: 1.5; user-select: text; -webkit-user-select: text;
+.rv-text { display: block; width: 100%; margin-top: 6px; user-select: text; -webkit-user-select: text; }
+.rv-text .ProseMirror { outline: none; white-space: pre-wrap; word-wrap: break-word; }
+/* Note text: its own font (Settings → Appearance, or the bar above a note), paragraphs, marks. */
+.rv-note-body { font-family: var(--note-font, var(--ui)); font-size: 14px; line-height: 1.55; color: var(--text); text-indent: 0; }
+.rv-note-body p { margin: 0; }
+.rv-note-body p + p { margin-top: .5em; }
+.rv-note-body strong { font-weight: 700; }
+.rv-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted);
 }
-.rv-text::placeholder { color: var(--muted); }
+/* The formatting bar shows while the note is being written. */
+.rv-tools { display: none; align-items: center; gap: 2px; margin-top: 6px; }
+.rv-callout:focus-within .rv-tools { display: flex; }
+.rv-tool {
+  min-width: 24px; height: 22px; padding: 0 5px; cursor: pointer; color: var(--muted);
+  font: 600 var(--fs-sm)/1 var(--ui); background: none; border: 1px solid transparent; border-radius: var(--r);
+}
+.rv-tool-italic { font-style: italic; font-family: var(--heading); }
+.rv-tool-underline { text-decoration: underline; }
+.rv-tool-strike { text-decoration: line-through; }
+.rv-tool:hover { color: var(--text); background: var(--surface); border-color: var(--rv-edge); }
+.rv-tool.on { color: var(--text); background: var(--surface); border-color: var(--rv-edge); }
+.rv-font {
+  margin-left: 6px; height: 22px; padding: 0 4px; max-width: 190px; cursor: pointer; color: var(--muted);
+  font: var(--fs-xs) var(--ui); background: var(--surface); border: 1px solid var(--rv-edge); border-radius: var(--r);
+}
 .rv-ghosts { margin-bottom: 18px; }
 .rv-ghost { margin: 0 0 8px; border-style: dashed; border-left-style: solid; opacity: .92; }
 .rv-ghost .rv-close { margin-left: 0; }
 .rv-ghost .rv-from { margin-right: auto; }
-.rv-ghost-text { margin-top: 6px; font-size: 14px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+.rv-ghost-text { margin-top: 6px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
 .rv-scope-static { margin: 6px 0 0; font-size: 11px; color: var(--muted); }
 
 .rv-picker {
@@ -6028,7 +6049,7 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 .rv-ov-note.closed { background: var(--surface); border-left-color: var(--border2); }
 .rv-ov-note.closed p { color: var(--muted); }
 .rv-ov-copy { flex: 1; min-width: 0; }
-.rv-ov-copy p { margin: 0 0 4px; font-size: 14px; line-height: 1.45; }
+.rv-ov-copy .rv-note-body { margin: 0 0 4px; line-height: 1.45; }
 .rv-ov-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .rv-ov-actions { display: flex; gap: 4px; flex-shrink: 0; }
 .rv-ov-actions button:disabled { opacity: .5; cursor: default; }
@@ -6048,6 +6069,7 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
   background: color-mix(in srgb, var(--warn) 11%, var(--surface)); border-left: 3px solid var(--warn); border-radius: var(--r);
 }
 .rd-revision-label { font-weight: 600; }
+.rd-revision-note .rv-note-body { font-size: inherit; margin-top: 4px; }
 .ms-notes-toggle {
   font-family: var(--ui); font-size: 12px; padding: 4px 12px; cursor: pointer; color: var(--muted);
   background: transparent; border: 1px solid var(--border2); border-radius: var(--r-pill);

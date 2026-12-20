@@ -23,7 +23,7 @@ window.QuillHelp = (() => {
     ]],
     ['Notes and revision', [
       ['Comments', 'Select text and pick Revisit, Rewrite, Research, Cut or Note. Comments stay attached to those exact words.'],
-      ['Revision notes 💡', 'A reminder parked in the page (⌘⇧R) that can apply to several scenes. Never exported or counted.'],
+      ['Revision notes 💡', 'A reminder parked in the page (⌘⇧R) that can apply to several scenes. Format it with paragraphs, bold, italic, underline and strike, and pick its font from the bar above it or in Settings → Appearance. Never exported or counted.'],
       ['Scene notes', 'Free notes about one scene, in the Inspector.'],
       ['Synopsis', 'One paragraph on what happens in a scene. The same text shows on the Board and in the Outliner.'],
       ['Scraps', 'Loose lines and ideas for this novel. Drag one into a scene, or press Insert.'],
@@ -36,7 +36,7 @@ window.QuillHelp = (() => {
       ['Scene beats', 'The step-by-step plan for one scene, shown beside the page (⌘O).'],
       ['Story beats', 'The novel-wide structure (Structure tab): which scenes serve which turning point.'],
       ['Open threads', 'The questions your reader is holding, on the Structure tab: where each is raised and answered. Find threads in my draft has AI suggest them; you choose which to keep.'],
-      ['Draft synopses with AI', 'On the Outliner: choose chapters, and AI suggests one line for each written scene with no synopsis (or redoes them all). Nothing is saved until you accept.'],
+      ['Draft synopses with AI', 'On the Outliner: choose chapters (Unsorted too), and AI suggests one line for each written scene with no synopsis (or redoes them all). The Unsorted group has its own button for just its scenes. Nothing is saved until you accept.'],
       ['Find events with AI', 'On the Timeline: choose chapters, and AI suggests an event for each scene with none yet (when, time, how long, where, who). Real dates go on the calendar, “the next morning” into the trays.'],
       ['Bridge', 'For when you’re stuck in the middle (Structure tab → Stuck?). Read back your last scenes, pick the next scene you can see, list what has to be true by then, and chain scene cards to get there. Cards go to Unsorted as scene ideas. Suggest scenes with AI offers options to keep or rewrite.'],
       ['Timeline', 'Events on a story calendar (month, week, day), with Before, After and Undated trays.'],
