@@ -1,0 +1,180 @@
+/* year-review.css — Year in Review (renderer/year-review.js).
+ *
+ * This is the one place in Quill that is meant to be loud: each slide is a saturated
+ * gradient with very large type, closer to a poster than to the manuscript UI. So the slide
+ * palette lives here as its own tokens (--yr-*), set per theme, rather than in the app's
+ * light and dark themes, which it deliberately ignores. Spacing and the base type scale still
+ * come from ui.css and style.css.
+ */
+
+.yr-overlay{
+  --yr-a:#16121f; --yr-b:#2c2340; --yr-ink:#fff; --yr-soft:rgba(255,255,255,.78); --yr-glow:rgba(255,255,255,.18);
+  position:fixed; inset:0; z-index:10001; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(120% 120% at 50% 0%, var(--yr-b), var(--yr-a) 70%);
+  transition:background .6s ease;
+  font-family:var(--ui); color:var(--yr-ink);
+  animation:yr-fade .35s ease both;
+}
+@keyframes yr-fade{from{opacity:0}to{opacity:1}}
+
+/* Each theme is a pair of gradient stops plus the ink that reads on them. */
+.yr-theme-ink,    .yr-at-ink    {--yr-a:#16121f; --yr-b:#3a2c5c; --yr-ink:#fff; --yr-hi:#ffd36e}
+.yr-theme-flame,  .yr-at-flame  {--yr-a:#ff4e3a; --yr-b:#ff9a3c; --yr-ink:#1d0700; --yr-hi:#fff3c4}
+.yr-theme-mint,   .yr-at-mint   {--yr-a:#0f9d74; --yr-b:#b8f5a0; --yr-ink:#04261b; --yr-hi:#ffffff}
+.yr-theme-violet, .yr-at-violet {--yr-a:#4b1fd1; --yr-b:#c06cff; --yr-ink:#fff; --yr-hi:#ffe66d}
+.yr-theme-sun,    .yr-at-sun    {--yr-a:#ffb400; --yr-b:#fff06a; --yr-ink:#2b1900; --yr-hi:#d3261d}
+.yr-theme-night,  .yr-at-night  {--yr-a:#050a2e; --yr-b:#283c9e; --yr-ink:#fff; --yr-hi:#8ef0ff}
+.yr-theme-amber,  .yr-at-amber  {--yr-a:#8a3b00; --yr-b:#f7a440; --yr-ink:#fff; --yr-hi:#fff1b8}
+.yr-theme-rose,   .yr-at-rose   {--yr-a:#d81b60; --yr-b:#ff8fb1; --yr-ink:#fff; --yr-hi:#2a0013}
+.yr-theme-teal,   .yr-at-teal   {--yr-a:#006d77; --yr-b:#4fd1c5; --yr-ink:#fff; --yr-hi:#fff36b}
+.yr-theme-berry,  .yr-at-berry  {--yr-a:#5b0e57; --yr-b:#e0447c; --yr-ink:#fff; --yr-hi:#ffd1e6}
+.yr-theme-ocean,  .yr-at-ocean  {--yr-a:#0b3d91; --yr-b:#36c2f5; --yr-ink:#fff; --yr-hi:#d4ff5c}
+.yr-theme-steel,  .yr-at-steel  {--yr-a:#1b1f24; --yr-b:#5b6673; --yr-ink:#fff; --yr-hi:#ff5c5c}
+.yr-theme-peach,  .yr-at-peach  {--yr-a:#ff7e5f; --yr-b:#feb47b; --yr-ink:#2a0c00; --yr-hi:#fff}
+.yr-theme-gold,   .yr-at-gold   {--yr-a:#7a4b00; --yr-b:#e7b416; --yr-ink:#fff; --yr-hi:#fff7d1}
+.yr-theme-aurora, .yr-at-aurora {--yr-a:#11998e; --yr-b:#8e2de2; --yr-ink:#fff; --yr-hi:#fff36b}
+
+/* The story card: phone-shaped on a wide window, the whole screen on a phone. */
+.yr-stage{
+  position:relative; overflow:hidden; isolation:isolate;
+  height:min(94vh, 880px); width:min(100vw, calc(min(94vh, 880px) * 9 / 16));
+  border-radius:calc(var(--r) * 4); box-shadow:0 30px 90px rgba(0,0,0,.45);
+}
+@media (max-width:600px), (max-height:560px){ .yr-stage{height:100%; width:100%; border-radius:0} }
+
+.yr-slides{position:absolute; inset:0}
+.yr-slide{
+  position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center;
+  padding:var(--sp-7) var(--sp-6) var(--sp-6);
+  background:linear-gradient(160deg, var(--yr-a), var(--yr-b));
+  color:var(--yr-ink); opacity:0; visibility:hidden; transform:scale(1.04);
+  transition:opacity .45s ease, transform .6s cubic-bezier(.2,.8,.2,1), visibility 0s linear .45s;
+}
+.yr-slide.on{opacity:1; visibility:visible; transform:none; transition:opacity .45s ease, transform .6s cubic-bezier(.2,.8,.2,1)}
+.yr-slide.past{transform:scale(.96)}
+
+/* Two soft shapes drifting behind the text. */
+.yr-blob{position:absolute; z-index:-1; width:70%; aspect-ratio:1; border-radius:50%; filter:blur(40px); opacity:.55;
+  background:radial-gradient(circle at 30% 30%, var(--yr-hi), transparent 65%); pointer-events:none}
+.yr-blob.a{top:-18%; right:-22%; animation:yr-drift 14s ease-in-out infinite alternate}
+.yr-blob.b{bottom:-25%; left:-25%; opacity:.35; animation:yr-drift 18s ease-in-out infinite alternate-reverse}
+@keyframes yr-drift{to{transform:translate(-12%, 10%) scale(1.15)}}
+
+.yr-body{position:relative; display:flex; flex-direction:column; gap:var(--sp-3)}
+
+/* Type: a kicker, then something very big. */
+.yr-kicker{font:600 var(--fs-sm)/1.3 var(--ui); letter-spacing:.14em; text-transform:uppercase; opacity:.85}
+.yr-mega{font:700 clamp(5rem, 26vmin, 11rem)/.9 var(--heading); letter-spacing:-.04em; margin:var(--sp-2) 0}
+.yr-giant{font:700 clamp(3.2rem, 15vmin, 6.5rem)/.95 var(--ui); letter-spacing:-.04em; font-variant-numeric:tabular-nums;
+  color:var(--yr-hi); text-shadow:0 2px 30px rgba(0,0,0,.12); overflow-wrap:anywhere}
+.yr-unit{font:600 var(--fs-2xl)/1.1 var(--ui); margin-top:calc(-1 * var(--sp-2))}
+.yr-title{font:700 clamp(1.9rem, 7vmin, 3rem)/1.05 var(--heading); letter-spacing:-.02em; overflow-wrap:anywhere}
+.yr-lead{font:500 var(--fs-xl)/1.4 var(--ui)}
+.yr-sub{font:400 var(--fs-lg)/1.5 var(--ui); opacity:.88}
+.yr-hint{font:500 var(--fs-md)/1.4 var(--ui); opacity:.7; margin-top:var(--sp-5)}
+.yr-emoji{font-size:clamp(4rem, 18vmin, 7rem); line-height:1}
+.yr-chip{align-self:flex-start; padding:var(--sp-1) var(--sp-3); border-radius:999px; background:rgba(0,0,0,.18);
+  font:600 var(--fs-md)/1.6 var(--ui)}
+.yr-theme-flame .yr-chip, .yr-theme-sun .yr-chip, .yr-theme-mint .yr-chip, .yr-theme-peach .yr-chip{background:rgba(255,255,255,.35)}
+
+/* Elements arrive one after another when their slide appears. */
+.yr-slide.on .yr-rise, .yr-slide.on .yr-giant, .yr-slide.on .yr-unit, .yr-slide.on .yr-kicker{animation:yr-rise .7s cubic-bezier(.2,.8,.2,1) both}
+.yr-slide.on .yr-kicker{animation-delay:.05s}
+.yr-slide.on .yr-giant, .yr-slide.on .yr-mega{animation-delay:.15s}
+.yr-slide.on .yr-unit{animation-delay:.3s}
+.yr-slide.on .yr-rise:nth-child(3){animation-delay:.4s}
+.yr-slide.on .yr-rise:nth-child(4){animation-delay:.55s}
+.yr-slide.on .yr-rise:nth-child(n+5){animation-delay:.7s}
+.yr-slide.on .yr-pop{animation:yr-pop .8s cubic-bezier(.3,1.6,.5,1) .1s both}
+@keyframes yr-rise{from{opacity:0; transform:translateY(18px)}to{opacity:1; transform:none}}
+@keyframes yr-pop{from{opacity:0; transform:scale(.3) rotate(-20deg)}to{opacity:1; transform:none}}
+
+/* Progress: one segment per slide. --done is the part already shown; .run fills the rest. */
+.yr-progress{position:absolute; z-index:3; top:var(--sp-3); left:var(--sp-3); right:var(--sp-3); display:flex; gap:var(--sp-1)}
+.yr-progress span{flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.3); overflow:hidden}
+.yr-progress i{display:block; height:100%; width:100%; background:#fff; transform-origin:left;
+  transform:scaleX(var(--done, 0))}
+.yr-progress i.run{animation:yr-fill var(--left, 7s) linear forwards}
+@keyframes yr-fill{from{transform:scaleX(var(--done, 0))}to{transform:scaleX(1)}}
+.yr-at-flame .yr-progress span, .yr-at-sun .yr-progress span, .yr-at-mint .yr-progress span, .yr-at-peach .yr-progress span{background:rgba(0,0,0,.18)}
+.yr-at-flame .yr-progress i, .yr-at-sun .yr-progress i, .yr-at-mint .yr-progress i, .yr-at-peach .yr-progress i{background:var(--yr-ink)}
+
+.yr-top{position:absolute; z-index:4; top:calc(var(--sp-3) + 10px); right:var(--sp-3); display:flex; gap:var(--sp-1)}
+.yr-icon{width:34px; height:34px; border:0; border-radius:50%; background:rgba(0,0,0,.22); color:#fff; cursor:pointer;
+  font:600 var(--fs-md)/1 var(--ui)}
+.yr-icon:hover{background:rgba(0,0,0,.38)}
+
+/* Tapping the left third of the card goes back, the rest goes on (year-review.js wire()). */
+.yr-stage{cursor:pointer}
+.yr-stage:focus-visible{outline:none; box-shadow:0 0 0 3px #fff, 0 30px 90px rgba(0,0,0,.45)}
+.yr-live{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+
+/* The year, one dot a day. */
+.yr-dots{display:grid; grid-template-columns:repeat(26, 1fr); gap:3px; margin:var(--sp-3) 0}
+.yr-dots i{aspect-ratio:1; border-radius:50%; background:currentColor; opacity:.16}
+.yr-dots i.on{opacity:1; background:var(--yr-hi); box-shadow:0 0 6px var(--yr-hi)}
+.yr-theme-mint .yr-dots i.on{background:var(--yr-ink); box-shadow:none}
+.yr-dots i.later{opacity:.06}
+.yr-slide.on .yr-dots i.on{animation:yr-rise .5s ease both}
+
+/* Twelve months. */
+.yr-bars{display:flex; align-items:flex-end; gap:var(--sp-1); height:min(30vh, 260px); margin-top:var(--sp-4)}
+.yr-bar{flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:var(--sp-1)}
+.yr-bar-fill{width:100%; height:var(--h, 0%); border-radius:var(--r) var(--r) 2px 2px; background:rgba(255,255,255,.4);
+  transition:height .9s cubic-bezier(.2,.8,.2,1) var(--delay, 0ms)}
+.yr-bar.peak .yr-bar-fill{background:var(--yr-hi); box-shadow:0 0 18px var(--yr-hi)}
+.yr-bar-lbl{font:600 var(--fs-xs)/1 var(--ui); opacity:.8}
+
+/* A 24-hour clock: one ray per hour, as long as that hour was busy. */
+.yr-clock{position:relative; width:min(62%, 260px); aspect-ratio:1; margin:var(--sp-3) auto; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,255,255,.1) 0 34%, transparent 35%)}
+.yr-tick{position:absolute; left:50%; top:50%; width:5px; height:50%; margin-left:-2.5px; transform-origin:top center;
+  transform:rotate(calc(var(--angle, 0deg) + 180deg))}
+.yr-tick::after{content:''; position:absolute; left:0; right:0; top:36%; height:calc(var(--len, 0%) * .64); min-height:3px;
+  border-radius:3px; background:rgba(255,255,255,.45); transition:height .9s cubic-bezier(.2,.8,.2,1)}
+.yr-tick.peak::after{background:var(--yr-hi); box-shadow:0 0 12px var(--yr-hi)}
+.yr-clock-face{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font:700 var(--fs-2xl)/1 var(--ui); color:var(--yr-hi)}
+
+/* Ranked lists. */
+.yr-rank{list-style:none; margin:var(--sp-4) 0 0; padding:0; display:flex; flex-direction:column; gap:var(--sp-2)}
+.yr-rank-row{display:flex; align-items:baseline; gap:var(--sp-3); padding:var(--sp-2) var(--sp-3); border-radius:var(--r);
+  background:rgba(0,0,0,.16)}
+.yr-rank-row:first-child{background:rgba(255,255,255,.22)}
+.yr-slide.on .yr-rank-row{animation:yr-rise .55s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(.45s + var(--i, 0) * 110ms)}
+.yr-rank-n{font:700 var(--fs-xl)/1 var(--ui); color:var(--yr-hi); min-width:1.2em}
+.yr-rank-name{flex:1; font:600 var(--fs-lg)/1.3 var(--ui); overflow-wrap:anywhere}
+.yr-rank-val{font:500 var(--fs-sm)/1.3 var(--ui); opacity:.85; white-space:nowrap}
+
+.yr-tags{display:flex; flex-wrap:wrap; gap:var(--sp-2)}
+.yr-tag{padding:var(--sp-1) var(--sp-3); border-radius:999px; background:rgba(255,255,255,.35); font:600 var(--fs-md)/1.5 var(--ui)}
+
+.yr-badges{display:grid; grid-template-columns:repeat(2, 1fr); gap:var(--sp-2); margin-top:var(--sp-3)}
+.yr-badge{display:flex; align-items:center; gap:var(--sp-2); padding:var(--sp-2) var(--sp-3); border-radius:var(--r);
+  background:rgba(0,0,0,.18)}
+.yr-slide.on .yr-badge{animation:yr-pop .6s cubic-bezier(.3,1.6,.5,1) both; animation-delay:calc(.35s + var(--i, 0) * 90ms)}
+.yr-badge-icon{font-size:var(--fs-2xl)}
+.yr-badge-name{font:600 var(--fs-sm)/1.25 var(--ui)}
+
+/* Intro year picker, summary grid and its buttons. */
+.yr-years{display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-top:var(--sp-6)}
+.yr-year{padding:var(--sp-1) var(--sp-3); border:1px solid rgba(255,255,255,.4); border-radius:999px; background:none;
+  color:inherit; font:600 var(--fs-md)/1.6 var(--ui); cursor:pointer}
+.yr-year.on{background:var(--yr-hi); border-color:var(--yr-hi); color:var(--yr-a)}
+.yr-grid{display:grid; grid-template-columns:repeat(2, 1fr); gap:var(--sp-2); margin:var(--sp-4) 0 0}
+.yr-cell{padding:var(--sp-3); border-radius:var(--r); background:rgba(255,255,255,.09)}
+.yr-slide.on .yr-cell{animation:yr-rise .5s ease both; animation-delay:calc(.3s + var(--i, 0) * 70ms)}
+.yr-cell dt{font:600 var(--fs-xs)/1.3 var(--ui); letter-spacing:.1em; text-transform:uppercase; opacity:.7}
+.yr-cell dd{margin:var(--sp-1) 0 0; font:700 var(--fs-xl)/1.2 var(--ui); color:var(--yr-hi); overflow-wrap:anywhere}
+.yr-actions{display:flex; gap:var(--sp-2); flex-wrap:wrap; margin-top:var(--sp-5)}
+.yr-btn{height:38px; padding:0 var(--sp-4); border:0; border-radius:999px; background:var(--yr-hi); color:var(--yr-a);
+  font:600 var(--fs-md)/1 var(--ui); cursor:pointer}
+.yr-btn + .yr-btn{background:rgba(255,255,255,.14); color:var(--yr-ink)}
+.yr-link{align-self:flex-start; border:0; background:none; padding:0; color:inherit; font:600 var(--fs-lg)/1.4 var(--ui);
+  text-decoration:underline; text-underline-offset:4px; cursor:pointer}
+
+@media (prefers-reduced-motion: reduce){
+  .yr-overlay, .yr-blob, .yr-slide.on *, .yr-progress i.run{animation:none !important}
+  .yr-slide, .yr-slide.on, .yr-overlay, .yr-bar-fill, .yr-tick::after{transition:none}
+  .yr-slide, .yr-slide.past{transform:none}
+}

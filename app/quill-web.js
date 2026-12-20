@@ -3439,6 +3439,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         exportPrint: (args) => ipcRenderer2.invoke("export-print", args),
         getStats: () => ipcRenderer2.invoke("get-stats"),
         getFunFacts: () => ipcRenderer2.invoke("get-fun-facts"),
+        getYearReview: (year) => ipcRenderer2.invoke("get-year-review", year),
         saveStats: (args) => ipcRenderer2.invoke("save-stats", args),
         setDailyGoal: (args) => ipcRenderer2.invoke("set-daily-goal", args),
         getAchievements: () => ipcRenderer2.invoke("get-achievements"),
@@ -6271,6 +6272,437 @@ ${raw}` : raw;
           };
         }
         return { compute, monthLabel, shiftMonth, daysInMonth };
+      });
+    }
+  });
+
+  // year-review.js
+  var require_year_review = __commonJS({
+    "year-review.js"(exports, module) {
+      (function(root2, factory) {
+        const api = factory();
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillYearReview = api;
+      })(typeof self !== "undefined" ? self : globalThis, function() {
+        const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const WORDS_PER_PAGE = 250;
+        const TOP = 5;
+        const BOOKS = [
+          { title: "A Christmas Carol", words: 28500 },
+          { title: "The Great Gatsby", words: 47e3 },
+          { title: "Frankenstein", words: 75e3 },
+          { title: "The Hobbit", words: 95e3 },
+          { title: "Pride and Prejudice", words: 122e3 },
+          { title: "Dracula", words: 16e4 },
+          { title: "Moby-Dick", words: 206e3 },
+          { title: "War and Peace", words: 587e3 }
+        ];
+        const CLOCK = [
+          { id: "night", hours: [21, 22, 23, 0, 1, 2, 3, 4], name: "Night Owl", adjective: "Midnight", span: "between 9pm and 5am" },
+          { id: "evening", hours: [17, 18, 19, 20], name: "Evening Writer", adjective: "Twilight", span: "between 5pm and 9pm" },
+          { id: "afternoon", hours: [12, 13, 14, 15, 16], name: "Afternoon Writer", adjective: "Daylight", span: "between noon and 5pm" },
+          { id: "morning", hours: [5, 6, 7, 8, 9, 10, 11], name: "Early Bird", adjective: "Dawn", span: "before noon" }
+        ];
+        const STOPWORDS = new Set(`
+    a about above after again against all almost also am an and any are aren't around as at away back be
+    because been before being below between both but by came can can't cannot come could couldn't did didn't
+    do does doesn't doing don't down during each even ever every few for from further get gets getting go
+    goes going gone got had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers
+    herself him himself his how how's i i'd i'll i'm i've if in into is isn't it it's its itself just know
+    let let's like little made make many may me might more most much must mustn't my myself never no nor not
+    nothing now of off oh ok okay on once one only onto or other ought our ours ourselves out over own really
+    right said same say says see seemed seems shan't she she'd she'll she's should shouldn't since so some
+    something still such than that that's the their theirs them themselves then there there's these they
+    they'd they'll they're they've thing things think this those though through thought to too took toward
+    towards two under until up upon us very want was wasn't way we we'd we'll we're we've well went were
+    weren't what what's when when's where where's whether which while who who's whom why why's will with
+    without won't would wouldn't yeah yes yet you you'd you'll you're you've your yours yourself yourselves
+    look looked looking back felt feel feels told tell asked ask turned turn eyes head hand hands face
+    another enough again maybe around behind across against along already always among anything anyone
+    else everything everyone first last long new next own three time times today tomorrow yesterday day
+    days year years week weeks put take takes taking keep kept give gave given find found seem seemed
+    mr mrs ms dr st
+  `.trim().split(/\s+/));
+        const TOKEN = /[\p{L}]+(?:['’][\p{L}]+)*/gu;
+        const pad = (n) => String(n).padStart(2, "0");
+        const isDay = (key) => /^\d{4}-\d{2}-\d{2}$/.test(String(key));
+        const num2 = (value) => Math.max(0, Number(value) || 0);
+        const dayOf = (value) => {
+          const key = String(value || "").slice(0, 10);
+          return isDay(key) ? key : "";
+        };
+        function toUTC(key) {
+          const [y, m, d] = key.split("-").map(Number);
+          return new Date(Date.UTC(y, m - 1, d));
+        }
+        function fromUTC(date) {
+          return `${String(date.getUTCFullYear()).padStart(4, "0")}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+        }
+        const addDays = (key, amount) => {
+          const d = toUTC(key);
+          d.setUTCDate(d.getUTCDate() + amount);
+          return fromUTC(d);
+        };
+        const daysBetween = (from, to) => Math.round((toUTC(to) - toUTC(from)) / 864e5) + 1;
+        const change = (now, before) => before > 0 ? Math.round((now - before) / before * 100) : null;
+        function years(stats = {}, journalDates = []) {
+          const found = /* @__PURE__ */ new Set();
+          const add = (key) => {
+            if (isDay(key)) found.add(Number(key.slice(0, 4)));
+          };
+          const s = stats && typeof stats === "object" ? stats : {};
+          for (const [key, n] of Object.entries(s.wordsAddedByDay || {})) if (num2(n)) add(key);
+          for (const [key, n] of Object.entries(s.wordsCutByDay || {})) if (num2(n)) add(key);
+          for (const key of Array.isArray(s.writeDays) ? s.writeDays : []) add(key);
+          for (const project of Object.values(s.projectProgress || {})) {
+            for (const [key, n] of Object.entries(project?.timeSecondsByDay || {})) if (num2(n) >= 60) add(key);
+          }
+          for (const date of journalDates || []) add(dayOf(date));
+          return [...found].sort((a, b) => b - a);
+        }
+        function longestRun(days) {
+          let best = null, start7 = "", previous = "", run2 = 0;
+          for (const day of days) {
+            if (previous && addDays(previous, 1) === day) run2++;
+            else {
+              run2 = 1;
+              start7 = day;
+            }
+            if (!best || run2 > best.days) best = { days: run2, from: start7, to: day };
+            previous = day;
+          }
+          return best;
+        }
+        function asBooks(words2) {
+          const book = BOOKS.filter((b) => words2 >= b.words).pop();
+          if (!book) return null;
+          return { title: book.title, words: book.words, times: Math.floor(words2 / book.words * 10) / 10 };
+        }
+        function tally(map, key, n = 1) {
+          map.set(key, (map.get(key) || 0) + n);
+        }
+        const ranked = (map, limit = TOP) => [...map.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, limit);
+        function casedWord(word, casing) {
+          const forms = casing.get(word);
+          return forms ? ranked(forms, 1)[0][0] : word;
+        }
+        function countMentions(text, terms) {
+          const escaped = [...terms].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
+          if (!escaped.length) return 0;
+          const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${escaped.join("|")})(?![\\p{L}\\p{N}])`, "gu");
+          return (String(text).match(pattern) || []).length;
+        }
+        const HONORIFICS = /^(madame|madam|mme|lady|lord|sir|dame|detective|det|captain|capt|dr|doctor|mr|mrs|ms|miss|agent|officer|sergeant|sgt|professor|prof|father|mother|sister|brother|king|queen|prince|princess)\.?$/i;
+        function characterTerms(name2) {
+          const words2 = String(name2 || "").trim().split(/\s+/).filter(Boolean);
+          if (!words2.length) return null;
+          if (/^(the|a|an)$/i.test(words2[0])) return words2.length > 1 ? { name: words2.join(" "), terms: [words2.join(" ")] } : null;
+          while (words2.length > 1 && HONORIFICS.test(words2[0])) words2.shift();
+          const first = words2[0];
+          if (first.length < 3) return null;
+          const terms = /* @__PURE__ */ new Set([first]);
+          const last = words2.length > 1 ? words2[words2.length - 1].replace(/[.,]+$/, "") : "";
+          if (last && last.length >= 3 && new RegExp("^\\p{Lu}", "u").test(last)) {
+            terms.add(`${first} ${last}`);
+            terms.add(last);
+          }
+          return { name: String(name2).trim(), first, terms: [...terms] };
+        }
+        function compute({ stats = {}, year, today, novels = [], journals = [] } = {}) {
+          const todayKey = dayOf(today);
+          const y = Number(year);
+          if (!todayKey || !Number.isInteger(y) || y < 1e3 || y > 9999) return null;
+          const s = stats && typeof stats === "object" ? stats : {};
+          const yearKey = String(y).padStart(4, "0");
+          const from = `${yearKey}-01-01`;
+          const yearEnd = `${yearKey}-12-31`;
+          if (from > todayKey) return null;
+          const to = yearEnd < todayKey ? yearEnd : todayKey;
+          const partial = to !== yearEnd;
+          const inYear = (key) => isDay(key) && key >= from && key <= to;
+          const daysElapsed = daysBetween(from, to);
+          const days = {};
+          const at = (key) => days[key] || (days[key] = { added: 0, cut: 0, focus: 0, journal: 0, entries: 0, wrote: false, goal: false });
+          for (const [key, n] of Object.entries(s.wordsAddedByDay || {})) if (inYear(key)) at(key).added = num2(n);
+          for (const [key, n] of Object.entries(s.wordsCutByDay || {})) if (inYear(key)) at(key).cut = num2(n);
+          for (const key of Array.isArray(s.writeDays) ? s.writeDays : []) if (inYear(key)) at(key).wrote = true;
+          for (const key of Array.isArray(s.goalMetDays) ? s.goalMetDays : []) if (inYear(key)) at(key).goal = true;
+          const focusByProject = /* @__PURE__ */ new Map();
+          for (const project of Object.values(s.projectProgress || {})) {
+            let seconds = 0;
+            for (const [key, n] of Object.entries(project?.timeSecondsByDay || {})) {
+              if (!inYear(key)) continue;
+              at(key).focus += num2(n);
+              seconds += num2(n);
+            }
+            if (project?.id && seconds) focusByProject.set(project.id, seconds);
+          }
+          const journalEntries = [];
+          for (const journal2 of journals || []) {
+            for (const entry of journal2?.entries || []) {
+              const day = dayOf(entry?.date);
+              if (!inYear(day)) continue;
+              journalEntries.push({ ...entry, day, journal: journal2.title || "" });
+              const slot = at(day);
+              slot.journal += num2(entry.wordCount);
+              slot.entries++;
+            }
+          }
+          let net = 0, cut = 0, focusSeconds = 0, goalDays = 0, journalWords = 0;
+          const writingDays = [];
+          const monthly = MONTHS.map((name2, i2) => ({ key: `${yearKey}-${pad(i2 + 1)}`, label: name2, short: name2.slice(0, 3), written: 0, novel: 0, journal: 0, writingDays: 0, focusSeconds: 0 }));
+          const weekdays = WEEKDAYS.map(() => ({ words: 0, days: 0 }));
+          let bestDay = null;
+          for (const key of Object.keys(days).sort()) {
+            const day = days[key];
+            const novelWords = day.added + day.cut;
+            const written2 = novelWords + day.journal;
+            const active = day.wrote || novelWords > 0 || day.entries > 0;
+            net += day.added;
+            cut += day.cut;
+            focusSeconds += day.focus;
+            journalWords += day.journal;
+            if (day.goal) goalDays++;
+            const month = monthly[Number(key.slice(5, 7)) - 1];
+            month.written += written2;
+            month.novel += novelWords;
+            month.journal += day.journal;
+            month.focusSeconds += day.focus;
+            if (active) {
+              writingDays.push(key);
+              month.writingDays++;
+              const slot = weekdays[toUTC(key).getUTCDay()];
+              slot.words += written2;
+              slot.days++;
+            }
+            if (written2 > 0 && (!bestDay || written2 > bestDay.words)) bestDay = { date: key, words: written2, novel: novelWords, journal: day.journal };
+          }
+          const novelWritten = net + cut;
+          const written = novelWritten + journalWords;
+          const lastFrom = `${String(y - 1).padStart(4, "0")}-01-01`;
+          const lastTo = `${String(y - 1).padStart(4, "0")}${to.slice(4)}`.replace(/-02-29$/, "-02-28");
+          const inLast = (key) => isDay(key) && key >= lastFrom && key <= lastTo;
+          let lastYearWritten = 0;
+          for (const [key, n] of Object.entries(s.wordsAddedByDay || {})) if (inLast(key)) lastYearWritten += num2(n);
+          for (const [key, n] of Object.entries(s.wordsCutByDay || {})) if (inLast(key)) lastYearWritten += num2(n);
+          for (const journal2 of journals || []) {
+            for (const entry of journal2?.entries || []) if (inLast(dayOf(entry?.date))) lastYearWritten += num2(entry.wordCount);
+          }
+          const streak = longestRun(writingDays);
+          const peakMonth = monthly.reduce((top, m) => m.written > (top?.written || 0) ? m : top, null);
+          const weekdayRanks = weekdays.map((slot, i2) => ({ day: WEEKDAYS[i2], days: slot.days, avg: slot.days ? Math.round(slot.words / slot.days) : 0 })).filter((slot) => slot.days >= 2).sort((a, b) => b.avg - a.avg);
+          const bestWeekday = writingDays.length >= 10 && weekdayRanks[0]?.avg > 0 ? weekdayRanks[0] : null;
+          const hours = Array(24).fill(0);
+          for (const [key, byHour] of Object.entries(s.writingHoursByDay || {})) {
+            if (!inYear(key)) continue;
+            for (const [h, n] of Object.entries(byHour || {})) if (hours[h] !== void 0) hours[h] += num2(n);
+          }
+          let clockAllTime = false;
+          if (hours.reduce((a, b) => a + b, 0) < 20 && written > 0) {
+            const allTime = Array(24).fill(0);
+            for (const [h, n] of Object.entries(s.writingHours || {})) if (allTime[h] !== void 0) allTime[h] += num2(n);
+            if (allTime.reduce((a, b) => a + b, 0) >= 20) {
+              allTime.forEach((n, h) => {
+                hours[h] = n;
+              });
+              clockAllTime = true;
+            }
+          }
+          const saves = hours.reduce((a, b) => a + b, 0);
+          let clock = null;
+          if (saves >= 20) {
+            const share = CLOCK.map((c) => ({ ...c, n: c.hours.reduce((a, h) => a + hours[h], 0) })).sort((a, b) => b.n - a.n)[0];
+            const peakHour = hours.indexOf(Math.max(...hours));
+            clock = {
+              id: share.id,
+              name: share.name,
+              adjective: share.adjective,
+              span: share.span,
+              share: Math.round(share.n / saves * 100),
+              peakHour,
+              hours,
+              allTime: clockAllTime
+            };
+          }
+          const novelRows = [];
+          let topScene = null;
+          const wordCounts = /* @__PURE__ */ new Map(), casing = /* @__PURE__ */ new Map();
+          const characterCounts = /* @__PURE__ */ new Map();
+          let dialogue = 0, proseWords = 0;
+          const readProse = (text) => {
+            for (const paragraph of String(text || "").split(/\n+/)) {
+              for (const m of paragraph.matchAll(/“([^”]*)(”|$)/g)) dialogue += (m[1].match(TOKEN) || []).length;
+              for (const m of paragraph.matchAll(/"([^"]*)("|$)/g)) dialogue += (m[1].match(TOKEN) || []).length;
+            }
+            for (const clause of String(text || "").split(/[.!?…;:—–"“”()[\]\n]+/)) {
+              const tokens = clause.match(TOKEN) || [];
+              proseWords += tokens.length;
+              tokens.forEach((token, i2) => {
+                const form = token.replace(/’/g, "'");
+                const lower = form.toLowerCase();
+                if (lower.length < 3 || STOPWORDS.has(lower) || /'(s|d|ll|re|ve|t|m)$/.test(lower)) return;
+                tally(wordCounts, lower);
+                if (i2 > 0) {
+                  const forms = casing.get(lower) || /* @__PURE__ */ new Map();
+                  tally(forms, form);
+                  casing.set(lower, forms);
+                }
+              });
+            }
+          };
+          const nameTerms = /* @__PURE__ */ new Map();
+          for (const novel of novels || []) {
+            const scenes = (novel?.scenes || []).map((scene) => ({ ...scene, days: (scene.editDays || []).filter(inYear).length }));
+            const touched = scenes.filter((scene) => scene.days > 0 || scene.touched);
+            const seconds = focusByProject.get(novel.id) || 0;
+            const editDays = new Set(scenes.flatMap((scene) => (scene.editDays || []).filter(inYear)));
+            if (seconds >= 60 || touched.length) {
+              novelRows.push({
+                id: novel.id || "",
+                title: novel.title || "Untitled",
+                color: novel.color || "",
+                path: novel.path || "",
+                focusSeconds: seconds,
+                scenesTouched: touched.length,
+                editDays: editDays.size
+              });
+            }
+            for (const scene of scenes) {
+              if (scene.days >= 2 && (!topScene || scene.days > topScene.days)) {
+                topScene = { path: scene.path, title: scene.title || "Untitled", novel: novel.title || "", days: scene.days };
+              }
+            }
+            const people = (novel?.characters || []).map(characterTerms).filter(Boolean);
+            for (const person of people) for (const term of person.terms) nameTerms.set(term.toLowerCase(), true);
+            const text = touched.map((scene) => scene.text || "").join("\n");
+            readProse(text);
+            for (const person of people) {
+              const n = countMentions(text, person.terms);
+              if (n) tally(characterCounts, person.name, n);
+            }
+          }
+          for (const entry of journalEntries) readProse(entry.text || "");
+          novelRows.sort((a, b) => b.focusSeconds - a.focusSeconds || b.editDays - a.editDays || b.scenesTouched - a.scenesTouched);
+          const topWords = [];
+          for (const [word, n] of ranked(wordCounts, wordCounts.size)) {
+            if (n < 3) break;
+            if (nameTerms.has(word)) continue;
+            const form = casedWord(word, casing);
+            if (new RegExp("^\\p{Lu}", "u").test(form) && casing.get(word)?.size === 1) continue;
+            topWords.push({ word: form.replace(/'/g, "\u2019"), count: n });
+            if (topWords.length === TOP) break;
+          }
+          const topCharacters = ranked(characterCounts).filter(([, n]) => n >= 3).map(([name2, count]) => ({ name: name2, count }));
+          let journal = null;
+          if (journalEntries.length) {
+            const moods = /* @__PURE__ */ new Map(), tags = /* @__PURE__ */ new Map();
+            let longest = null;
+            for (const entry of journalEntries) {
+              const mood = String(entry.mood || "").trim();
+              if (mood) tally(moods, mood);
+              for (const tag of Array.isArray(entry.tags) ? entry.tags : []) if (String(tag || "").trim()) tally(tags, String(tag).trim());
+              if (num2(entry.wordCount) && (!longest || num2(entry.wordCount) > longest.words)) {
+                longest = { path: entry.path || "", title: entry.title || "Untitled", words: num2(entry.wordCount), date: entry.day };
+              }
+            }
+            const entryDays = [...new Set(journalEntries.map((entry) => entry.day))].sort();
+            journal = {
+              entries: journalEntries.length,
+              words: journalWords,
+              days: entryDays.length,
+              longestStreak: longestRun(entryDays),
+              moods: ranked(moods).map(([mood, count]) => ({ mood, count })),
+              tags: ranked(tags).map(([tag, count]) => ({ tag, count })),
+              longest
+            };
+          }
+          const achievements = Object.entries(s.achievements || {}).filter(([, got]) => inYear(dayOf(got?.date))).map(([id, got]) => ({ id, date: dayOf(got.date) })).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+          const totals = {
+            written,
+            novelWritten,
+            net,
+            cut,
+            journalWords,
+            writingDays: writingDays.length,
+            daysElapsed,
+            consistency: daysElapsed ? writingDays.length / daysElapsed : 0,
+            goalDays,
+            focusSeconds,
+            avgPerWritingDay: writingDays.length ? Math.round(written / writingDays.length) : 0,
+            pages: Math.round(written / WORDS_PER_PAGE),
+            books: asBooks(written),
+            cutShare: novelWritten ? Math.round(cut / novelWritten * 100) : 0,
+            wordsPerHour: focusSeconds >= 3600 ? Math.round(novelWritten / (focusSeconds / 3600)) : 0
+          };
+          const review = {
+            year: y,
+            from,
+            to,
+            partial,
+            today: todayKey,
+            hasData: written > 0 || writingDays.length > 0 || focusSeconds >= 60,
+            totals,
+            vsLastYear: lastYearWritten > 0 ? { written: lastYearWritten, change: change(written, lastYearWritten), toDate: partial } : null,
+            streak: streak && streak.days >= 2 ? streak : null,
+            calendar: writingDays,
+            months: monthly,
+            bestMonth: peakMonth && peakMonth.written > 0 ? { key: peakMonth.key, label: peakMonth.label, written: peakMonth.written, writingDays: peakMonth.writingDays } : null,
+            bestDay,
+            bestWeekday,
+            firstDay: writingDays[0] || "",
+            clock,
+            novels: novelRows.slice(0, TOP),
+            novelCount: novelRows.length,
+            topScene,
+            topWords,
+            topCharacters,
+            dialogueShare: proseWords >= 1e3 && dialogue > 0 ? Math.round(dialogue / proseWords * 100) : null,
+            journal,
+            achievements
+          };
+          review.persona = persona(review);
+          return review;
+        }
+        function persona(review) {
+          const t = review.totals;
+          if (!review.hasData) return null;
+          const adjective = review.clock?.adjective || "";
+          let noun, blurb, icon;
+          if (t.cut >= 1e3 && t.cutShare >= 35) {
+            noun = "Sculptor";
+            icon = "\u{1F5FF}";
+            blurb = `You carved as hard as you wrote: ${t.cutShare}% of your novel words this year were cuts.`;
+          } else if (review.streak && review.streak.days >= 14) {
+            noun = "Marathoner";
+            icon = "\u{1F3C3}";
+            blurb = `You kept going ${review.streak.days} days in a row. Stamina is a craft too.`;
+          } else if (review.bestDay && review.bestDay.words >= 1500 && t.writingDays >= 3 && review.bestDay.words >= 4 * (t.written - review.bestDay.words) / (t.writingDays - 1)) {
+            const usual = Math.max(1, (t.written - review.bestDay.words) / (t.writingDays - 1));
+            noun = "Firestarter";
+            icon = "\u{1F525}";
+            blurb = `You write in blazes: your biggest day was ${Math.round(review.bestDay.words / usual)}\xD7 your usual.`;
+          } else if (t.journalWords > t.novelWritten && review.journal) {
+            noun = "Diarist";
+            icon = "\u{1F4D4}";
+            blurb = `Most of your words this year went into your journal: ${review.journal.entries} entries and counting.`;
+          } else if (t.consistency >= 0.4) {
+            noun = "Metronome";
+            icon = "\u{1F3BC}";
+            blurb = `You showed up on ${Math.round(t.consistency * 100)}% of the days. Steady wins.`;
+          } else {
+            noun = "Dreamer";
+            icon = "\u{1F4AD}";
+            blurb = "You wrote when the story called. Every one of those days counted.";
+          }
+          return { title: `The ${adjective ? adjective + " " : ""}${noun}`, noun, adjective, blurb, icon };
+        }
+        function hourLabel(hour) {
+          if (hour === 0) return "midnight";
+          if (hour === 12) return "noon";
+          return hour < 12 ? `${hour}am` : `${hour - 12}pm`;
+        }
+        return { compute, years, persona, hourLabel, asBooks, longestRun, characterTerms, MONTHS, WEEKDAYS, BOOKS };
       });
     }
   });
@@ -12415,6 +12847,7 @@ ${line}`;
       var FunFacts = require_funfacts();
       var JournalStats = require_journal_stats();
       var MonthlyStats = require_monthly_stats();
+      var YearReview = require_year_review();
       var Agendas = require_agendas();
       var Structure = require_structure();
       var CaseKit = require_case();
@@ -15580,6 +16013,18 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           statsError
         };
       });
+      function sceneFactLabel(rel) {
+        try {
+          const full = inRoot(rel);
+          if (!safeChildStat(full)?.isFile()) return "";
+          const title = String(parseFM(fs.readFileSync(full, "utf8")).meta.title || "").trim() || path5.basename(full, ".md");
+          if (readMeta(path5.dirname(full)).project_id) return title;
+          const chapter = path5.basename(path5.dirname(full)).split(/\s+[-–—]\s+/)[0];
+          return `${chapter} \u203A ${title}`;
+        } catch {
+          return "";
+        }
+      }
       ipcMain2.handle("get-fun-facts", () => {
         let stats;
         try {
@@ -15587,18 +16032,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         } catch {
           stats = {};
         }
-        const sceneLabel = (rel) => {
-          try {
-            const full = inRoot(rel);
-            if (!safeChildStat(full)?.isFile()) return "";
-            const title = String(parseFM(fs.readFileSync(full, "utf8")).meta.title || "").trim() || path5.basename(full, ".md");
-            if (readMeta(path5.dirname(full)).project_id) return title;
-            const chapter = path5.basename(path5.dirname(full)).split(/\s+[-–—]\s+/)[0];
-            return `${chapter} \u203A ${title}`;
-          } catch {
-            return "";
-          }
-        };
+        const sceneLabel = sceneFactLabel;
         const today = localDateKey();
         const census = manuscriptProjectCensus();
         const timeById = (id) => Number(stats.projectProgress?.[id]?.totalTimeSeconds) || 0;
@@ -15637,6 +16071,95 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
             ...whole ? FunFacts.novelFacts(whole, { today, recent: true }) : []
           ]
         };
+      });
+      ipcMain2.handle("get-year-review", (_, requested) => {
+        let stats, statsError = "";
+        try {
+          stats = readStats();
+        } catch (error) {
+          stats = {};
+          statsError = error.message;
+        }
+        const today = localDateKey();
+        const thisYear = Number(today.slice(0, 4));
+        const year = Number.isInteger(Number(requested)) && Number(requested) > 0 ? Number(requested) : thisYear;
+        const yearKey = String(year);
+        const inYear = (day) => typeof day === "string" && day.slice(0, 4) === yearKey;
+        const journals = [];
+        const journalDates = [];
+        let roots = [];
+        try {
+          roots = sortedDirEntries(ROOT);
+        } catch {
+        }
+        for (const name2 of roots) {
+          if (name2.startsWith(".")) continue;
+          const dir = path5.join(ROOT, name2);
+          if (!safeChildStat(dir)?.isDirectory()) continue;
+          const meta2 = readMeta(dir);
+          if (meta2.folder_type !== "journal") continue;
+          const entries = [];
+          for (const entry of journalEntries(dir, name2)) {
+            journalDates.push(entry.date);
+            if (!inYear(String(entry.date || "").slice(0, 10))) continue;
+            let text = "";
+            try {
+              text = proseText(parseFM(fs.readFileSync(inRoot(entry.path), "utf8")).body);
+            } catch {
+            }
+            const { preview, ...rest } = entry;
+            entries.push({ ...rest, text });
+          }
+          journals.push({ title: meta2.folder_title || name2, path: name2, entries });
+        }
+        const novels = [];
+        for (const project of manuscriptProjectCensus().projects) {
+          const scenes = [];
+          for (const { path: rel, words: words2 } of project.sceneActivity) {
+            if (!words2) continue;
+            const editDays = Array.isArray(stats.sceneEditDays?.[rel]) ? stats.sceneEditDays[rel] : [];
+            let touched = false;
+            if (!editDays.length) {
+              try {
+                touched = localDateKey(safeChildStat(inRoot(rel)).mtime).slice(0, 4) === yearKey;
+              } catch {
+              }
+            }
+            if (!touched && !editDays.some(inYear)) continue;
+            try {
+              const parsed = parseFM(fs.readFileSync(inRoot(rel), "utf8"));
+              scenes.push({
+                path: rel,
+                title: sceneFactLabel(rel) || parsed.meta.title || path5.basename(rel, ".md"),
+                text: proseText(parsed.body),
+                editDays,
+                touched
+              });
+            } catch {
+            }
+          }
+          let characters = readMeta(inRoot(project.path)).characters;
+          if (typeof characters === "string") {
+            try {
+              characters = JSON.parse(characters);
+            } catch {
+              characters = [];
+            }
+          }
+          characters = (Array.isArray(characters) ? characters : []).map((c) => String(c?.name || "").trim()).filter(Boolean);
+          novels.push({ id: project.id, title: project.title, color: project.color, path: project.path, characters, scenes });
+        }
+        const review = YearReview.compute({ stats, year, today, novels, journals });
+        if (review) {
+          const catalog = new Map(Achievements.CATALOG.map((badge) => [badge.id, badge]));
+          review.achievements = review.achievements.filter((got) => catalog.has(got.id)).map((got) => {
+            const badge = catalog.get(got.id);
+            return { ...got, icon: badge.icon, name: badge.name, desc: badge.desc, tier: badge.tier };
+          });
+        }
+        const years = YearReview.years(stats, journalDates);
+        if (!years.includes(thisYear)) years.unshift(thisYear);
+        return { ok: Boolean(review), review, years: years.filter((y) => y <= thisYear), statsError };
       });
       function manuscriptOrder(dir) {
         const out = [];
@@ -16089,8 +16612,9 @@ ${tags}`);
         for (const d of Object.keys(stats.sceneDayBaselines)) {
           if (d < cutoffStr) delete stats.sceneDayBaselines[d];
         }
+        const hoursCutoff = localDateKey(addLocalDays(/* @__PURE__ */ new Date(), -400));
         for (const d of Object.keys(stats.writingHoursByDay || {})) {
-          if (d < cutoffStr) delete stats.writingHoursByDay[d];
+          if (d < hoursCutoff) delete stats.writingHoursByDay[d];
         }
         for (const d of Object.keys(stats.censusCutByDay)) {
           if (d < cutoffStr) delete stats.censusCutByDay[d];
@@ -23101,7 +23625,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-19T04:21:53.392Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-20T03:48:27.358Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

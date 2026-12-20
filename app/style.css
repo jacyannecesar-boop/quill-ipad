@@ -4674,6 +4674,7 @@ body.project-workspace #toolbar[data-view="landing"] #read-btn{display:none!impo
 
 /* ── Dashboard history modal ───────────────────────────────── */
 .history-modal { width: 520px; max-width: 90vw; max-height: 82vh; overflow-y: auto; }
+.history-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
 .history-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0 18px; }
 .history-pill { background: var(--surface2); border-radius: var(--r); padding: 10px 14px; }
 .history-pill-lbl { font-size: 11px; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 2px; }

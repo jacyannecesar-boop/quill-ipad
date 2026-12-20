@@ -4052,6 +4052,24 @@ ${fileContext}`
     btn.textContent = `🏆 ${data.badges.filter(b => b.earned).length}/${data.badges.length} achievements →`
   }
 
+  // Year in Review season: December shows the year ending, January the one just finished.
+  // View History keeps it reachable the rest of the year.
+  function yearReviewSeason(now = new Date()) {
+    if (now.getMonth() === 11) return now.getFullYear()
+    if (now.getMonth() === 0) return now.getFullYear() - 1
+    return null
+  }
+
+  function renderYearReviewLink() {
+    const btn = document.getElementById('dash-year-review-btn')
+    if (!btn) return
+    const year = yearReviewSeason()
+    btn.hidden = !year
+    if (!year) return
+    btn.textContent = `✨ Your ${year} in review →`
+    btn.onclick = () => YearReview.open(year)
+  }
+
   // An empty library gets a way in, not just a greeting and zeroed stats.
   async function renderFirstRun() {
     const section = document.getElementById('dash-start')
@@ -4242,6 +4260,7 @@ ${fileContext}`
     }
     const histBtn = document.getElementById('dash-history-btn')
     if (histBtn) histBtn.onclick = openHistoryModal
+    renderYearReviewLink()
     renderAchievementsLink()
 
     // ── Selected novel: progress, continue, glimpse ─────────
@@ -4498,7 +4517,10 @@ ${fileContext}`
     overlay.className = 'overlay show'
     overlay.innerHTML = `
       <div class="modal history-modal">
-        <h3>Your writing history</h3>
+        <div class="history-title-row">
+          <h3>Your writing history</h3>
+          <button class="dash-text-btn" id="history-year-review-btn" type="button">✨ Year in review →</button>
+        </div>
         <p class="history-stat-line">${[
           [fmt(totals.thisWeek), `this week (${fmt(totals.lastWeek)} last)`],
           [fmt(totals.last30), 'in 30 days'],
@@ -4567,6 +4589,10 @@ ${fileContext}`
       </div>`
     document.body.appendChild(overlay)
     document.getElementById('history-close-btn').onclick = () => overlay.remove()
+    document.getElementById('history-year-review-btn').onclick = () => {
+      overlay.remove()
+      YearReview.open(yearReviewSeason() || new Date().getFullYear())
+    }
     overlay.onclick = e => { if (e.target === overlay) overlay.remove() }
     wireMonthHistory(overlay, stats.monthly, fmt)
     renderFunFacts(overlay)
