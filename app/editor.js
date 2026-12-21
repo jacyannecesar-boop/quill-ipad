@@ -760,6 +760,8 @@ const Editor = (() => {
     // Notes written elsewhere but scoped to this scene appear at the top as ghosts.
     if (_isNovelScene) RevisionNotes.sceneOpened(path).then(() => { if (_path === path) updateStats() }).catch(() => {})
     else RevisionNotes.refreshInspector()
+    // A Version 2 being written beside this scene shows as a banner above the text.
+    if (typeof Versions !== 'undefined') Versions.sceneOpened(String(path).endsWith('.md') ? path : null).catch(() => {})
 
     if (document.getElementById('inspector-scroll')?.dataset.tab === 'scraps') {
       Scraps.showDrawer(path, document.getElementById('insp-scraps'))

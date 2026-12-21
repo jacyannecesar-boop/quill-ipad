@@ -5,8 +5,11 @@
  * `.revisions.json`, handled here as a plain object:
  *
  *   { v: 1,
- *     notes:   { [id]: { home_scene_id, text, created, scope } },        // open notes
- *     archive: [ { id, text, scope, home_scene_id, home_label, created, closed } ] }
+ *     notes:   { [id]: { home_scene_id, text, created, scope, priority } },        // open notes
+ *     archive: [ { id, text, scope, priority, home_scene_id, home_label, created, closed } ] }
+ *
+ * `priority` is 'first', 'normal' or 'later': which notes to tackle first. It is bookkeeping,
+ * never in the scene file, and it follows a note into the archive and back.
  *
  * `scope` says where a note applies beyond the spot it sits in:
  *   { book: bool, chapters: [chapter_id], scenes: [scene_id], characters: [name] }
@@ -24,6 +27,9 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTE_ID = /^rv_[A-Za-z0-9]{1,32}$/
   const MAX_ARCHIVE = 2000
+  const PRIORITIES = ['first', 'normal', 'later']
+
+  function cleanPriority(value) { return PRIORITIES.includes(value) ? value : 'normal' }
 
   function text(value, max = 20000) { return String(value == null ? '' : value).slice(0, max) }
 
@@ -55,6 +61,7 @@
         text: text(note.text),
         created: text(note.created, 40),
         scope: cleanScope(note.scope),
+        priority: cleanPriority(note.priority),
       }
     }
     const seen = new Set(Object.keys(out.notes))
@@ -65,6 +72,7 @@
         id: item.id,
         text: text(item.text),
         scope: cleanScope(item.scope),
+        priority: cleanPriority(item.priority),
         home_scene_id: text(item.home_scene_id, 200),
         home_label: text(item.home_label, 400),
         created: text(item.created, 40),
@@ -89,6 +97,7 @@
       id,
       text: finalText == null ? note.text : text(finalText),
       scope: note.scope,
+      priority: cleanPriority(note.priority),
       home_scene_id: note.home_scene_id,
       home_label: text(homeLabel, 400),
       created: note.created,
@@ -113,6 +122,7 @@
         text: noteText == null ? archived.text : text(noteText),
         created: archived.created || now,
         scope: archived.scope,
+        priority: cleanPriority(archived.priority),
       }
       return 'restored'
     }
@@ -121,6 +131,7 @@
       text: text(noteText),
       created: now,
       scope: defaultScope({ chapterId, sceneId }),
+      priority: 'normal',
     }
     return 'created'
   }
@@ -184,8 +195,12 @@
     return !!(scope.book && isFirstScene)
   }
 
+  // First, then normal, then later; ties keep their order (Array.prototype.sort is stable).
+  function priorityRank(note) { return PRIORITIES.indexOf(cleanPriority(note?.priority)) }
+  function byPriority(notes) { return [...notes].sort((a, b) => priorityRank(a) - priorityRank(b)) }
+
   return {
-    NOTE_ID, cleanScope, cleanStore, emptyStore, defaultScope,
+    NOTE_ID, PRIORITIES, cleanPriority, priorityRank, byPriority, cleanScope, cleanStore, emptyStore, defaultScope,
     archiveNote, openNote, applySceneSave, reconcile, appliesTo,
   }
 })

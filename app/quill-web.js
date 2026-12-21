@@ -3514,6 +3514,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         setManuscriptAuditDecision: (args) => ipcRenderer2.invoke("set-manuscript-audit-decision", args),
         getRevisionNotes: (rel) => ipcRenderer2.invoke("get-revision-notes", rel),
         saveRevisionScope: (args) => ipcRenderer2.invoke("save-revision-scope", args),
+        saveRevisionPriority: (args) => ipcRenderer2.invoke("save-revision-priority", args),
         closeRevisionNote: (args) => ipcRenderer2.invoke("close-revision-note", args),
         reopenRevisionNote: (args) => ipcRenderer2.invoke("reopen-revision-note", args),
         deleteArchivedRevision: (args) => ipcRenderer2.invoke("delete-archived-revision", args),
@@ -3552,6 +3553,14 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         getSnapshots: (rel) => ipcRenderer2.invoke("get-snapshots", rel),
         restoreSnapshot: (args) => ipcRenderer2.invoke("restore-snapshot", args),
         deleteSnapshot: (args) => ipcRenderer2.invoke("delete-snapshot", args),
+        getSceneVersions: (rel) => ipcRenderer2.invoke("get-scene-versions", rel),
+        startSceneVersion: (args) => ipcRenderer2.invoke("start-scene-version", args),
+        getSceneVersion: (args) => ipcRenderer2.invoke("get-scene-version", args),
+        saveSceneVersion: (args) => ipcRenderer2.invoke("save-scene-version", args),
+        renameSceneVersion: (args) => ipcRenderer2.invoke("rename-scene-version", args),
+        sceneVersionDiff: (args) => ipcRenderer2.invoke("scene-version-diff", args),
+        useSceneVersion: (args) => ipcRenderer2.invoke("use-scene-version", args),
+        trashSceneVersion: (args) => ipcRenderer2.invoke("trash-scene-version", args),
         listRecoveryItems: () => ipcRenderer2.invoke("list-recovery-items"),
         getRecoveryPreview: (args) => ipcRenderer2.invoke("get-recovery-preview", args),
         restoreTimelineSnapshot: (args) => ipcRenderer2.invoke("restore-timeline-snapshot", args),
@@ -4790,6 +4799,10 @@ ${raw}` : raw;
       })(typeof self !== "undefined" ? self : globalThis, function() {
         const NOTE_ID = /^rv_[A-Za-z0-9]{1,32}$/;
         const MAX_ARCHIVE = 2e3;
+        const PRIORITIES = ["first", "normal", "later"];
+        function cleanPriority(value) {
+          return PRIORITIES.includes(value) ? value : "normal";
+        }
         function text(value, max2 = 2e4) {
           return String(value == null ? "" : value).slice(0, max2);
         }
@@ -4819,7 +4832,8 @@ ${raw}` : raw;
               home_scene_id: text(note.home_scene_id, 200),
               text: text(note.text),
               created: text(note.created, 40),
-              scope: cleanScope(note.scope)
+              scope: cleanScope(note.scope),
+              priority: cleanPriority(note.priority)
             };
           }
           const seen = new Set(Object.keys(out.notes));
@@ -4830,6 +4844,7 @@ ${raw}` : raw;
               id: item.id,
               text: text(item.text),
               scope: cleanScope(item.scope),
+              priority: cleanPriority(item.priority),
               home_scene_id: text(item.home_scene_id, 200),
               home_label: text(item.home_label, 400),
               created: text(item.created, 40),
@@ -4851,6 +4866,7 @@ ${raw}` : raw;
             id,
             text: finalText == null ? note.text : text(finalText),
             scope: note.scope,
+            priority: cleanPriority(note.priority),
             home_scene_id: note.home_scene_id,
             home_label: text(homeLabel, 400),
             created: note.created,
@@ -4872,7 +4888,8 @@ ${raw}` : raw;
               home_scene_id: sceneId || archived.home_scene_id,
               text: noteText == null ? archived.text : text(noteText),
               created: archived.created || now,
-              scope: archived.scope
+              scope: archived.scope,
+              priority: cleanPriority(archived.priority)
             };
             return "restored";
           }
@@ -4880,7 +4897,8 @@ ${raw}` : raw;
             home_scene_id: sceneId || "",
             text: text(noteText),
             created: now,
-            scope: defaultScope({ chapterId, sceneId })
+            scope: defaultScope({ chapterId, sceneId }),
+            priority: "normal"
           };
           return "created";
         }
@@ -4931,8 +4949,18 @@ ${raw}` : raw;
           if (chapterId && scope.chapters?.includes(chapterId)) return true;
           return !!(scope.book && isFirstScene);
         }
+        function priorityRank(note) {
+          return PRIORITIES.indexOf(cleanPriority(note?.priority));
+        }
+        function byPriority(notes) {
+          return [...notes].sort((a, b) => priorityRank(a) - priorityRank(b));
+        }
         return {
           NOTE_ID,
+          PRIORITIES,
+          cleanPriority,
+          priorityRank,
+          byPriority,
           cleanScope,
           cleanStore,
           emptyStore,
@@ -12243,8 +12271,10 @@ ${str(e.text).trim()}
           const fd2 = dirOf(f), td2 = dirOf(t), fs = f.slice(fd2.length ? fd2.length + 1 : 0), ts = t.slice(td2.length ? td2.length + 1 : 0);
           const pre = (d) => d ? `${d}/` : "";
           if (rel.startsWith(`${f}.`)) return `${t}.${rel.slice(f.length + 1)}`;
-          const snap = `${pre(fd2)}.${fs}.snapshots/`;
-          if (rel.startsWith(snap)) return `${pre(td2)}.${ts}.snapshots/${rel.slice(snap.length)}`;
+          for (const kind of ["snapshots", "versions"]) {
+            const hidden = `${pre(fd2)}.${fs}.${kind}/`;
+            if (rel.startsWith(hidden)) return `${pre(td2)}.${ts}.${kind}/${rel.slice(hidden.length)}`;
+          }
           return null;
         };
         const sceneByLocal = new Map(scenes.map((m) => [m.lp, m]));
@@ -12962,7 +12992,8 @@ ${line}`;
       function sceneCompanionPaths(dir, base) {
         return [
           ...SCENE_COMPANION_SUFFIXES.map((suffix) => path5.join(dir, base + suffix)),
-          path5.join(dir, `.${base}.snapshots`)
+          path5.join(dir, `.${base}.snapshots`),
+          path5.join(dir, `.${base}.versions`)
         ];
       }
       function moveCompanion(from, to) {
@@ -13049,6 +13080,7 @@ ${line}`;
         entries = entries.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
         const fileOrder = meta2.file_order || [];
         const rawFiles = [];
+        const versionDirs = new Set(entries.filter((name2) => /^\..+\.versions$/.test(name2)));
         for (const entry of entries) {
           if (entry.startsWith(".") || entry.startsWith("_")) continue;
           if (entry.endsWith(".json")) continue;
@@ -13069,7 +13101,8 @@ ${line}`;
                 date: fm.date || "",
                 tags: fm.tags || [],
                 word_count: words2,
-                preview: body.slice(0, 100).replace(/\n/g, " ").trim()
+                preview: body.slice(0, 100).replace(/\n/g, " ").trim(),
+                ...versionDirs.has(`.${entry.replace(/\.md$/, "")}.versions`) ? versionBadge(path5.join(dir, `.${entry.replace(/\.md$/, "")}.versions`)) : {}
               });
             } catch {
             }
@@ -13888,7 +13921,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         if (!fs.existsSync(TRASH_DIR)) fs.mkdirSync(TRASH_DIR, { recursive: true });
       }
       ipcMain2.handle("delete", (_, rel) => trashLibraryPath(rel));
-      function trashLibraryPath(rel) {
+      function trashLibraryPath(rel, extraMeta = {}) {
         ensureTrash();
         const full = inRoot(rel);
         if (full === path5.resolve(ROOT)) throw new Error("Cannot delete the library root.");
@@ -13904,7 +13937,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
             if (safeChildStat(companion)) fs.renameSync(companion, path5.join(TRASH_DIR, `${stamp2}__${path5.basename(companion)}`));
           }
         }
-        const meta2 = { originalRel: rel, trashedAt: (/* @__PURE__ */ new Date()).toISOString(), isDir: fs.statSync(trashDest).isDirectory() };
+        const meta2 = { ...extraMeta, originalRel: rel, trashedAt: (/* @__PURE__ */ new Date()).toISOString(), isDir: fs.statSync(trashDest).isDirectory() };
         atomicWriteFileSync(trashDest + ".trashmeta", JSON.stringify(meta2), "utf8");
         return { ok: true };
       }
@@ -14137,6 +14170,240 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         if (!isInside(snapDir, snapFile)) return { ok: false, error: "Invalid snapshot filename." };
         if (!fs.existsSync(snapFile)) return { ok: false, error: "Snapshot not found." };
         fs.unlinkSync(snapFile);
+        return { ok: true };
+      });
+      var VERSION_ID = /^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9A-Za-z_-]{1,80}\.md$/;
+      function versionBadge(dir) {
+        try {
+          if (!safeChildStat(dir)?.isDirectory()) return {};
+          const draft = listVersions(dir).find((version) => version.kind === "draft");
+          return draft ? { version_draft: { id: draft.id, label: draft.label, number: draft.number } } : {};
+        } catch {
+          return {};
+        }
+      }
+      function versionDirectory(full) {
+        return inRoot(path5.relative(
+          ROOT,
+          path5.join(path5.dirname(full), "." + path5.basename(full, ".md") + ".versions")
+        ));
+      }
+      function versionScene(rel) {
+        let full;
+        try {
+          full = inRoot(rel || "");
+        } catch {
+          return { error: "Invalid scene path." };
+        }
+        if (!full.endsWith(".md")) return { error: "Invalid scene path." };
+        if (!safeChildStat(full)?.isFile()) return { error: "Scene file not found." };
+        let dir;
+        try {
+          dir = versionDirectory(full);
+        } catch {
+          return { error: "Invalid versions folder." };
+        }
+        const dirStat = fs.existsSync(dir) ? fs.lstatSync(dir) : null;
+        if (dirStat && !dirStat.isDirectory()) return { error: "Invalid versions folder." };
+        return { full, dir };
+      }
+      function versionFile(dir, id) {
+        const name2 = String(id || "");
+        if (!VERSION_ID.test(name2) || path5.basename(name2) !== name2) return null;
+        const file = path5.resolve(dir, name2);
+        if (!isInside(dir, file) || !safeChildStat(file)?.isFile()) return null;
+        return file;
+      }
+      function readVersionIndex(dir) {
+        try {
+          const data = JSON.parse(fs.readFileSync(path5.join(dir, "index.json"), "utf8"));
+          const live = Number.isInteger(data?.live) && data.live > 0 ? data.live : 1;
+          return { live, label: cleanVersionLabel(data?.label) || `Version ${live}` };
+        } catch {
+          return { live: 1, label: "Version 1" };
+        }
+      }
+      function writeVersionIndex(dir, index) {
+        atomicWriteFileSync(path5.join(dir, "index.json"), JSON.stringify({ live: index.live, label: index.label }), "utf8");
+      }
+      function versionInfo(dir, id) {
+        const raw = fs.readFileSync(path5.join(dir, id), "utf8");
+        const { meta: meta2, body } = parseFM(raw);
+        const number = parseInt(meta2.version_number, 10) || 0;
+        return {
+          id,
+          number,
+          kind: meta2.version_kind === "kept" ? "kept" : "draft",
+          label: meta2.version_label || (number ? `Version ${number}` : "Version"),
+          created: meta2.version_created || "",
+          replaced: meta2.version_replaced || "",
+          from: meta2.version_from === "blank" ? "blank" : "copy",
+          updated: fs.statSync(path5.join(dir, id)).mtime.toISOString(),
+          words: wordCount(body)
+        };
+      }
+      function listVersions(dir) {
+        if (!fs.existsSync(dir)) return [];
+        return fs.readdirSync(dir).filter((name2) => VERSION_ID.test(name2) && safeChildStat(path5.join(dir, name2))?.isFile()).map((name2) => versionInfo(dir, name2)).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "draft" ? -1 : 1) || b.number - a.number || b.id.localeCompare(a.id));
+      }
+      function newVersionId(dir, label) {
+        const stamp2 = localDateKey();
+        const base = slug(label, "").replace(/[^0-9a-z-]/g, "") || "version";
+        let id = `${stamp2}_${base}.md`;
+        for (let n = 2; fs.existsSync(path5.join(dir, id)); n++) id = `${stamp2}_${base}-${n}.md`;
+        return id;
+      }
+      function versionRaw(sceneRaw, body, fields) {
+        let raw = frontmatterPrefix(sceneRaw) ? sceneRaw : `---
+---
+
+${sceneRaw}`;
+        for (const [key, value] of Object.entries(fields)) raw = setFrontmatterField(raw, key, value);
+        return frontmatterPrefix(raw) + body;
+      }
+      function cleanVersionLabel(value) {
+        return String(value || "").replace(/[\r\n]+/g, " ").trim().slice(0, 80);
+      }
+      ipcMain2.handle("get-scene-versions", (_, rel) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error, versions: [] };
+        const index = readVersionIndex(scene.dir);
+        return { ok: true, live: index.live, liveLabel: index.label, versions: listVersions(scene.dir) };
+      });
+      ipcMain2.handle("start-scene-version", (_, { rel, from = "copy", label = "" } = {}) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error };
+        const raw = fs.readFileSync(scene.full, "utf8");
+        const existing = listVersions(scene.dir);
+        const index = readVersionIndex(scene.dir);
+        const number = Math.max(index.live, ...existing.map((v) => v.number)) + 1;
+        const name2 = cleanVersionLabel(label) || `Version ${number}`;
+        writeSnapshot(scene.full, { name: `Before ${name2}` });
+        fs.mkdirSync(scene.dir, { recursive: true });
+        const id = newVersionId(scene.dir, name2);
+        const body = from === "blank" ? "" : parseFM(raw).body;
+        atomicWriteFileSync(path5.join(scene.dir, id), versionRaw(raw, body, {
+          version_kind: "draft",
+          version_number: String(number),
+          version_label: name2,
+          version_from: from === "blank" ? "blank" : "copy",
+          version_created: (/* @__PURE__ */ new Date()).toISOString()
+        }), "utf8");
+        writeVersionIndex(scene.dir, index);
+        return { ok: true, version: versionInfo(scene.dir, id) };
+      });
+      ipcMain2.handle("get-scene-version", (_, { rel, id } = {}) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error };
+        const file = versionFile(scene.dir, id);
+        if (!file) return { ok: false, error: "That version is no longer there." };
+        const live = parseFM(fs.readFileSync(scene.full, "utf8"));
+        return {
+          ok: true,
+          version: versionInfo(scene.dir, id),
+          body: parseFM(fs.readFileSync(file, "utf8")).body,
+          live: {
+            number: readVersionIndex(scene.dir).live,
+            label: readVersionIndex(scene.dir).label,
+            title: live.meta.title || path5.basename(scene.full, ".md"),
+            body: live.body,
+            words: wordCount(live.body)
+          }
+        };
+      });
+      ipcMain2.handle("save-scene-version", (_, { rel, id, body } = {}) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error };
+        const file = versionFile(scene.dir, id);
+        if (!file) return { ok: false, error: "That version is no longer there." };
+        const raw = fs.readFileSync(file, "utf8");
+        const next = frontmatterPrefix(raw) + String(body ?? "");
+        if (next !== raw) atomicWriteFileSync(file, next, "utf8");
+        return { ok: true, words: wordCount(String(body ?? "")) };
+      });
+      ipcMain2.handle("rename-scene-version", (_, { rel, id, label } = {}) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error };
+        const file = versionFile(scene.dir, id);
+        const name2 = cleanVersionLabel(label);
+        if (!file) return { ok: false, error: "That version is no longer there." };
+        if (!name2) return { ok: false, error: "Give the version a name." };
+        atomicWriteFileSync(file, setFrontmatterField(fs.readFileSync(file, "utf8"), "version_label", name2), "utf8");
+        return { ok: true, version: versionInfo(scene.dir, id) };
+      });
+      ipcMain2.handle("scene-version-diff", (_, { rel, id } = {}) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error };
+        const file = versionFile(scene.dir, id);
+        if (!file) return { ok: false, error: "That version is no longer there." };
+        const hereRaw = fs.readFileSync(scene.full, "utf8"), thereRaw = fs.readFileSync(file, "utf8");
+        const info = versionInfo(scene.dir, id);
+        const diff = SceneMerge.sceneDiff(hereRaw, versionRaw(hereRaw, parseFM(thereRaw).body, {}));
+        return {
+          ok: true,
+          resolve: true,
+          version: info,
+          newer: "remote",
+          canKeepBoth: false,
+          name: parseFM(hereRaw).meta.title || path5.basename(scene.full, ".md"),
+          where: String(rel).split("/").slice(0, -1).join(" \u203A "),
+          hereLabel: readVersionIndex(scene.dir).label,
+          thereLabel: info.label,
+          hunks: diff.hunks.map((h) => h.same ? { same: h.same.length, words: wordCount(h.same.join("\n")), text: h.same } : { id: h.id, lines: h.lines, hereWords: wordCount(h.here.join("\n")), thereWords: wordCount(h.there.join("\n")), here: h.here.length, there: h.there.length }),
+          fields: [],
+          companions: [],
+          words: { here: wordCount(parseFM(hereRaw).body), there: wordCount(parseFM(thereRaw).body) }
+        };
+      });
+      ipcMain2.handle("use-scene-version", (_, { rel, id, choice } = {}) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error };
+        const file = versionFile(scene.dir, id);
+        if (!file) return { ok: false, error: "That version is no longer there." };
+        const liveRaw = fs.readFileSync(scene.full, "utf8");
+        const versionText = fs.readFileSync(file, "utf8");
+        const info = versionInfo(scene.dir, id);
+        const index = readVersionIndex(scene.dir);
+        const live = parseFM(liveRaw);
+        let nextBody = parseFM(versionText).body;
+        if (choice && typeof choice === "object") {
+          const mode = ["merge", "here", "there"].includes(choice.mode) ? choice.mode : "merge";
+          const thereRaw = versionRaw(liveRaw, nextBody, {});
+          const diff = SceneMerge.sceneDiff(liveRaw, thereRaw);
+          const hunks = mode === "merge" ? { ...choice.hunks || {} } : Object.fromEntries(diff.hunks.filter((h) => !h.same).map((h) => [h.id, mode]));
+          nextBody = parseFM(SceneMerge.applyChoices(liveRaw, thereRaw, { hunks, fields: {} }, "local")).body;
+        }
+        writeSnapshot(scene.full, { name: `Before ${info.label}` });
+        const keptLabel = index.label;
+        const keptId = newVersionId(scene.dir, keptLabel);
+        atomicWriteFileSync(path5.join(scene.dir, keptId), versionRaw(liveRaw, live.body, {
+          version_kind: "kept",
+          version_number: String(index.live),
+          version_label: keptLabel,
+          version_replaced: (/* @__PURE__ */ new Date()).toISOString(),
+          version_created: "",
+          version_from: ""
+        }), "utf8");
+        const nextRaw = frontmatterPrefix(liveRaw) + nextBody;
+        atomicWriteFileSync(scene.full, nextRaw, "utf8");
+        fs.unlinkSync(file);
+        const liveNumber = info.number || index.live + 1;
+        writeVersionIndex(scene.dir, { live: liveNumber, label: info.label });
+        const sid = live.meta.scene_id || "";
+        noteSceneDraft(scene.full, rel, live.body, nextBody);
+        noteSceneEditDay(scene.full, rel, live.body, nextBody);
+        syncRevisionsOnSave(scene.full, live.body, nextBody, sid, live.meta.title || "");
+        noteFeature("restore");
+        return { ok: true, path: rel, live: liveNumber, liveLabel: info.label, kept: versionInfo(scene.dir, keptId), words: wordCount(nextBody) };
+      });
+      ipcMain2.handle("trash-scene-version", (_, { rel, id } = {}) => {
+        const scene = versionScene(rel);
+        if (scene.error) return { ok: false, error: scene.error };
+        const file = versionFile(scene.dir, id);
+        if (!file) return { ok: false, error: "That version is no longer there." };
+        const info = versionInfo(scene.dir, id);
+        const title = parseFM(fs.readFileSync(scene.full, "utf8")).meta.title || path5.basename(scene.full, ".md");
+        trashLibraryPath(path5.relative(ROOT, file).split(path5.sep).join("/"), { label: `${title} \u2014 ${info.label}` });
         return { ok: true };
       });
       function isInside(base, candidate) {
@@ -15439,6 +15706,7 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           text: note.text,
           order,
           scope: store.notes[note.id]?.scope || Revisions.cleanScope({}),
+          priority: Revisions.cleanPriority(store.notes[note.id]?.priority),
           created: store.notes[note.id]?.created || "",
           home_scene_id: note.scene_id,
           home_path: note.scene.path,
@@ -15472,36 +15740,44 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
           return { ok: false, error: error.message, open: [], archive: [], chapters: [], scenes: [], characters: [] };
         }
       });
-      ipcMain2.handle("save-revision-scope", (_, { novelRel, id, scope, sceneRel, text } = {}) => {
+      function revisionEntryForEdit(store, id, { sceneRel, text } = {}) {
+        const archived = store.archive.find((item) => item.id === id);
+        if (archived) return archived;
+        if (!store.notes[id]) {
+          let sid = "";
+          let chapterId = "";
+          if (sceneRel) {
+            const full = inRoot(sceneRel);
+            try {
+              sid = parseFM(fs.readFileSync(full, "utf8")).meta.scene_id || "";
+            } catch {
+            }
+            chapterId = chapterIdForDir(path5.dirname(full));
+          }
+          Revisions.openNote(store, id, { text: text || "", sceneId: sid, chapterId, now: (/* @__PURE__ */ new Date()).toISOString() });
+        }
+        return store.notes[id];
+      }
+      function editRevisionEntry(novelRel, id, extra, change) {
         try {
           if (!Revisions.NOTE_ID.test(String(id || ""))) return { ok: false, error: "Invalid note." };
           const dir = revisionNovelDir(novelRel);
           const store = Revisions.cleanStore(readJsonForUpdate(revisionsFile(dir)));
-          const clean2 = Revisions.cleanScope(scope);
-          const archived = store.archive.find((item) => item.id === id);
-          if (archived) archived.scope = clean2;
-          else {
-            if (!store.notes[id]) {
-              let sid = "";
-              let chapterId = "";
-              if (sceneRel) {
-                const full = inRoot(sceneRel);
-                try {
-                  sid = parseFM(fs.readFileSync(full, "utf8")).meta.scene_id || "";
-                } catch {
-                }
-                chapterId = chapterIdForDir(path5.dirname(full));
-              }
-              Revisions.openNote(store, id, { text: text || "", sceneId: sid, chapterId, now: (/* @__PURE__ */ new Date()).toISOString() });
-            }
-            store.notes[id].scope = clean2;
-          }
+          const result = change(revisionEntryForEdit(store, id, extra));
           writeRevisions(dir, store);
-          return { ok: true, scope: clean2 };
+          return { ok: true, ...result };
         } catch (error) {
           return { ok: false, error: error.message };
         }
-      });
+      }
+      ipcMain2.handle("save-revision-scope", (_, { novelRel, id, scope, sceneRel, text } = {}) => editRevisionEntry(novelRel, id, { sceneRel, text }, (entry) => {
+        entry.scope = Revisions.cleanScope(scope);
+        return { scope: entry.scope };
+      }));
+      ipcMain2.handle("save-revision-priority", (_, { novelRel, id, priority, sceneRel, text } = {}) => editRevisionEntry(novelRel, id, { sceneRel, text }, (entry) => {
+        entry.priority = Revisions.cleanPriority(priority);
+        return { priority: entry.priority };
+      }));
       ipcMain2.handle("close-revision-note", (_, { novelRel, id } = {}) => {
         try {
           if (!Revisions.NOTE_ID.test(String(id || ""))) return { ok: false, error: "Invalid note." };
@@ -20219,7 +20495,7 @@ ${sc.text}`);
         const prefix = dir === "." ? "" : `${dir}/`;
         const suffix = SCENE_COMPANION_SUFFIXES.find((s) => name2.endsWith(s) && name2.length > s.length);
         if (suffix) return `${prefix}${name2.slice(0, -suffix.length)}.md`;
-        const snap = path5.posix.basename(dir).match(/^\.(.+)\.snapshots$/);
+        const snap = path5.posix.basename(dir).match(/^\.(.+)\.(?:snapshots|versions)$/);
         if (snap) {
           const parent = path5.posix.dirname(dir);
           return `${parent === "." ? "" : `${parent}/`}${snap[1]}.md`;
@@ -20495,11 +20771,15 @@ ${sc.text}`);
             else if (then) details.words = { before: wordCount(then.body), after: 0, written: 0, cut: wordCount(then.body) };
             if (!exists) delete details.excerpt;
             const companions = [];
-            let snapshots = 0;
+            let snapshots = 0, versions = 0;
             for (const rel of changed) {
               if (rel === id) continue;
-              if (/\/\.[^/]+\.snapshots\//.test(rel) || /^\.[^/]+\.snapshots\//.test(rel)) {
+              if (/(^|\/)\.[^/]+\.snapshots\//.test(rel)) {
                 snapshots++;
+                continue;
+              }
+              if (/(^|\/)\.[^/]+\.versions\//.test(rel)) {
+                versions++;
                 continue;
               }
               const suffix = SCENE_COMPANION_SUFFIXES.find((s) => rel.endsWith(s));
@@ -20522,6 +20802,7 @@ ${sc.text}`);
               companions.push(entry);
             }
             if (snapshots) companions.push({ label: "Snapshots", state: "added", count: snapshots });
+            if (versions) companions.push({ label: "Versions", state: "changed", count: versions });
             details.companions = companions;
           } else if (group === "settings") {
             const thenText = has(id) ? before[id] : void 0;
@@ -23649,7 +23930,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-20T06:33:41.279Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-21T05:38:53.907Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

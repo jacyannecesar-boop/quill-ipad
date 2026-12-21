@@ -22,6 +22,7 @@ const RevisionNotes = (() => {
   let _payload = null
   let _pending = null
   const _scopes = new Map()     // id -> scope, including edits not yet seen in a payload
+  const _priorities = new Map() // id -> 'first' | 'normal' | 'later', likewise
 
   function novelOf(rel) { return rel ? String(rel).split('/')[0] : null }
 
@@ -33,8 +34,12 @@ const RevisionNotes = (() => {
     const request = window.quill.getRevisionNotes(novelRel).then(result => {
       if (_novel !== novelRel) return _payload
       _payload = result?.ok ? result : null
-      if (_payload) for (const note of [..._payload.open, ..._payload.archive]) _scopes.set(note.id, note.scope)
+      if (_payload) for (const note of [..._payload.open, ..._payload.archive]) {
+        _scopes.set(note.id, note.scope)
+        _priorities.set(note.id, Rev().cleanPriority(note.priority))
+      }
       redrawRows()
+      redrawPriorities()
       return _payload
     }).catch(() => null).finally(() => { if (_pending === request) _pending = null })
     _pending = request
@@ -85,6 +90,19 @@ const RevisionNotes = (() => {
   function homeLabel(note) {
     return [note.chapter_title, note.home_title].filter(Boolean).join(' · ')
   }
+
+  // ── priority ────────────────────────────────────────────────────────────────
+  // Which notes to tackle first. Saved in the novel's .revisions.json, never in the scene.
+  const PRIORITY_LABEL = { first: 'Tackle first', normal: 'Normal', later: 'Later' }
+  const PRIORITY_NEXT = { normal: 'first', first: 'later', later: 'normal' }
+  function priorityOf(id) { return _priorities.get(id) || 'normal' }
+  // Sort a list of notes (each with an `id`) by what the writer said to tackle first.
+  // A short tag in front of a note in the one-line lists; Normal needs none.
+  function prioFlag(id) {
+    const level = priorityOf(id)
+    return level === 'normal' ? '' : `<span class="rv-prio-tag rv-prio-${level}">${esc(PRIORITY_LABEL[level])}</span>`
+  }
+  function sortByPriority(notes) { return Rev().byPriority(notes.map(note => ({ ...note, priority: priorityOf(note.id) }))) }
 
   // ── toast ───────────────────────────────────────────────────────────────────
   let _toastTimer = null
@@ -159,6 +177,56 @@ const RevisionNotes = (() => {
     add.addEventListener('mousedown', event => event.preventDefault())
     add.addEventListener('click', () => openPicker({ id, text, anchor: add, scenePath, onChange: () => drawScope(element, id, text, scenePath) }))
     element.appendChild(add)
+  }
+
+  const _prioRows = new Map()   // element -> { id, text, scenePath }
+  function redrawPriorities() {
+    for (const [element, row] of _prioRows) {
+      if (!element.isConnected) { _prioRows.delete(element); continue }
+      drawPriority(element, row.id, row.text, row.scenePath)
+    }
+  }
+
+  async function renderPriority({ id, text, element, sceneRel }) {
+    const scenePath = currentScenePath(sceneRel)
+    _prioRows.set(element, { id, text, scenePath })
+    drawPriority(element, id, text, scenePath)
+    const novel = novelOf(scenePath)
+    if (novel) await load(novel)
+    if (element.isConnected) drawPriority(element, id, text, scenePath)
+  }
+
+  function drawPriority(element, id, text, scenePath) {
+    const level = priorityOf(id)
+    let button = element.querySelector('.rv-prio')
+    if (!button) {
+      button = document.createElement('button')
+      button.type = 'button'
+      button.addEventListener('mousedown', event => event.preventDefault())
+      button.addEventListener('click', () => setPriority(id, PRIORITY_NEXT[priorityOf(id)], { text, scenePath }))
+      element.replaceChildren(button)
+    }
+    button.className = `rv-prio rv-prio-${level}`
+    button.dataset.priority = level
+    button.textContent = level === 'normal' ? 'Priority' : PRIORITY_LABEL[level]
+    button.title = `Priority: ${PRIORITY_LABEL[level]}. Click for ${PRIORITY_LABEL[PRIORITY_NEXT[level]]}.`
+    button.setAttribute('aria-label', button.title)
+  }
+
+  async function setPriority(id, level, { text = '', scenePath = null } = {}) {
+    const before = priorityOf(id)
+    _priorities.set(id, Rev().cleanPriority(level))
+    redrawPriorities()
+    const saved = await window.quill.saveRevisionPriority({ novelRel: _novel || novelOf(scenePath), id, priority: level, sceneRel: scenePath, text })
+      .catch(error => ({ ok: false, error: error.message }))
+    if (!saved?.ok) {
+      _priorities.set(id, before)
+      redrawPriorities()
+      toast(saved?.error || 'Could not save this note’s priority.')
+      return false
+    }
+    refreshInspector()
+    return true
   }
 
   let _picker = null
@@ -254,7 +322,7 @@ const RevisionNotes = (() => {
     requestAnimationFrame(() => window.QuillEditor.goToRevisionNote(id))
   }
 
-  window.QuillRevisionHost = { renderScope, onClosed, closeGhost, goTo }
+  window.QuillRevisionHost = { renderScope, renderPriority, onClosed, closeGhost, goTo }
 
   // ── the open scene ──────────────────────────────────────────────────────────
   // Called by the scene editor once a scene has loaded, and after anything that may have
@@ -270,7 +338,8 @@ const RevisionNotes = (() => {
       const isFirstScene = payload.first_scene_id === scene.scene_id
       _ghosts = payload.open
         .filter(note => Rev().appliesTo(note, { sceneId: scene.scene_id, chapterId: scene.chapter_id, isFirstScene }))
-        .map(note => ({ id: note.id, text: note.text, from: homeLabel(note), scopeLabel: scopeText(note.scope) }))
+        .map(note => ({ id: note.id, text: note.text, priority: priorityOf(note.id), from: homeLabel(note), scopeLabel: scopeText(note.scope) }))
+      _ghosts = sortByPriority(_ghosts)
     }
     window.QuillEditor.setRevisionGhosts(_ghosts)
     refreshInspector()
@@ -302,7 +371,7 @@ const RevisionNotes = (() => {
     const item = (note, ghost) => {
       const row = document.createElement('div')
       row.className = 'stub-item rv-insp-item' + (ghost ? ' rv-insp-ghost' : '')
-      row.innerHTML = `<span class="stub-item-num">💡</span><span class="stub-item-text">${note.text ? esc(notePlain(note.text)) : '<em>empty note</em>'}`
+      row.innerHTML = `<span class="stub-item-num">💡</span><span class="stub-item-text">${prioFlag(note.id)}${note.text ? esc(notePlain(note.text)) : '<em>empty note</em>'}`
         + `${ghost ? `<small>from ${esc(ghost)}</small>` : ''}</span>`
       row.onclick = () => {
         if (ghost) document.getElementById('editor-wrap')?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -310,8 +379,8 @@ const RevisionNotes = (() => {
       }
       list.appendChild(row)
     }
-    own.forEach(note => item(note, ''))
-    _ghosts.forEach(note => item(note, note.from || 'another scene'))
+    sortByPriority(own).forEach(note => item(note, ''))
+    sortByPriority(_ghosts).forEach(note => item(note, note.from || 'another scene'))
   }
 
   // ── words ───────────────────────────────────────────────────────────────────
@@ -327,7 +396,7 @@ const RevisionNotes = (() => {
   }
 
   // ── overview + archive (novel Audit tab) ────────────────────────────────────
-  const _view = { tab: 'open', chapter: '', character: '' }
+  const _view = { tab: 'open', chapter: '', character: '', group: 'chapter' }
 
   async function renderOverview(container, novelRel) {
     if (!container) return
@@ -351,10 +420,14 @@ const RevisionNotes = (() => {
       const where = closedNote
         ? `Closed ${note.closed ? new Date(note.closed).toLocaleDateString() : ''}${note.home_label ? ` · was in ${note.home_label}` : ''}`
         : `In ${homeLabel(note) || 'a scene'}`
-      return `<article class="rv-ov-note${closedNote ? ' closed' : ''}" data-rv-note="${esc(note.id)}">
+      const level = priorityOf(note.id)
+      const badge = closedNote ? (level === 'normal' ? '' : `<span class="rv-prio-tag rv-prio-${level}">${esc(PRIORITY_LABEL[level])}</span>`)
+        : `<button type="button" class="rv-prio rv-prio-${level}" data-rv-act="priority" data-priority="${level}"
+            title="Priority: ${PRIORITY_LABEL[level]}. Click for ${PRIORITY_LABEL[PRIORITY_NEXT[level]]}.">${level === 'normal' ? 'Priority' : PRIORITY_LABEL[level]}</button>`
+      return `<article class="rv-ov-note${closedNote ? ' closed' : ''} rv-ov-${level}" data-rv-note="${esc(note.id)}">
         <div class="rv-ov-copy">
           <div class="rv-note-body">${note.text ? noteHtml(note.text) : '<p>(empty note)</p>'}</div>
-          <div class="rv-ov-meta"><span>${esc(where)}</span><span>${esc(scopeText(note.scope))}</span></div>
+          <div class="rv-ov-meta">${badge}<span>${esc(where)}</span><span>${esc(scopeText(note.scope))}</span></div>
         </div>
         <div class="rv-ov-actions">${closedNote
           ? '<button type="button" data-rv-act="reopen">Reopen</button><button type="button" data-rv-act="delete">Delete forever</button>'
@@ -364,17 +437,28 @@ const RevisionNotes = (() => {
     let body = ''
     if (_view.tab === 'open') {
       const groups = []
-      const bookWide = open.filter(note => note.scope?.book)
-      if (bookWide.length) groups.push({ title: 'Whole book', notes: bookWide })
-      for (const chapter of payload.chapters) {
-        if (_view.chapter && _view.chapter !== chapter.id) continue
-        const notes = open.filter(note => note.chapter_id === chapter.id || note.scope?.chapters?.includes(chapter.id)
-          || note.scope?.scenes?.some(id => payload.scenes.find(s => s.scene_id === id)?.chapter_id === chapter.id))
-        if (notes.length) groups.push({ title: chapter.title, notes })
+      const inChapter = (note, chapter) => note.chapter_id === chapter.id || note.scope?.chapters?.includes(chapter.id)
+        || note.scope?.scenes?.some(id => payload.scenes.find(s => s.scene_id === id)?.chapter_id === chapter.id)
+      if (_view.group === 'priority') {
+        // Every open note once, in story order within its level, so "Tackle first" is a to-do list.
+        const chapter = _view.chapter ? payload.chapters.find(ch => ch.id === _view.chapter) : null
+        const shown = chapter ? open.filter(note => inChapter(note, chapter)) : open
+        for (const level of Rev().PRIORITIES) {
+          const notes = shown.filter(note => priorityOf(note.id) === level)
+          if (notes.length) groups.push({ title: PRIORITY_LABEL[level], notes, level })
+        }
+      } else {
+        const bookWide = open.filter(note => note.scope?.book)
+        if (bookWide.length) groups.push({ title: 'Whole book', notes: sortByPriority(bookWide) })
+        for (const chapter of payload.chapters) {
+          if (_view.chapter && _view.chapter !== chapter.id) continue
+          const notes = open.filter(note => inChapter(note, chapter))
+          if (notes.length) groups.push({ title: chapter.title, notes: sortByPriority(notes) })
+        }
+        const loose = open.filter(note => !note.chapter_id && !note.scope?.book && !note.scope?.chapters?.length)
+        if (loose.length && !_view.chapter) groups.push({ title: 'Outside chapters', notes: sortByPriority(loose) })
       }
-      const loose = open.filter(note => !note.chapter_id && !note.scope?.book && !note.scope?.chapters?.length)
-      if (loose.length && !_view.chapter) groups.push({ title: 'Outside chapters', notes: loose })
-      body = groups.map(group => `<section class="rv-ov-group"><h4>${esc(group.title)} <span>${group.notes.length}</span></h4>
+      body = groups.map(group => `<section class="rv-ov-group${group.level ? ` rv-ov-group-${group.level}` : ''}"><h4>${esc(group.title)} <span>${group.notes.length}</span></h4>
         ${group.notes.map(note => noteRow(note, false)).join('')}</section>`).join('')
         || `<div class="rv-ov-empty">${open.length || payload.open.length
           ? 'No open notes match these filters.'
@@ -391,6 +475,10 @@ const RevisionNotes = (() => {
           <button type="button" data-rv-tab="closed" class="${_view.tab === 'closed' ? 'active' : ''}">Closed <b>${payload.archive.length}</b></button>
         </div>
         <div class="rv-ov-filters">
+          ${_view.tab === 'open' ? `<select data-rv-filter="group" aria-label="Group notes by">
+            <option value="chapter"${_view.group === 'chapter' ? ' selected' : ''}>By chapter</option>
+            <option value="priority"${_view.group === 'priority' ? ' selected' : ''}>By priority</option>
+          </select>` : ''}
           ${_view.tab === 'open' ? `<select data-rv-filter="chapter" aria-label="Chapter">
             <option value="">All chapters</option>
             ${payload.chapters.map(ch => `<option value="${esc(ch.id)}"${_view.chapter === ch.id ? ' selected' : ''}>${esc(ch.title)}</option>`).join('')}
@@ -415,6 +503,12 @@ const RevisionNotes = (() => {
         button.onclick = async () => {
           const act = button.dataset.rvAct
           if (act === 'open') { await goTo(id); return }
+          if (act === 'priority') {
+            button.disabled = true
+            if (await setPriority(id, PRIORITY_NEXT[priorityOf(id)])) drawOverview(container, novelRel)
+            else button.disabled = false
+            return
+          }
           if (act === 'delete' && !confirm('Delete this note forever? It cannot be reopened afterwards.')) return
           button.disabled = true
           // A scene open in the editor must be on disk before main edits its file.
@@ -435,11 +529,11 @@ const RevisionNotes = (() => {
     const payload = await load(novelRel, { force: true })
     if (!container.isConnected || !payload) return
     const key = String(name).toLocaleLowerCase()
-    const notes = payload.open.filter(note => (note.scope?.characters || []).some(n => n.toLocaleLowerCase() === key))
+    const notes = sortByPriority(payload.open.filter(note => (note.scope?.characters || []).some(n => n.toLocaleLowerCase() === key)))
     if (!notes.length) { container.innerHTML = ''; return }
     container.innerHTML = `<div class="rv-char-title">💡 Revision notes <span>${notes.length}</span></div>
       ${notes.map(note => `<button type="button" class="rv-char-note" data-rv-note="${esc(note.id)}">
-        <span>${esc(note.text ? notePlain(note.text) : '(empty note)')}</span><small>${esc(homeLabel(note))}</small></button>`).join('')}`
+        <span>${prioFlag(note.id)}${esc(note.text ? notePlain(note.text) : '(empty note)')}</span><small>${esc(homeLabel(note))}</small></button>`).join('')}`
     container.querySelectorAll('[data-rv-note]').forEach(button => { button.onclick = () => goTo(button.dataset.rvNote) })
   }
 
@@ -452,16 +546,16 @@ const RevisionNotes = (() => {
     const scenes = payload.scenes.filter(scene => scene.path.slice(0, scene.path.lastIndexOf('/')) === chapterPath)
     const sceneIds = new Set(scenes.map(scene => scene.scene_id))
     const chapterIds = new Set(scenes.map(scene => scene.chapter_id).filter(Boolean))
-    const notes = payload.open.filter(note =>
+    const notes = sortByPriority(payload.open.filter(note =>
       (note.home_path || '').startsWith(chapterPath + '/')
       || (note.scope?.scenes || []).some(id => sceneIds.has(id))
       || (note.scope?.chapters || []).some(id => chapterIds.has(id))
-      || note.scope?.book)
+      || note.scope?.book))
     if (!notes.length) { container.innerHTML = ''; container.hidden = true; return }
     container.hidden = false
     container.innerHTML = `<div class="rv-chapter-title">💡 ${notes.length} revision note${notes.length === 1 ? '' : 's'} for this chapter</div>
       ${notes.map(note => `<button type="button" class="rv-char-note" data-rv-note="${esc(note.id)}" title="Open this note in its scene">
-        <span>${esc(note.text ? notePlain(note.text) : '(empty note)')}</span><small>${esc(note.scope?.book ? 'Whole book · ' + homeLabel(note) : homeLabel(note))}</small></button>`).join('')}`
+        <span>${prioFlag(note.id)}${esc(note.text ? notePlain(note.text) : '(empty note)')}</span><small>${esc(note.scope?.book ? 'Whole book · ' + homeLabel(note) : homeLabel(note))}</small></button>`).join('')}`
     container.querySelectorAll('[data-rv-note]').forEach(button => { button.onclick = () => goTo(button.dataset.rvNote) })
   }
 
@@ -470,5 +564,5 @@ const RevisionNotes = (() => {
   }
 
   return { init, load, sceneOpened, refreshScene, refreshInspector, insertHere, countProse,
-    renderOverview, renderForCharacter, renderForChapter, scopeText }
+    renderOverview, renderForCharacter, renderForChapter, scopeText, priorityOf, setPriority }
 })()

@@ -706,6 +706,46 @@
       </div>
     </div>
 
+    <!-- A scene's Version 2: the scene as it is in the book on the left (read-only, with its
+         revision notes), the new version on the right. renderer/versions.js -->
+    <div id="view-versions" class="view">
+      <div id="versions-header">
+        <button class="icon-btn" id="versions-back" data-tip="Back to the scene">
+          <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="versions-titles">
+          <h2 id="versions-title">Versions</h2>
+          <span id="versions-sub"></span>
+        </div>
+        <div class="versions-layout" role="radiogroup" aria-label="Layout">
+          <button type="button" data-layout="split" role="radio">Side by side</button>
+          <button type="button" data-layout="solo" role="radio">New version only</button>
+        </div>
+        <button class="btn sm" id="versions-rename" type="button">Rename…</button>
+        <button class="btn sm" id="versions-discard" type="button">Discard…</button>
+        <button class="btn sm" id="versions-compare" type="button" title="See every change between the two and pick what to keep">Compare…</button>
+        <button class="btn sm primary" id="versions-use" type="button">Use in the Book</button>
+      </div>
+      <div id="versions-panes" data-layout="split">
+        <section class="versions-pane versions-pane-old" aria-label="The scene as it is in the book">
+          <div class="versions-pane-head">
+            <strong id="versions-old-label">Version 1</strong>
+            <span class="versions-pane-note">In the book · read-only</span>
+            <span class="versions-pane-wc" id="versions-old-wc"></span>
+          </div>
+          <div class="versions-scroll"><div id="versions-old" class="versions-page versions-read"></div></div>
+        </section>
+        <section class="versions-pane versions-pane-new" aria-label="The new version">
+          <div class="versions-pane-head">
+            <strong id="versions-new-label">Version 2</strong>
+            <span class="versions-pane-note" id="versions-save-state">Not in the book yet</span>
+            <span class="versions-pane-wc" id="versions-new-wc"></span>
+          </div>
+          <div class="versions-scroll"><div id="versions-new" class="versions-page"></div></div>
+        </section>
+      </div>
+    </div>
+
     <div id="view-read-draft" class="view">
       <div id="read-draft-header">
         <button class="icon-btn" id="read-draft-back" data-tip="Back to writing">
@@ -1626,6 +1666,7 @@
     <h3>Snapshots</h3>
     <p style="margin-bottom:12px">Up to 25 manual checkpoints per scene. Restoring saves your current version first.</p>
     <div id="snapshot-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px;min-height:40px"></div>
+    <div id="snapshot-versions" class="snapshot-versions"></div>
     <div style="display:flex;gap:6px;align-items:center">
       <input id="snapshot-name-input" type="text" class="l-field" placeholder="Name (optional)…" style="-webkit-user-select:text;user-select:text;flex:1;margin:0;height:32px;font-size:12px">
       <button class="btn primary" id="snapshot-save-btn" style="white-space:nowrap">Save Snapshot</button>
@@ -1633,6 +1674,28 @@
     <div class="modal-btns">
       <button class="btn" id="snapshot-recovery-btn" title="Backups of your whole library, and every scene's automatic snapshots" style="margin-right:auto">Recovery Center…</button>
       <button class="btn" id="snapshot-close-btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Start a new version of a scene (renderer/versions.js) -->
+<div class="overlay" id="version-start-modal">
+  <div class="modal md">
+    <h3 id="version-start-title">Start Version 2</h3>
+    <p id="version-start-message">The scene stays in the book as it is while you write the new version beside it. When you’re happy with it, swap it in; the old version is kept.</p>
+    <div class="version-start-choices">
+      <button type="button" class="version-start-choice" data-from="copy">
+        <strong>Start from a copy</strong>
+        <span>The new version begins as the scene’s words, ready to rework.</span>
+      </button>
+      <button type="button" class="version-start-choice" data-from="blank">
+        <strong>Start blank</strong>
+        <span>A fresh page, with the old version beside it to look at.</span>
+      </button>
+    </div>
+    <input id="version-start-name" type="text" class="l-field version-start-name" placeholder="Name (optional), e.g. Kit’s point of view" autocomplete="off">
+    <div class="modal-btns">
+      <button class="btn" id="version-start-cancel" type="button">Cancel</button>
     </div>
   </div>
 </div>
@@ -1902,6 +1965,7 @@
 <script src="editor.bundle.js"></script>
 <script src="editor.js"></script>
 <script src="revisions.js"></script>
+<script src="versions.js"></script>
 <script src="manuscript-docx.js"></script>
 <script src="read-draft.js"></script>
 <script src="chapter.js"></script>

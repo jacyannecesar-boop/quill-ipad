@@ -5446,8 +5446,8 @@
       this.frontier.push({ type, match: type.contentMatch });
     }
     closeFrontierNode() {
-      let open = this.frontier.pop();
-      let add = open.match.fillBefore(Fragment.empty, true);
+      let open2 = this.frontier.pop();
+      let add = open2.match.fillBefore(Fragment.empty, true);
       if (add.childCount)
         this.placed = addToFragment(this.placed, this.frontier.length, add);
     }
@@ -5480,8 +5480,8 @@
     }
     return node.copy(frag);
   }
-  function contentAfterFits($to, depth, type, match, open) {
-    let node = $to.node(depth), index = open ? $to.indexAfter(depth) : $to.index(depth);
+  function contentAfterFits($to, depth, type, match, open2) {
+    let node = $to.node(depth), index = open2 ? $to.indexAfter(depth) : $to.index(depth);
     if (index == node.childCount && !type.compatibleContent(node.type))
       return null;
     let fit = match.fillBefore(node.content, true, index);
@@ -13107,8 +13107,8 @@
       return this.customState || this.editor.state;
     }
     get commands() {
-      const { rawCommands, editor: editor3, state } = this;
-      const { view } = editor3;
+      const { rawCommands, editor: editor4, state } = this;
+      const { view } = editor4;
       const { tr } = state;
       const props = this.buildProps(tr);
       return Object.fromEntries(Object.entries(rawCommands).map(([name, command2]) => {
@@ -13127,8 +13127,8 @@
       return () => this.createCan();
     }
     createChain(startTr, shouldDispatch = true) {
-      const { rawCommands, editor: editor3, state } = this;
-      const { view } = editor3;
+      const { rawCommands, editor: editor4, state } = this;
+      const { view } = editor4;
       const callbacks = [];
       const hasStartTransaction = !!startTr;
       const tr = startTr || state.tr;
@@ -13196,11 +13196,11 @@
       } });
     }
     buildProps(tr, shouldDispatch = true) {
-      const { rawCommands, editor: editor3, state } = this;
-      const { view } = editor3;
+      const { rawCommands, editor: editor4, state } = this;
+      const { view } = editor4;
       const props = {
         tr,
-        editor: editor3,
+        editor: editor4,
         view,
         state: createChainableState({
           state,
@@ -13218,9 +13218,9 @@
       return props;
     }
   };
-  var blur = () => ({ editor: editor3, view }) => {
+  var blur = () => ({ editor: editor4, view }) => {
     requestAnimationFrame(() => {
-      if (!editor3.isDestroyed) {
+      if (!editor4.isDestroyed) {
         var _window;
         view.dom.blur();
         (_window = window) === null || _window === void 0 || (_window = _window.getSelection()) === null || _window === void 0 || _window.removeAllRanges();
@@ -13259,8 +13259,8 @@
   var createParagraphNear$1 = () => ({ state, dispatch }) => {
     return createParagraphNear(state, dispatch);
   };
-  var cut = (originRange, targetPos) => ({ editor: editor3, tr }) => {
-    const { state } = editor3;
+  var cut = (originRange, targetPos) => ({ editor: editor4, tr }) => {
+    const { state } = editor4;
     const contentSlice = state.doc.slice(originRange.from, originRange.to);
     tr.deleteRange(originRange.from, originRange.to);
     const newPos = tr.mapping.map(targetPos);
@@ -13455,7 +13455,7 @@
   function isSafari() {
     return typeof navigator !== "undefined" ? /^((?!chrome|android).)*safari/i.test(navigator.userAgent) : false;
   }
-  var focus = (position = null, options = {}) => ({ editor: editor3, view, tr, dispatch }) => {
+  var focus = (position = null, options = {}) => ({ editor: editor4, view, tr, dispatch }) => {
     options = {
       scrollIntoView: true,
       ...options
@@ -13464,9 +13464,9 @@
       if (isiOS() || isAndroid()) view.dom.focus();
       if (isSafari() && !isiOS() && !isAndroid()) view.dom.focus({ preventScroll: true });
       requestAnimationFrame(() => {
-        if (!editor3.isDestroyed) {
+        if (!editor4.isDestroyed) {
           view.focus();
-          if (options === null || options === void 0 ? void 0 : options.scrollIntoView) editor3.commands.scrollIntoView();
+          if (options === null || options === void 0 ? void 0 : options.scrollIntoView) editor4.commands.scrollIntoView();
         }
       });
     };
@@ -13475,12 +13475,12 @@
     } catch {
       return false;
     }
-    if (dispatch && position === null && !isTextSelection(editor3.state.selection)) {
+    if (dispatch && position === null && !isTextSelection(editor4.state.selection)) {
       delayedFocus();
       return true;
     }
-    const selection = resolveFocusPosition(tr.doc, position) || editor3.state.selection;
-    const isSameSelection = editor3.state.selection.eq(selection);
+    const selection = resolveFocusPosition(tr.doc, position) || editor4.state.selection;
+    const isSameSelection = editor4.state.selection.eq(selection);
     if (dispatch) {
       if (!isSameSelection) tr.setSelection(selection);
       if (isSameSelection && tr.storedMarks) tr.setStoredMarks(tr.storedMarks);
@@ -13582,10 +13582,10 @@
     });
     tr.setSelection(Selection.near(tr.doc.resolve(end), bias));
   }
-  var insertContentAt = (position, value, options) => ({ tr, dispatch, editor: editor3 }) => {
+  var insertContentAt = (position, value, options) => ({ tr, dispatch, editor: editor4 }) => {
     if (dispatch) {
       options = {
-        parseOptions: editor3.options.parseOptions,
+        parseOptions: editor4.options.parseOptions,
         updateSelection: true,
         applyInputRules: false,
         applyPasteRules: false,
@@ -13593,11 +13593,11 @@
       };
       let content;
       const emitContentError = (error) => {
-        editor3.emit("contentError", {
-          editor: editor3,
+        editor4.emit("contentError", {
+          editor: editor4,
           error,
           disableCollaboration: () => {
-            if ("collaboration" in editor3.storage && typeof editor3.storage.collaboration === "object" && editor3.storage.collaboration) editor3.storage.collaboration.isDisabled = true;
+            if ("collaboration" in editor4.storage && typeof editor4.storage.collaboration === "object" && editor4.storage.collaboration) editor4.storage.collaboration.isDisabled = true;
           }
         });
       };
@@ -13605,8 +13605,8 @@
         preserveWhitespace: "full",
         ...options.parseOptions
       };
-      if (!options.errorOnInvalidContent && !editor3.options.enableContentCheck && editor3.options.emitContentError) try {
-        createNodeFromContent(value, editor3.schema, {
+      if (!options.errorOnInvalidContent && !editor4.options.enableContentCheck && editor4.options.emitContentError) try {
+        createNodeFromContent(value, editor4.schema, {
           parseOptions,
           errorOnInvalidContent: true
         });
@@ -13615,9 +13615,9 @@
       }
       try {
         var _options$errorOnInval;
-        content = createNodeFromContent(value, editor3.schema, {
+        content = createNodeFromContent(value, editor4.schema, {
           parseOptions,
-          errorOnInvalidContent: (_options$errorOnInval = options.errorOnInvalidContent) !== null && _options$errorOnInval !== void 0 ? _options$errorOnInval : editor3.options.enableContentCheck
+          errorOnInvalidContent: (_options$errorOnInval = options.errorOnInvalidContent) !== null && _options$errorOnInval !== void 0 ? _options$errorOnInval : editor4.options.enableContentCheck
         });
       } catch (e) {
         emitContentError(e);
@@ -13684,7 +13684,7 @@
     }
     return null;
   }
-  var insertDefaultBlock = (options = {}) => ({ tr, dispatch, editor: editor3 }) => {
+  var insertDefaultBlock = (options = {}) => ({ tr, dispatch, editor: editor4 }) => {
     const { pos, attrs, content, updateSelection: updateSelection2 = true } = options;
     let $pos;
     if (typeof pos === "number") $pos = tr.doc.resolve(pos);
@@ -13696,7 +13696,7 @@
     const filteredAttrs = attrs ? Object.fromEntries(Object.entries(attrs).filter(([key2]) => validAttrKeys.includes(key2))) : {};
     let node;
     if (content) {
-      const parsed = createNodeFromContent(content, editor3.schema);
+      const parsed = createNodeFromContent(content, editor4.schema);
       node = defaultType.createAndFill(filteredAttrs, parsed);
     } else node = defaultType.createAndFill(filteredAttrs);
     if (!node) return false;
@@ -13774,7 +13774,7 @@
     if (shift2) result = `Shift-${result}`;
     return result;
   }
-  var keyboardShortcut = (name) => ({ editor: editor3, view, tr, dispatch }) => {
+  var keyboardShortcut = (name) => ({ editor: editor4, view, tr, dispatch }) => {
     const keys2 = normalizeKeyName2(name).split(/-(?!$)/);
     const key2 = keys2.find((item) => ![
       "Alt",
@@ -13791,7 +13791,7 @@
       bubbles: true,
       cancelable: true
     });
-    const capturedTransaction = editor3.captureTransaction(() => {
+    const capturedTransaction = editor4.captureTransaction(() => {
       view.someProp("handleKeyDown", (f) => f(view, event));
     });
     capturedTransaction === null || capturedTransaction === void 0 || capturedTransaction.steps.forEach((step) => {
@@ -13905,10 +13905,10 @@
       errorOnInvalidContent: options.errorOnInvalidContent
     });
   }
-  var setContent = (content, { errorOnInvalidContent, emitUpdate = true, parseOptions = {} } = {}) => ({ editor: editor3, tr, dispatch, commands }) => {
+  var setContent = (content, { errorOnInvalidContent, emitUpdate = true, parseOptions = {} } = {}) => ({ editor: editor4, tr, dispatch, commands }) => {
     const { doc: doc3 } = tr;
     if (parseOptions.preserveWhitespace !== "full") {
-      const document2 = createDocument(content, editor3.schema, parseOptions, { errorOnInvalidContent: errorOnInvalidContent !== null && errorOnInvalidContent !== void 0 ? errorOnInvalidContent : editor3.options.enableContentCheck });
+      const document2 = createDocument(content, editor4.schema, parseOptions, { errorOnInvalidContent: errorOnInvalidContent !== null && errorOnInvalidContent !== void 0 ? errorOnInvalidContent : editor4.options.enableContentCheck });
       if (dispatch) {
         const nodes = isFragment(document2) ? document2.content : [document2];
         tr.replaceWith(0, doc3.content.size, nodes).setMeta("preventUpdate", !emitUpdate);
@@ -13921,7 +13921,7 @@
       to: doc3.content.size
     }, content, {
       parseOptions,
-      errorOnInvalidContent: errorOnInvalidContent !== null && errorOnInvalidContent !== void 0 ? errorOnInvalidContent : editor3.options.enableContentCheck
+      errorOnInvalidContent: errorOnInvalidContent !== null && errorOnInvalidContent !== void 0 ? errorOnInvalidContent : editor4.options.enableContentCheck
     });
   };
   function getMarkAttributes(state, typeOrName) {
@@ -14208,7 +14208,7 @@
     if ((extensionAttribute === null || extensionAttribute === void 0 || (_extensionAttribute$a2 = extensionAttribute.attribute) === null || _extensionAttribute$a2 === void 0 ? void 0 : _extensionAttribute$a2.validate) !== void 0) spec.validate = extensionAttribute.attribute.validate;
     return [extensionAttribute.name, spec];
   }
-  function getSchemaByResolvedExtensions(extensions, editor3) {
+  function getSchemaByResolvedExtensions(extensions, editor4) {
     var _nodeExtensions$find;
     const allAttributes = getAttributesFromExtensions(extensions);
     const { nodeExtensions, markExtensions } = splitExtensions(extensions);
@@ -14219,7 +14219,7 @@
         name: extension.name,
         options: extension.options,
         storage: extension.storage,
-        editor: editor3
+        editor: editor4
       };
       const schema = cleanUpSchemaItem({
         ...extensions.reduce((fields, e) => {
@@ -14260,7 +14260,7 @@
         name: extension.name,
         options: extension.options,
         storage: extension.storage,
-        editor: editor3
+        editor: editor4
       };
       const schema = cleanUpSchemaItem({
         ...extensions.reduce((fields, e) => {
@@ -14749,15 +14749,15 @@
       state.tr.ensureMarks(filteredMarks);
     }
   }
-  var splitBlock2 = ({ keepMarks = true } = {}) => ({ tr, state, dispatch, editor: editor3 }) => {
+  var splitBlock2 = ({ keepMarks = true } = {}) => ({ tr, state, dispatch, editor: editor4 }) => {
     const { selection, doc: doc3 } = tr;
     const { $from, $to } = selection;
-    const extensionAttributes = editor3.extensionManager.attributes;
+    const extensionAttributes = editor4.extensionManager.attributes;
     const newAttributes = getSplittedAttributes(extensionAttributes, $from.node().type.name, $from.node().attrs);
     if (selection instanceof NodeSelection && selection.node.isBlock) {
       if (!$from.parentOffset || !canSplit(doc3, $from.pos)) return false;
       if (dispatch) {
-        if (keepMarks) ensureMarks(state, editor3.extensionManager.splittableMarks);
+        if (keepMarks) ensureMarks(state, editor4.extensionManager.splittableMarks);
         tr.split($from.pos).scrollIntoView();
       }
       return true;
@@ -14787,19 +14787,19 @@
           if ($from.node(-1).canReplaceWith($first.index(), $first.index() + 1, deflt)) tr.setNodeMarkup(tr.mapping.map($from.before()), deflt);
         }
       }
-      if (keepMarks) ensureMarks(state, editor3.extensionManager.splittableMarks);
+      if (keepMarks) ensureMarks(state, editor4.extensionManager.splittableMarks);
       tr.scrollIntoView();
     }
     return can;
   };
-  var splitListItem = (typeOrName, overrideAttrs = {}) => ({ tr, state, dispatch, editor: editor3 }) => {
+  var splitListItem = (typeOrName, overrideAttrs = {}) => ({ tr, state, dispatch, editor: editor4 }) => {
     const type = getNodeType(typeOrName, state.schema);
     const { $from, $to } = state.selection;
     const node = state.selection.node;
     if (node && node.isBlock || $from.depth < 2 || !$from.sameParent($to)) return false;
     const grandParent = $from.node(-1);
     if (grandParent.type !== type) return false;
-    const extensionAttributes = editor3.extensionManager.attributes;
+    const extensionAttributes = editor4.extensionManager.attributes;
     if ($from.parent.content.size === 0 && $from.node(-1).childCount === $from.indexAfter(-1)) {
       if ($from.depth === 2 || $from.node(-3).type !== type || $from.index(-2) !== $from.node(-2).childCount - 1) return false;
       if (dispatch) {
@@ -14849,7 +14849,7 @@
     if (!canSplit(tr.doc, $from.pos, 2)) return false;
     if (dispatch) {
       const { selection, storedMarks } = state;
-      const { splittableMarks } = editor3.extensionManager;
+      const { splittableMarks } = editor4.extensionManager;
       const marks = storedMarks || selection.$to.parentOffset && selection.$from.marks();
       tr.split($from.pos, 2, types).scrollIntoView();
       if (!marks || !dispatch) return true;
@@ -14894,8 +14894,8 @@
     const $end = doc3.resolve(list.nodeSize - 1);
     return TextSelection.between($start, $end);
   }
-  var toggleList = (listTypeOrName, itemTypeOrName, keepMarks, attributes = {}) => ({ editor: editor3, tr, state, dispatch, chain, commands, can }) => {
-    const { extensions, splittableMarks } = editor3.extensionManager;
+  var toggleList = (listTypeOrName, itemTypeOrName, keepMarks, attributes = {}) => ({ editor: editor4, tr, state, dispatch, chain, commands, can }) => {
+    const { extensions, splittableMarks } = editor4.extensionManager;
     const listType = getNodeType(listTypeOrName, state.schema);
     const itemType = getNodeType(itemTypeOrName, state.schema);
     const { selection, storedMarks } = state;
@@ -14986,14 +14986,14 @@
     }
     return false;
   };
-  var unsetAllMarks = (options = {}) => ({ tr, dispatch, editor: editor3 }) => {
+  var unsetAllMarks = (options = {}) => ({ tr, dispatch, editor: editor4 }) => {
     const { ignoreClearable = false } = options;
     const { selection } = tr;
     const { empty: empty2, ranges } = selection;
     if (empty2) return true;
-    const { nonClearableMarks } = editor3.extensionManager;
+    const { nonClearableMarks } = editor4.extensionManager;
     if (dispatch) {
-      const clearableMarkTypes = Object.values(editor3.schema.marks).filter((markType) => ignoreClearable || !nonClearableMarks.includes(markType.name));
+      const clearableMarkTypes = Object.values(editor4.schema.marks).filter((markType) => ignoreClearable || !nonClearableMarks.includes(markType.name));
       ranges.forEach((range) => {
         for (const markType of clearableMarkTypes) tr.removeMark(range.$from.pos, range.$to.pos, markType);
       });
@@ -15194,20 +15194,20 @@
     wrapInList: () => wrapInList$1
   });
   var depthByEditor = /* @__PURE__ */ new WeakMap();
-  function runInDecorationApplyScope(editor3, callback) {
+  function runInDecorationApplyScope(editor4, callback) {
     var _depthByEditor$get;
-    depthByEditor.set(editor3, ((_depthByEditor$get = depthByEditor.get(editor3)) !== null && _depthByEditor$get !== void 0 ? _depthByEditor$get : 0) + 1);
+    depthByEditor.set(editor4, ((_depthByEditor$get = depthByEditor.get(editor4)) !== null && _depthByEditor$get !== void 0 ? _depthByEditor$get : 0) + 1);
     try {
       return callback();
     } finally {
       var _depthByEditor$get2;
-      const remaining = ((_depthByEditor$get2 = depthByEditor.get(editor3)) !== null && _depthByEditor$get2 !== void 0 ? _depthByEditor$get2 : 1) - 1;
-      if (remaining > 0) depthByEditor.set(editor3, remaining);
-      else depthByEditor.delete(editor3);
+      const remaining = ((_depthByEditor$get2 = depthByEditor.get(editor4)) !== null && _depthByEditor$get2 !== void 0 ? _depthByEditor$get2 : 1) - 1;
+      if (remaining > 0) depthByEditor.set(editor4, remaining);
+      else depthByEditor.delete(editor4);
     }
   }
-  function isInDecorationApplyScope(editor3) {
-    return depthByEditor.has(editor3);
+  function isInDecorationApplyScope(editor4) {
+    return depthByEditor.has(editor4);
   }
   var EventEmitter = class {
     constructor() {
@@ -15473,7 +15473,7 @@
     * @returns A ProseMirror plugin with state management
     */
     createPlugin() {
-      const { editor: editor3, entries } = this;
+      const { editor: editor4, entries } = this;
       return new Plugin({
         key: DECORATION_MANAGER_PLUGIN_KEY,
         state: {
@@ -15501,11 +15501,11 @@
             const decorationSetsByExtension = {};
             const widgetKeysByExtension = {};
             const recomputedNames = /* @__PURE__ */ new Set();
-            runInDecorationApplyScope(editor3, () => {
+            runInDecorationApplyScope(editor4, () => {
               for (const { name, spec } of entries) {
                 const forced = forceAll || forceName === name;
                 if (!shouldRecomputeDecoration(spec, {
-                  editor: editor3,
+                  editor: editor4,
                   tr,
                   oldState,
                   newState
@@ -15819,8 +15819,8 @@ ${indentedChild}`;
     });
     return output;
   }
-  function updateMarkViewAttributes(checkMark, editor3, attrs = {}) {
-    const { state } = editor3;
+  function updateMarkViewAttributes(checkMark, editor4, attrs = {}) {
+    const { state } = editor4;
     const { doc: doc3, tr } = state;
     const thisMark = checkMark;
     doc3.descendants((node, pos) => {
@@ -15845,7 +15845,7 @@ ${indentedChild}`;
         tr.addMark(from2, to, updatedMark);
       }
     });
-    if (tr.docChanged) editor3.view.dispatch(tr);
+    if (tr.docChanged) editor4.view.dispatch(tr);
   }
   var InputRule = class {
     constructor(config) {
@@ -15871,8 +15871,8 @@ ${indentedChild}`;
   };
   function run$1(config) {
     var _ref;
-    const { editor: editor3, from: from2, to, text, rules, plugin } = config;
-    const { view } = editor3;
+    const { editor: editor4, from: from2, to, text, rules, plugin } = config;
+    const { view } = editor4;
     if (view.composing) return false;
     const $from = view.state.doc.resolve(from2);
     if ($from.parent.type.spec.code || !!((_ref = $from.nodeBefore || $from.nodeAfter) === null || _ref === void 0 ? void 0 : _ref.marks.find((mark) => mark.type.spec.code))) return false;
@@ -15897,7 +15897,7 @@ ${indentedChild}`;
         to
       };
       const { commands, chain, can } = new CommandManager({
-        editor: editor3,
+        editor: editor4,
         state
       });
       if (rule.handler({
@@ -15920,7 +15920,7 @@ ${indentedChild}`;
     return matched;
   }
   function inputRulesPlugin(props) {
-    const { editor: editor3, rules } = props;
+    const { editor: editor4, rules } = props;
     const plugin = new Plugin({
       state: {
         init() {
@@ -15937,7 +15937,7 @@ ${indentedChild}`;
             const { from: from2 } = simulatedInputMeta;
             const to = from2 + text.length;
             run$1({
-              editor: editor3,
+              editor: editor4,
               from: from2,
               to,
               text,
@@ -15951,7 +15951,7 @@ ${indentedChild}`;
       props: {
         handleTextInput(view, from2, to, text) {
           return run$1({
-            editor: editor3,
+            editor: editor4,
             from: from2,
             to,
             text,
@@ -15963,7 +15963,7 @@ ${indentedChild}`;
           setTimeout(() => {
             const { $cursor } = view.state.selection;
             if ($cursor) run$1({
-              editor: editor3,
+              editor: editor4,
               from: $cursor.pos,
               to: $cursor.pos,
               text: "",
@@ -15977,7 +15977,7 @@ ${indentedChild}`;
           if (event.key !== "Enter") return false;
           const { $cursor } = view.state.selection;
           if ($cursor) return run$1({
-            editor: editor3,
+            editor: editor4,
             from: $cursor.pos,
             to: $cursor.pos,
             text: "\n",
@@ -16049,16 +16049,16 @@ ${indentedChild}`;
       const resolvedConfig = typeof config === "function" ? config() : config;
       return new Mark3(resolvedConfig);
     }
-    static handleExit({ editor: editor3, mark }) {
-      const { tr } = editor3.state;
-      const currentPos = editor3.state.selection.$from;
+    static handleExit({ editor: editor4, mark }) {
+      const { tr } = editor4.state;
+      const currentPos = editor4.state.selection.$from;
       if (currentPos.pos === currentPos.end()) {
         const currentMarks = currentPos.marks();
         if (!!!currentMarks.find((m) => (m === null || m === void 0 ? void 0 : m.type.name) === mark.name)) return false;
         const removeMark2 = currentMarks.find((m) => (m === null || m === void 0 ? void 0 : m.type.name) === mark.name);
         if (removeMark2) tr.removeStoredMark(removeMark2);
         tr.insertText(" ", currentPos.pos);
-        editor3.view.dispatch(tr);
+        editor4.view.dispatch(tr);
         return true;
       }
       return false;
@@ -16094,9 +16094,9 @@ ${indentedChild}`;
     });
   };
   function run(config) {
-    const { editor: editor3, state, from: from2, to, rule, pasteEvent, dropEvent } = config;
+    const { editor: editor4, state, from: from2, to, rule, pasteEvent, dropEvent } = config;
     const { commands, chain, can } = new CommandManager({
-      editor: editor3,
+      editor: editor4,
       state
     });
     const handlers2 = [];
@@ -16139,7 +16139,7 @@ ${indentedChild}`;
     return event;
   };
   function pasteRulesPlugin(props) {
-    const { editor: editor3, rules } = props;
+    const { editor: editor4, rules } = props;
     let dragSourceElement = null;
     let isPastedFromProseMirror = false;
     let isDroppedFromProseMirror = false;
@@ -16157,7 +16157,7 @@ ${indentedChild}`;
         transaction: tr
       });
       if (!run({
-        editor: editor3,
+        editor: editor4,
         state: chainableState,
         from: Math.max(from2 - 1, 0),
         to: to.b - 1,
@@ -16179,7 +16179,7 @@ ${indentedChild}`;
           const handleDragstart = (event) => {
             var _view$dom$parentEleme;
             dragSourceElement = ((_view$dom$parentEleme = view.dom.parentElement) === null || _view$dom$parentEleme === void 0 ? void 0 : _view$dom$parentEleme.contains(event.target)) ? view.dom.parentElement : null;
-            if (dragSourceElement) tiptapDragFromOtherEditor = editor3;
+            if (dragSourceElement) tiptapDragFromOtherEditor = editor4;
           };
           const handleDragend = () => {
             if (tiptapDragFromOtherEditor) tiptapDragFromOtherEditor = null;
@@ -16252,14 +16252,14 @@ ${indentedChild}`;
     });
   }
   var ExtensionManager = class {
-    constructor(extensions, editor3) {
+    constructor(extensions, editor4) {
       this.splittableMarks = [];
       this.nonClearableMarks = [];
       this.decorationManager = null;
-      this.editor = editor3;
+      this.editor = editor4;
       this.baseExtensions = extensions;
       this.extensions = resolveExtensions(extensions);
-      this.schema = getSchemaByResolvedExtensions(this.extensions, editor3);
+      this.schema = getSchemaByResolvedExtensions(this.extensions, editor4);
       this.setupExtensions();
     }
     /**
@@ -16287,25 +16287,25 @@ ${indentedChild}`;
     * @returns An array of Prosemirror plugins
     */
     get plugins() {
-      const { editor: editor3 } = this;
+      const { editor: editor4 } = this;
       const allPlugins = sortExtensions([...this.extensions].reverse()).flatMap((extension) => {
         const context = {
           name: extension.name,
           options: extension.options,
           storage: this.editor.extensionStorage[extension.name],
-          editor: editor3,
+          editor: editor4,
           type: getSchemaTypeByName(extension.name, this.schema)
         };
         const plugins = [];
         const addKeyboardShortcuts = getExtensionField(extension, "addKeyboardShortcuts", context);
         let defaultBindings = {};
         if (extension.type === "mark" && getExtensionField(extension, "exitable", context)) defaultBindings.ArrowRight = () => Mark2.handleExit({
-          editor: editor3,
+          editor: editor4,
           mark: extension
         });
         if (addKeyboardShortcuts) {
           const bindings = Object.fromEntries(Object.entries(addKeyboardShortcuts()).map(([shortcut, method]) => {
-            return [shortcut, () => method({ editor: editor3 })];
+            return [shortcut, () => method({ editor: editor4 })];
           }));
           defaultBindings = {
             ...defaultBindings,
@@ -16315,11 +16315,11 @@ ${indentedChild}`;
         const keyMapPlugin = keymap(defaultBindings);
         plugins.push(keyMapPlugin);
         const addInputRules = getExtensionField(extension, "addInputRules", context);
-        if (isExtensionRulesEnabled(extension, editor3.options.enableInputRules) && addInputRules) {
+        if (isExtensionRulesEnabled(extension, editor4.options.enableInputRules) && addInputRules) {
           const rules = addInputRules();
           if (rules && rules.length) {
             const inputResult = inputRulesPlugin({
-              editor: editor3,
+              editor: editor4,
               rules
             });
             const inputPlugins = Array.isArray(inputResult) ? inputResult : [inputResult];
@@ -16327,11 +16327,11 @@ ${indentedChild}`;
           }
         }
         const addPasteRules = getExtensionField(extension, "addPasteRules", context);
-        if (isExtensionRulesEnabled(extension, editor3.options.enablePasteRules) && addPasteRules) {
+        if (isExtensionRulesEnabled(extension, editor4.options.enablePasteRules) && addPasteRules) {
           const rules = addPasteRules();
           if (rules && rules.length) {
             const pasteRules = pasteRulesPlugin({
-              editor: editor3,
+              editor: editor4,
               rules
             });
             plugins.push(...pasteRules);
@@ -16357,7 +16357,7 @@ ${indentedChild}`;
     */
     createDecorationPlugin() {
       var _this$decorationManag;
-      const { editor: editor3 } = this;
+      const { editor: editor4 } = this;
       (_this$decorationManag = this.decorationManager) === null || _this$decorationManag === void 0 || _this$decorationManag.destroy();
       const entries = [];
       this.extensions.forEach((extension) => {
@@ -16365,7 +16365,7 @@ ${indentedChild}`;
           name: extension.name,
           options: extension.options,
           storage: this.editor.extensionStorage[extension.name],
-          editor: editor3,
+          editor: editor4,
           type: getSchemaTypeByName(extension.name, this.schema)
         });
         if (!addDecorations) return;
@@ -16375,7 +16375,7 @@ ${indentedChild}`;
         });
       });
       this.decorationManager = new DecorationManager({
-        editor: editor3,
+        editor: editor4,
         entries
       });
       return this.decorationManager.plugin;
@@ -16392,7 +16392,7 @@ ${indentedChild}`;
     * @returns An object with all node views where the key is the node name and the value is the node view function
     */
     get nodeViews() {
-      const { editor: editor3 } = this;
+      const { editor: editor4 } = this;
       const { nodeExtensions } = splitExtensions(this.extensions);
       return Object.fromEntries(nodeExtensions.filter((extension) => !!getExtensionField(extension, "addNodeView")).map((extension) => {
         const extensionAttributes = this.attributes.filter((attribute) => attribute.type === extension.name);
@@ -16400,7 +16400,7 @@ ${indentedChild}`;
           name: extension.name,
           options: extension.options,
           storage: this.editor.extensionStorage[extension.name],
-          editor: editor3,
+          editor: editor4,
           type: getNodeType(extension.name, this.schema)
         });
         if (!addNodeView) return [];
@@ -16414,7 +16414,7 @@ ${indentedChild}`;
             getPos,
             decorations,
             innerDecorations,
-            editor: editor3,
+            editor: editor4,
             extension,
             HTMLAttributes
           });
@@ -16428,13 +16428,13 @@ ${indentedChild}`;
     * @returns A composed dispatch function
     */
     dispatchTransaction(baseDispatch) {
-      const { editor: editor3 } = this;
+      const { editor: editor4 } = this;
       return sortExtensions([...this.extensions].reverse()).reduceRight((next, extension) => {
         const context = {
           name: extension.name,
           options: extension.options,
           storage: this.editor.extensionStorage[extension.name],
-          editor: editor3,
+          editor: editor4,
           type: getSchemaTypeByName(extension.name, this.schema)
         };
         const dispatchTransaction = getExtensionField(extension, "dispatchTransaction", context);
@@ -16453,13 +16453,13 @@ ${indentedChild}`;
     * @returns A composed transform function that chains all extension transforms
     */
     transformPastedHTML(baseTransform) {
-      const { editor: editor3 } = this;
+      const { editor: editor4 } = this;
       return sortExtensions([...this.extensions]).reduce((transform, extension) => {
         const context = {
           name: extension.name,
           options: extension.options,
           storage: this.editor.extensionStorage[extension.name],
-          editor: editor3,
+          editor: editor4,
           type: getSchemaTypeByName(extension.name, this.schema)
         };
         const extensionTransform = getExtensionField(extension, "transformPastedHTML", context);
@@ -16471,7 +16471,7 @@ ${indentedChild}`;
       }, baseTransform || ((html) => html));
     }
     get markViews() {
-      const { editor: editor3 } = this;
+      const { editor: editor4 } = this;
       const { markExtensions } = splitExtensions(this.extensions);
       return Object.fromEntries(markExtensions.filter((extension) => !!getExtensionField(extension, "addMarkView")).map((extension) => {
         const extensionAttributes = this.attributes.filter((attribute) => attribute.type === extension.name);
@@ -16479,7 +16479,7 @@ ${indentedChild}`;
           name: extension.name,
           options: extension.options,
           storage: this.editor.extensionStorage[extension.name],
-          editor: editor3,
+          editor: editor4,
           type: getMarkType(extension.name, this.schema)
         });
         if (!addMarkView) return [];
@@ -16489,11 +16489,11 @@ ${indentedChild}`;
             mark,
             view,
             inline,
-            editor: editor3,
+            editor: editor4,
             extension,
             HTMLAttributes,
             updateAttributes: (attrs) => {
-              updateMarkViewAttributes(mark, editor3, attrs);
+              updateMarkViewAttributes(mark, editor4, attrs);
             }
           });
         };
@@ -16603,8 +16603,8 @@ ${indentedChild}`;
       return [new Plugin({
         key: new PluginKey("clipboardTextSerializer"),
         props: { clipboardTextSerializer: () => {
-          const { editor: editor3 } = this;
-          const { state, schema } = editor3;
+          const { editor: editor4 } = this;
+          const { state, schema } = editor4;
           const { doc: doc3, selection } = state;
           const textSerializers = getTextSerializersFromSchema(schema);
           const { blockSeparator } = this.options;
@@ -16718,19 +16718,19 @@ ${indentedChild}`;
   var FocusEvents = Extension.create({
     name: "focusEvents",
     addProseMirrorPlugins() {
-      const { editor: editor3 } = this;
+      const { editor: editor4 } = this;
       return [new Plugin({
         key: focusEventsPluginKey,
         props: { handleDOMEvents: {
           focus: (view, event) => {
-            editor3.isFocused = true;
-            const transaction = editor3.state.tr.setMeta("focus", { event }).setMeta("addToHistory", false);
+            editor4.isFocused = true;
+            const transaction = editor4.state.tr.setMeta("focus", { event }).setMeta("addToHistory", false);
             view.dispatch(transaction);
             return false;
           },
           blur: (view, event) => {
-            editor3.isFocused = false;
-            const transaction = editor3.state.tr.setMeta("blur", { event }).setMeta("addToHistory", false);
+            editor4.isFocused = false;
+            const transaction = editor4.state.tr.setMeta("blur", { event }).setMeta("addToHistory", false);
             view.dispatch(transaction);
             return false;
           }
@@ -16910,12 +16910,12 @@ ${indentedChild}`;
     get name() {
       return this.node.type.name;
     }
-    constructor(pos, editor3, isBlock = false, node = null) {
+    constructor(pos, editor4, isBlock = false, node = null) {
       this.currentNode = null;
       this.actualDepth = null;
       this.isBlock = isBlock;
       this.resolvedPos = pos;
-      this.editor = editor3;
+      this.editor = editor4;
       this.currentNode = node;
     }
     get node() {
@@ -17536,11 +17536,11 @@ img.ProseMirror-separator {
         transaction
       });
       const mostRecentFocusTr = transactions.findLast((tr) => tr.getMeta("focus") || tr.getMeta("blur"));
-      const focus4 = mostRecentFocusTr === null || mostRecentFocusTr === void 0 ? void 0 : mostRecentFocusTr.getMeta("focus");
+      const focus5 = mostRecentFocusTr === null || mostRecentFocusTr === void 0 ? void 0 : mostRecentFocusTr.getMeta("focus");
       const blur2 = mostRecentFocusTr === null || mostRecentFocusTr === void 0 ? void 0 : mostRecentFocusTr.getMeta("blur");
-      if (focus4) this.emit("focus", {
+      if (focus5) this.emit("focus", {
         editor: this,
-        event: focus4.event,
+        event: focus5.event,
         transaction: mostRecentFocusTr
       });
       if (blur2) this.emit("blur", {
@@ -18278,9 +18278,9 @@ img.ProseMirror-separator {
   var src_default8 = Underline;
 
   // node_modules/@tiptap/extension-blockquote/dist/index.js
-  var handleBackspace = (editor3, type) => {
+  var handleBackspace = (editor4, type) => {
     var _previous$lastChild;
-    const { state } = editor3;
+    const { state } = editor4;
     const { selection } = state;
     if (!selection.empty) return false;
     const { $from } = selection;
@@ -18290,11 +18290,11 @@ img.ProseMirror-separator {
     const parent = $from.node(parentDepth);
     const index = $from.index(parentDepth);
     if (index === 0) return false;
-    if (parent.type === type) return editor3.commands.lift(type.name);
+    if (parent.type === type) return editor4.commands.lift(type.name);
     const previous = parent.child(index - 1);
     if (previous.type !== type || !((_previous$lastChild = previous.lastChild) === null || _previous$lastChild === void 0 ? void 0 : _previous$lastChild.isTextblock)) return false;
     const targetPos = $from.before() - 1 - 1;
-    return editor3.commands.command(({ tr, dispatch }) => {
+    return editor4.commands.command(({ tr, dispatch }) => {
       if (!dispatch) return true;
       const content = $from.parent.content;
       const slice2 = new Slice(content, 0, 0);
@@ -18401,12 +18401,12 @@ ${prefix}
       return { type: "hardBreak" };
     },
     addCommands() {
-      return { setHardBreak: () => ({ commands, chain, state, editor: editor3 }) => {
+      return { setHardBreak: () => ({ commands, chain, state, editor: editor4 }) => {
         return commands.first([() => commands.exitCode(), () => commands.command(() => {
           const { selection, storedMarks } = state;
           if (selection.$from.parent.type.spec.isolating) return false;
           const { keepMarks } = this.options;
-          const { splittableMarks } = editor3.extensionManager;
+          const { splittableMarks } = editor4.extensionManager;
           const marks = storedMarks || selection.$to.parentOffset && selection.$from.marks();
           return chain().insertContent({ type: this.name }).command(({ tr, dispatch }) => {
             if (dispatch && marks && keepMarks) {
@@ -18608,8 +18608,8 @@ ${prefix}
     if (dispatch) dispatch(tr);
     return true;
   };
-  var handleDeleteBranchingNestedList = (editor3, itemName, wrapperNames) => {
-    return hoistBranchingNestedList(editor3.state, editor3.view.dispatch, itemName, wrapperNames);
+  var handleDeleteBranchingNestedList = (editor4, itemName, wrapperNames) => {
+    return hoistBranchingNestedList(editor4.state, editor4.view.dispatch, itemName, wrapperNames);
   };
   var createBranchingListDeleteKeymap = (itemName, wrapperNames) => {
     return Extension.create({
@@ -18893,12 +18893,12 @@ ${prefix}
     if (!previousNode || !parentListTypes.includes(previousNode.type.name)) return false;
     return true;
   };
-  var handleBackspace2 = (editor3, name, parentListTypes) => {
-    if (editor3.commands.undoInputRule()) return true;
-    if (editor3.state.selection.from !== editor3.state.selection.to) return false;
-    if (!isNodeActive(editor3.state, name) && hasListBefore(editor3.state, name, parentListTypes)) {
-      const { $anchor } = editor3.state.selection;
-      const $listPos = editor3.state.doc.resolve($anchor.before() - 1);
+  var handleBackspace2 = (editor4, name, parentListTypes) => {
+    if (editor4.commands.undoInputRule()) return true;
+    if (editor4.state.selection.from !== editor4.state.selection.to) return false;
+    if (!isNodeActive(editor4.state, name) && hasListBefore(editor4.state, name, parentListTypes)) {
+      const { $anchor } = editor4.state.selection;
+      const $listPos = editor4.state.doc.resolve($anchor.before() - 1);
       const listDescendants = [];
       $listPos.node().descendants((node, pos) => {
         if (node.type.name === name) listDescendants.push({
@@ -18908,18 +18908,18 @@ ${prefix}
       });
       const lastItem = listDescendants.at(-1);
       if (!lastItem) return false;
-      const $lastItemPos = editor3.state.doc.resolve($listPos.start() + lastItem.pos + 1);
-      return editor3.chain().cut({
+      const $lastItemPos = editor4.state.doc.resolve($listPos.start() + lastItem.pos + 1);
+      return editor4.chain().cut({
         from: $anchor.start() - 1,
         to: $anchor.end() + 1
       }, $lastItemPos.end()).joinForward().run();
     }
-    if (!isNodeActive(editor3.state, name)) return false;
-    if (!isAtStartOfNode(editor3.state)) return false;
-    const { $from } = editor3.state.selection;
+    if (!isNodeActive(editor4.state, name)) return false;
+    if (!isAtStartOfNode(editor4.state)) return false;
+    const { $from } = editor4.state.selection;
     const itemDepth = $from.depth - 1;
-    if ($from.node(itemDepth).type !== editor3.schema.nodes[name] || $from.index(itemDepth) !== 0) return false;
-    return editor3.chain().liftListItem(name).run();
+    if ($from.node(itemDepth).type !== editor4.schema.nodes[name] || $from.index(itemDepth) !== 0) return false;
+    return editor4.chain().liftListItem(name).run();
   };
   var nextListIsDeeper = (typeOrName, state) => {
     const listDepth = getNextListDepth(typeOrName, state);
@@ -18935,18 +18935,18 @@ ${prefix}
     if (listDepth < listItemPos.depth) return true;
     return false;
   };
-  var handleDelete = (editor3, name) => {
-    if (!isNodeActive(editor3.state, name)) return false;
-    if (!isAtEndOfNode(editor3.state, name)) return false;
-    const { selection } = editor3.state;
+  var handleDelete = (editor4, name) => {
+    if (!isNodeActive(editor4.state, name)) return false;
+    if (!isAtEndOfNode(editor4.state, name)) return false;
+    const { selection } = editor4.state;
     const { $from, $to } = selection;
     if (!selection.empty && $from.sameParent($to)) return false;
-    if (nextListIsDeeper(name, editor3.state)) return editor3.chain().focus(editor3.state.selection.from + 4).lift(name).joinBackward().run();
-    if (nextListIsHigher(name, editor3.state)) return editor3.chain().joinForward().joinBackward().run();
-    return editor3.commands.joinItemForward();
+    if (nextListIsDeeper(name, editor4.state)) return editor4.chain().focus(editor4.state.selection.from + 4).lift(name).joinBackward().run();
+    if (nextListIsHigher(name, editor4.state)) return editor4.chain().joinForward().joinBackward().run();
+    return editor4.commands.joinItemForward();
   };
-  var handleTab = (editor3, name, parentListTypes) => {
-    const { state } = editor3;
+  var handleTab = (editor4, name, parentListTypes) => {
+    const { state } = editor4;
     const { selection } = state;
     if (!selection.empty) return false;
     const { $from } = selection;
@@ -18962,7 +18962,7 @@ ${prefix}
     const blockStart = $from.before();
     const blockEnd = $from.after();
     const insideLastItemEnd = blockStart - 2;
-    return editor3.commands.command(({ tr, dispatch }) => {
+    return editor4.commands.command(({ tr, dispatch }) => {
       if (dispatch) {
         tr.delete(blockStart, blockEnd).insert(insideLastItemEnd, Fragment.from(block));
         tr.setSelection(TextSelection.create(tr.doc, insideLastItemEnd + 1));
@@ -18984,42 +18984,42 @@ ${prefix}
     },
     addKeyboardShortcuts() {
       return {
-        Delete: ({ editor: editor3 }) => {
+        Delete: ({ editor: editor4 }) => {
           let handled = false;
           this.options.listTypes.forEach(({ itemName }) => {
-            if (editor3.state.schema.nodes[itemName] === void 0) return;
-            if (handleDelete(editor3, itemName)) handled = true;
+            if (editor4.state.schema.nodes[itemName] === void 0) return;
+            if (handleDelete(editor4, itemName)) handled = true;
           });
           return handled;
         },
-        "Mod-Delete": ({ editor: editor3 }) => {
+        "Mod-Delete": ({ editor: editor4 }) => {
           let handled = false;
           this.options.listTypes.forEach(({ itemName }) => {
-            if (editor3.state.schema.nodes[itemName] === void 0) return;
-            if (handleDelete(editor3, itemName)) handled = true;
+            if (editor4.state.schema.nodes[itemName] === void 0) return;
+            if (handleDelete(editor4, itemName)) handled = true;
           });
           return handled;
         },
-        Backspace: ({ editor: editor3 }) => {
+        Backspace: ({ editor: editor4 }) => {
           let handled = false;
           this.options.listTypes.forEach(({ itemName, wrapperNames }) => {
-            if (editor3.state.schema.nodes[itemName] === void 0) return;
-            if (handleBackspace2(editor3, itemName, wrapperNames)) handled = true;
+            if (editor4.state.schema.nodes[itemName] === void 0) return;
+            if (handleBackspace2(editor4, itemName, wrapperNames)) handled = true;
           });
           return handled;
         },
-        "Mod-Backspace": ({ editor: editor3 }) => {
+        "Mod-Backspace": ({ editor: editor4 }) => {
           let handled = false;
           this.options.listTypes.forEach(({ itemName, wrapperNames }) => {
-            if (editor3.state.schema.nodes[itemName] === void 0) return;
-            if (handleBackspace2(editor3, itemName, wrapperNames)) handled = true;
+            if (editor4.state.schema.nodes[itemName] === void 0) return;
+            if (handleBackspace2(editor4, itemName, wrapperNames)) handled = true;
           });
           return handled;
         },
-        Tab: ({ editor: editor3 }) => {
+        Tab: ({ editor: editor4 }) => {
           for (const { itemName, wrapperNames } of this.options.listTypes) {
-            if (editor3.state.schema.nodes[itemName] === void 0) continue;
-            if (handleTab(editor3, itemName, wrapperNames)) return true;
+            if (editor4.state.schema.nodes[itemName] === void 0) continue;
+            if (handleTab(editor4, itemName, wrapperNames)) return true;
           }
           return false;
         }
@@ -19486,7 +19486,7 @@ ${prefix}
       };
     },
     addNodeView() {
-      return ({ node, HTMLAttributes, getPos, editor: editor3 }) => {
+      return ({ node, HTMLAttributes, getPos, editor: editor4 }) => {
         const listItem = document.createElement("li");
         const checkboxWrapper = document.createElement("label");
         const checkboxStyler = document.createElement("span");
@@ -19503,12 +19503,12 @@ ${prefix}
         checkbox.type = "checkbox";
         checkbox.addEventListener("mousedown", (event) => event.preventDefault());
         checkbox.addEventListener("change", (event) => {
-          if (!editor3.isEditable && !this.options.onReadOnlyChecked) {
+          if (!editor4.isEditable && !this.options.onReadOnlyChecked) {
             checkbox.checked = !checkbox.checked;
             return;
           }
           const { checked } = event.target;
-          if (editor3.isEditable && typeof getPos === "function") editor3.chain().focus(void 0, { scrollIntoView: false }).command(({ tr }) => {
+          if (editor4.isEditable && typeof getPos === "function") editor4.chain().focus(void 0, { scrollIntoView: false }).command(({ tr }) => {
             const position = getPos();
             if (typeof position !== "number") return false;
             const currentNode = tr.doc.nodeAt(position);
@@ -19518,7 +19518,7 @@ ${prefix}
             });
             return true;
           }).run();
-          if (!editor3.isEditable && this.options.onReadOnlyChecked) {
+          if (!editor4.isEditable && this.options.onReadOnlyChecked) {
             if (!this.options.onReadOnlyChecked(node, checked)) checkbox.checked = !checkbox.checked;
           }
         });
@@ -19541,7 +19541,7 @@ ${prefix}
             listItem.dataset.checked = updatedNode.attrs.checked;
             checkbox.checked = updatedNode.attrs.checked;
             updateA11Y(updatedNode);
-            const extensionAttributes = editor3.extensionManager.attributes;
+            const extensionAttributes = editor4.extensionManager.attributes;
             const newHTMLAttributes = getRenderedAttributes(updatedNode, extensionAttributes);
             const newKeys = new Set(Object.keys(newHTMLAttributes));
             const staticAttrs = this.options.HTMLAttributes;
@@ -20733,13 +20733,13 @@ ${prefix}
   var DEFAULT_DATA_ATTRIBUTE = "placeholder";
   var PLUGIN_KEY = new PluginKey("tiptap__placeholder");
   function createPlaceholderDecoration(options) {
-    const { editor: editor3, placeholder, dataAttribute, pos, node, isEmptyDoc, hasAnchor, classes: { emptyNode, emptyEditor } } = options;
+    const { editor: editor4, placeholder, dataAttribute, pos, node, isEmptyDoc, hasAnchor, classes: { emptyNode, emptyEditor } } = options;
     const classes = [emptyNode];
     if (isEmptyDoc) classes.push(emptyEditor);
     return Decoration.node(pos, pos + node.nodeSize, {
       class: classes.join(" "),
       [dataAttribute]: typeof placeholder === "function" ? placeholder({
-        editor: editor3,
+        editor: editor4,
         node,
         pos,
         hasAnchor
@@ -20749,16 +20749,16 @@ ${prefix}
   function resolveEmptyNodeClass(emptyNodeClass, props) {
     return typeof emptyNodeClass === "function" ? emptyNodeClass(props) : emptyNodeClass;
   }
-  function scanRangeForDecorations({ editor: editor3, options, dataAttribute, doc: doc3, selection, from: from2, to }) {
+  function scanRangeForDecorations({ editor: editor4, options, dataAttribute, doc: doc3, selection, from: from2, to }) {
     const { anchor } = selection;
     const decorations = [];
-    const isEmptyDoc = editor3.isEmpty;
+    const isEmptyDoc = editor4.isEmpty;
     doc3.nodesBetween(from2, to, (node, pos) => {
       const hasAnchor = anchor >= pos && anchor <= pos + node.nodeSize;
       const isEmpty = !node.isLeaf && isNodeEmpty(node);
       if (!node.type.isTextblock) return options.includeChildren;
       if ((hasAnchor || !options.showOnlyCurrent) && isEmpty) decorations.push(createPlaceholderDecoration({
-        editor: editor3,
+        editor: editor4,
         isEmptyDoc,
         dataAttribute,
         hasAnchor,
@@ -20766,7 +20766,7 @@ ${prefix}
         classes: {
           emptyEditor: options.emptyEditorClass,
           emptyNode: resolveEmptyNodeClass(options.emptyNodeClass, {
-            editor: editor3,
+            editor: editor4,
             node,
             pos,
             hasAnchor
@@ -20779,11 +20779,11 @@ ${prefix}
     });
     return decorations;
   }
-  function buildPlaceholderDecorations({ editor: editor3, options, dataAttribute, doc: doc3, selection }) {
-    if (!(editor3.isEditable || !options.showOnlyWhenEditable)) return null;
+  function buildPlaceholderDecorations({ editor: editor4, options, dataAttribute, doc: doc3, selection }) {
+    if (!(editor4.isEditable || !options.showOnlyWhenEditable)) return null;
     const { anchor } = selection;
     const decorations = [];
-    const isEmptyDoc = editor3.isEmpty;
+    const isEmptyDoc = editor4.isEmpty;
     if (options.showOnlyCurrent && !options.includeChildren) {
       const resolved = doc3.resolve(anchor);
       const node = resolved.depth > 0 ? resolved.node(1) : resolved.nodeAfter;
@@ -20791,7 +20791,7 @@ ${prefix}
       if (node && node.type.isTextblock && isNodeEmpty(node)) {
         const hasAnchor = anchor >= nodeStart && anchor <= nodeStart + node.nodeSize;
         decorations.push(createPlaceholderDecoration({
-          editor: editor3,
+          editor: editor4,
           isEmptyDoc,
           dataAttribute,
           hasAnchor,
@@ -20799,7 +20799,7 @@ ${prefix}
           classes: {
             emptyEditor: options.emptyEditorClass,
             emptyNode: resolveEmptyNodeClass(options.emptyNodeClass, {
-              editor: editor3,
+              editor: editor4,
               node,
               pos: nodeStart,
               hasAnchor
@@ -20810,7 +20810,7 @@ ${prefix}
         }));
       }
     } else decorations.push(...scanRangeForDecorations({
-      editor: editor3,
+      editor: editor4,
       options,
       dataAttribute,
       doc: doc3,
@@ -20899,14 +20899,14 @@ ${prefix}
       to: Math.max(clampedFrom, Math.min(to, doc3.content.size))
     };
   }
-  function updateDecorationsInRanges({ decorations, ranges, editor: editor3, options, dataAttribute, doc: doc3, selection }) {
+  function updateDecorationsInRanges({ decorations, ranges, editor: editor4, options, dataAttribute, doc: doc3, selection }) {
     let next = decorations;
     for (const range of ranges) {
       const { from: from2, to } = clampRange(range.from, range.to, doc3);
       const existing = next.find(from2, to).filter((decoration) => decoration.from >= from2 && decoration.to <= to);
       if (existing.length) next = next.remove(existing);
       const newDecos = scanRangeForDecorations({
-        editor: editor3,
+        editor: editor4,
         options,
         dataAttribute,
         doc: doc3,
@@ -20918,11 +20918,11 @@ ${prefix}
     }
     return next;
   }
-  function createPlaceholderStateField({ editor: editor3, options, dataAttribute }) {
+  function createPlaceholderStateField({ editor: editor4, options, dataAttribute }) {
     return {
       init(_config, state) {
         const decorations = buildPlaceholderDecorations({
-          editor: editor3,
+          editor: editor4,
           options,
           dataAttribute,
           doc: state.doc,
@@ -20935,7 +20935,7 @@ ${prefix}
         return updateDecorationsInRanges({
           decorations: prev.map(tr.mapping, tr.doc),
           ranges: collectRescanRanges(tr, oldState, newState),
-          editor: editor3,
+          editor: editor4,
           options,
           dataAttribute,
           doc: newState.doc,
@@ -20947,25 +20947,25 @@ ${prefix}
   function preparePlaceholderAttribute(attr) {
     return attr.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9-]/g, "").replace(/^[0-9-]+/, "").replace(/^-+/, "").toLowerCase();
   }
-  function createPlaceholderPlugin({ editor: editor3, options }) {
+  function createPlaceholderPlugin({ editor: editor4, options }) {
     const dataAttribute = options.dataAttribute ? `data-${preparePlaceholderAttribute(options.dataAttribute)}` : `data-${DEFAULT_DATA_ATTRIBUTE}`;
     const useResolvedPath = options.showOnlyCurrent && !options.includeChildren;
     return new Plugin({
       key: PLUGIN_KEY,
       ...useResolvedPath ? {} : { state: createPlaceholderStateField({
-        editor: editor3,
+        editor: editor4,
         options,
         dataAttribute
       }) },
       props: { decorations: useResolvedPath ? ({ doc: doc3, selection }) => buildPlaceholderDecorations({
-        editor: editor3,
+        editor: editor4,
         options,
         dataAttribute,
         doc: doc3,
         selection
       }) : (state) => {
         var _PLUGIN_KEY$getState;
-        if (options.showOnlyWhenEditable && !editor3.isEditable) return DecorationSet.empty;
+        if (options.showOnlyWhenEditable && !editor4.isEditable) return DecorationSet.empty;
         return (_PLUGIN_KEY$getState = PLUGIN_KEY.getState(state)) !== null && _PLUGIN_KEY$getState !== void 0 ? _PLUGIN_KEY$getState : DecorationSet.empty;
       } }
     });
@@ -20990,11 +20990,11 @@ ${prefix}
       })];
     }
   });
-  function shouldSyncDomSelection(state, editor3) {
-    return !state.selection.empty && !isNodeSelection(state.selection) && editor3.isEditable;
+  function shouldSyncDomSelection(state, editor4) {
+    return !state.selection.empty && !isNodeSelection(state.selection) && editor4.isEditable;
   }
-  function shouldPreserveSelection(state, editor3) {
-    return shouldSyncDomSelection(state, editor3) && !editor3.isFocused && !editor3.view.dragging;
+  function shouldPreserveSelection(state, editor4) {
+    return shouldSyncDomSelection(state, editor4) && !editor4.isFocused && !editor4.view.dragging;
   }
   function clearDomSelection() {
     var _window$getSelection;
@@ -21009,24 +21009,24 @@ ${prefix}
       return { className: "selection" };
     },
     addProseMirrorPlugins() {
-      const { editor: editor3, options } = this;
+      const { editor: editor4, options } = this;
       return [new Plugin({
         key: new PluginKey("selection"),
         props: {
           decorations(state) {
-            if (!shouldPreserveSelection(state, editor3)) return null;
+            if (!shouldPreserveSelection(state, editor4)) return null;
             return DecorationSet.create(state.doc, [Decoration.inline(state.selection.from, state.selection.to, { class: options.className })]);
           },
           handleDOMEvents: {
             blur(view) {
-              if (!shouldSyncDomSelection(view.state, editor3)) return false;
+              if (!shouldSyncDomSelection(view.state, editor4)) return false;
               clearDomSelection();
               return false;
             },
             focus(view) {
-              if (!shouldSyncDomSelection(view.state, editor3)) return false;
+              if (!shouldSyncDomSelection(view.state, editor4)) return false;
               requestAnimationFrame(() => {
-                if (!editor3.isDestroyed && view.hasFocus()) restoreDomSelection(view);
+                if (!editor4.isDestroyed && view.hasFocus()) restoreDomSelection(view);
               });
               return false;
             }
@@ -21207,9 +21207,9 @@ ${prefix}
       })];
     }
   });
-  function setSearch(editor3, query, options = {}) {
-    if (!editor3) return EMPTY;
-    const { from: from2, to } = editor3.state.selection;
+  function setSearch(editor4, query, options = {}) {
+    if (!editor4) return EMPTY;
+    const { from: from2, to } = editor4.state.selection;
     const config = {
       query: String(query || ""),
       caseSensitive: Boolean(options.caseSensitive),
@@ -21219,14 +21219,14 @@ ${prefix}
       selectionFrom: from2,
       selectionTo: to
     };
-    editor3.view.dispatch(editor3.state.tr.setMeta(searchKey, { config, index: 0 }));
-    return searchKey.getState(editor3.state);
+    editor4.view.dispatch(editor4.state.tr.setMeta(searchKey, { config, index: 0 }));
+    return searchKey.getState(editor4.state);
   }
-  function clearSearch(editor3) {
-    if (editor3) editor3.view.dispatch(editor3.state.tr.setMeta(searchKey, { clear: true }));
+  function clearSearch(editor4) {
+    if (editor4) editor4.view.dispatch(editor4.state.tr.setMeta(searchKey, { clear: true }));
   }
-  function searchState(editor3) {
-    return editor3 ? searchKey.getState(editor3.state) : EMPTY;
+  function searchState(editor4) {
+    return editor4 ? searchKey.getState(editor4.state) : EMPTY;
   }
   function scrollParent(node) {
     for (let el2 = node?.parentElement; el2; el2 = el2.parentElement) {
@@ -21235,26 +21235,26 @@ ${prefix}
     }
     return null;
   }
-  function scrollMatchIntoView(editor3, from2) {
-    const wrap2 = scrollParent(editor3.view.dom);
+  function scrollMatchIntoView(editor4, from2) {
+    const wrap2 = scrollParent(editor4.view.dom);
     if (!wrap2) return;
-    const top = editor3.view.coordsAtPos(from2).top - wrap2.getBoundingClientRect().top + wrap2.scrollTop;
+    const top = editor4.view.coordsAtPos(from2).top - wrap2.getBoundingClientRect().top + wrap2.scrollTop;
     wrap2.scrollTo({ top: Math.max(0, top - wrap2.clientHeight / 3), behavior: "smooth" });
   }
-  function stepSearch(editor3, direction) {
-    const state = searchState(editor3);
+  function stepSearch(editor4, direction) {
+    const state = searchState(editor4);
     if (!state.matches.length) return state;
     const current = state.matches[state.index];
-    const { from: from2, to } = editor3.state.selection;
+    const { from: from2, to } = editor4.state.selection;
     const onCurrent = current && current.from === from2 && current.to === to;
     const step = onCurrent || direction < 0 ? direction : 0;
     const index = (state.index + step + state.matches.length) % state.matches.length;
     const match = state.matches[index];
-    let tr = editor3.state.tr.setMeta(searchKey, { index });
+    let tr = editor4.state.tr.setMeta(searchKey, { index });
     tr = tr.setSelection(TextSelection.create(tr.doc, match.from, match.to)).scrollIntoView();
-    editor3.view.dispatch(tr);
-    scrollMatchIntoView(editor3, match.from);
-    return searchState(editor3);
+    editor4.view.dispatch(tr);
+    scrollMatchIntoView(editor4, match.from);
+    return searchState(editor4);
   }
   function replacementText(state, match, replacement) {
     if (!state.config.regex) return replacement;
@@ -21270,26 +21270,26 @@ ${prefix}
     const marks = tr.doc.nodeAt(match.from)?.marks || tr.doc.resolve(match.from).marks();
     return tr.replaceWith(match.from, match.to, schema.text(text, marks));
   }
-  function replaceCurrent(editor3, replacement = "") {
-    const state = searchState(editor3);
+  function replaceCurrent(editor4, replacement = "") {
+    const state = searchState(editor4);
     const match = state.matches[state.index];
     if (!match) return state;
-    let tr = replaceRange2(editor3.state.tr, match, replacementText(state, match, replacement), editor3.schema);
+    let tr = replaceRange2(editor4.state.tr, match, replacementText(state, match, replacement), editor4.schema);
     tr = tr.setMeta(searchKey, { config: state.config, index: state.index });
-    editor3.view.dispatch(tr);
-    return searchState(editor3);
+    editor4.view.dispatch(tr);
+    return searchState(editor4);
   }
-  function replaceAll(editor3, replacement = "") {
-    const state = searchState(editor3);
+  function replaceAll(editor4, replacement = "") {
+    const state = searchState(editor4);
     if (!state.matches.length) return state;
-    let tr = editor3.state.tr;
+    let tr = editor4.state.tr;
     for (let i3 = state.matches.length - 1; i3 >= 0; i3--) {
       const match = state.matches[i3];
-      tr = replaceRange2(tr, match, replacementText(state, match, replacement), editor3.schema);
+      tr = replaceRange2(tr, match, replacementText(state, match, replacement), editor4.schema);
     }
     tr = tr.setMeta(searchKey, { config: state.config, index: 0 });
-    editor3.view.dispatch(tr);
-    return searchState(editor3);
+    editor4.view.dispatch(tr);
+    return searchState(editor4);
   }
 
   // renderer/src/editor/comments.js
@@ -21371,11 +21371,11 @@ ${prefix}
     }
     return null;
   }
-  function loadCommentMarks(editor3, comments = [], version = 1) {
-    if (!editor3) return { comments, migrated: false };
-    const allBlocks = blocks(editor3.state.doc);
-    let tr = editor3.state.tr;
-    const markType = editor3.schema.marks.comment;
+  function loadCommentMarks(editor4, comments = [], version = 1) {
+    if (!editor4) return { comments, migrated: false };
+    const allBlocks = blocks(editor4.state.doc);
+    let tr = editor4.state.tr;
+    const markType = editor4.schema.marks.comment;
     const migrated = version !== 2;
     const next = comments.map((comment) => {
       const hit = resolve(comment, allBlocks, migrated);
@@ -21387,14 +21387,14 @@ ${prefix}
         anchor: { blockIndex: hit.blockIndex, start: hit.start, end: hit.end }
       };
     });
-    if (tr.docChanged) editor3.view.dispatch(tr.setMeta("addToHistory", false));
+    if (tr.docChanged) editor4.view.dispatch(tr.setMeta("addToHistory", false));
     return { comments: next, migrated };
   }
-  function addCommentMark(editor3, cid, type = "note") {
-    if (!editor3) return null;
-    const { from: from2, to, empty: empty2 } = editor3.state.selection;
+  function addCommentMark(editor4, cid, type = "note") {
+    if (!editor4) return null;
+    const { from: from2, to, empty: empty2 } = editor4.state.selection;
     if (empty2) return null;
-    const allBlocks = blocks(editor3.state.doc);
+    const allBlocks = blocks(editor4.state.doc);
     const block = allBlocks.find((item) => from2 >= item.from && to <= item.to);
     if (!block) return null;
     const start = block.positions.findIndex((pos) => pos >= from2);
@@ -21402,45 +21402,45 @@ ${prefix}
     if (end < 0) end = block.positions.length;
     if (start < 0 || end <= start) return null;
     const text = block.text.slice(start, end);
-    const mark = editor3.schema.marks.comment.create({ cid, type });
-    editor3.view.dispatch(editor3.state.tr.addMark(from2, to, mark).setMeta("addToHistory", false));
+    const mark = editor4.schema.marks.comment.create({ cid, type });
+    editor4.view.dispatch(editor4.state.tr.addMark(from2, to, mark).setMeta("addToHistory", false));
     return { text, anchor: { blockIndex: block.blockIndex, start, end } };
   }
-  function setCommentTypeMark(editor3, cid, type) {
-    if (!editor3) return false;
-    const markType = editor3.schema.marks.comment;
-    let tr = editor3.state.tr;
+  function setCommentTypeMark(editor4, cid, type) {
+    if (!editor4) return false;
+    const markType = editor4.schema.marks.comment;
+    let tr = editor4.state.tr;
     let touched = false;
-    editor3.state.doc.descendants((node, pos) => {
+    editor4.state.doc.descendants((node, pos) => {
       if (!node.isText) return;
       const existing = node.marks.find((mark) => mark.type === markType && mark.attrs.cid === cid);
       if (!existing) return;
       tr = tr.removeMark(pos, pos + node.nodeSize, markType).addMark(pos, pos + node.nodeSize, markType.create({ ...existing.attrs, type }));
       touched = true;
     });
-    if (touched) editor3.view.dispatch(tr.setMeta("addToHistory", false));
+    if (touched) editor4.view.dispatch(tr.setMeta("addToHistory", false));
     return touched;
   }
-  function removeCommentMark(editor3, cid) {
-    if (!editor3) return;
-    const type = editor3.schema.marks.comment;
-    let tr = editor3.state.tr;
-    editor3.state.doc.descendants((node, pos) => {
+  function removeCommentMark(editor4, cid) {
+    if (!editor4) return;
+    const type = editor4.schema.marks.comment;
+    let tr = editor4.state.tr;
+    editor4.state.doc.descendants((node, pos) => {
       if (!node.isText || !node.marks.some((mark) => mark.type === type && mark.attrs.cid === cid)) return;
       tr = tr.removeMark(pos, pos + node.nodeSize, type);
     });
-    if (tr.docChanged) editor3.view.dispatch(tr.setMeta("addToHistory", false));
+    if (tr.docChanged) editor4.view.dispatch(tr.setMeta("addToHistory", false));
   }
-  function clearCommentMarks(editor3) {
-    if (!editor3) return;
-    const tr = editor3.state.tr.removeMark(0, editor3.state.doc.content.size, editor3.schema.marks.comment);
-    if (tr.docChanged) editor3.view.dispatch(tr.setMeta("addToHistory", false));
+  function clearCommentMarks(editor4) {
+    if (!editor4) return;
+    const tr = editor4.state.tr.removeMark(0, editor4.state.doc.content.size, editor4.schema.marks.comment);
+    if (tr.docChanged) editor4.view.dispatch(tr.setMeta("addToHistory", false));
   }
-  function syncCommentAnchors(editor3, comments = []) {
-    if (!editor3) return comments;
-    const allBlocks = blocks(editor3.state.doc);
+  function syncCommentAnchors(editor4, comments = []) {
+    if (!editor4) return comments;
+    const allBlocks = blocks(editor4.state.doc);
     const found2 = /* @__PURE__ */ new Map();
-    editor3.state.doc.descendants((node, pos) => {
+    editor4.state.doc.descendants((node, pos) => {
       if (!node.isText) return;
       for (const mark of node.marks) {
         if (mark.type.name !== "comment" || !mark.attrs.cid) continue;
@@ -21466,15 +21466,15 @@ ${prefix}
       };
     });
   }
-  function selectComment(editor3, cid) {
-    if (!editor3) return false;
+  function selectComment(editor4, cid) {
+    if (!editor4) return false;
     let range = null;
-    editor3.state.doc.descendants((node, pos) => {
+    editor4.state.doc.descendants((node, pos) => {
       if (range || !node.isText) return;
       if (node.marks.some((mark) => mark.type.name === "comment" && mark.attrs.cid === cid)) range = { from: pos, to: pos + node.nodeSize };
     });
     if (!range) return false;
-    editor3.chain().focus().setTextSelection(range).scrollIntoView().run();
+    editor4.chain().focus().setTextSelection(range).scrollIntoView().run();
     return true;
   }
 
@@ -21506,8 +21506,8 @@ ${prefix}
       replacement = "\u2026";
     } else if (DOUBLE_QUOTES.has(text)) {
       const paragraph = textBefore(view.state, from2, Infinity);
-      const open = before === "" || /[\s([{]$/.test(before) || before.endsWith("\u2014") && paragraph.lastIndexOf("\u201C") <= paragraph.lastIndexOf("\u201D");
-      replacement = open ? "\u201C" : "\u201D";
+      const open2 = before === "" || /[\s([{]$/.test(before) || before.endsWith("\u2014") && paragraph.lastIndexOf("\u201C") <= paragraph.lastIndexOf("\u201D");
+      replacement = open2 ? "\u201C" : "\u201D";
     } else if (SINGLE_QUOTES.has(text)) {
       const paragraph = textBefore(view.state, from2, Infinity);
       const lastOpen = paragraph.lastIndexOf("\u2018");
@@ -21701,8 +21701,8 @@ ${prefix}
       })];
     }
   });
-  function refreshWritingBehavior(editor3) {
-    if (editor3) editor3.view.dispatch(editor3.state.tr.setMeta(writingBehaviorKey, { refresh: true }));
+  function refreshWritingBehavior(editor4) {
+    if (editor4) editor4.view.dispatch(editor4.state.tr.setMeta(writingBehaviorKey, { refresh: true }));
   }
 
   // node_modules/harper.js/dist/BinaryModule-BmeyZWwZ.js
@@ -25976,39 +25976,39 @@ ${fromBody}`;
     }
     return _warmed;
   }
-  async function runGrammarCheck(editor3) {
-    if (!editor3 || editor3.isDestroyed) return [];
-    const doc3 = editor3.state.doc;
+  async function runGrammarCheck(editor4) {
+    if (!editor4 || editor4.isDestroyed) return [];
+    const doc3 = editor4.state.doc;
     const issues = await analyzeSnapshot(doc3);
-    if (editor3.isDestroyed || !editor3.state.doc.eq(doc3)) return [];
-    const enabled = grammarKey.getState(editor3.state).enabled;
-    editor3.view.dispatch(editor3.state.tr.setMeta(grammarKey, { issues, enabled }));
+    if (editor4.isDestroyed || !editor4.state.doc.eq(doc3)) return [];
+    const enabled = grammarKey.getState(editor4.state).enabled;
+    editor4.view.dispatch(editor4.state.tr.setMeta(grammarKey, { issues, enabled }));
     return issues;
   }
-  function clearGrammar(editor3) {
-    if (editor3 && !editor3.isDestroyed) editor3.view.dispatch(editor3.state.tr.setMeta(grammarKey, { clear: true }));
+  function clearGrammar(editor4) {
+    if (editor4 && !editor4.isDestroyed) editor4.view.dispatch(editor4.state.tr.setMeta(grammarKey, { clear: true }));
   }
-  function grammarState(editor3) {
-    return editor3 && !editor3.isDestroyed ? grammarKey.getState(editor3.state) : EMPTY2;
+  function grammarState(editor4) {
+    return editor4 && !editor4.isDestroyed ? grammarKey.getState(editor4.state) : EMPTY2;
   }
-  async function setGrammarInline(editor3, on) {
-    if (!editor3 || editor3.isDestroyed) return [];
-    const prev = grammarKey.getState(editor3.state);
+  async function setGrammarInline(editor4, on) {
+    if (!editor4 || editor4.isDestroyed) return [];
+    const prev = grammarKey.getState(editor4.state);
     if (!on) {
-      if (prev.enabled) clearGrammar(editor3);
+      if (prev.enabled) clearGrammar(editor4);
       return [];
     }
-    if (!prev.enabled) editor3.view.dispatch(editor3.state.tr.setMeta(grammarKey, { toggle: true }));
-    const doc3 = editor3.state.doc;
+    if (!prev.enabled) editor4.view.dispatch(editor4.state.tr.setMeta(grammarKey, { toggle: true }));
+    const doc3 = editor4.state.doc;
     const issues = await analyzeSnapshot(doc3);
-    const current = grammarKey.getState(editor3.state);
-    if (editor3.isDestroyed || !current.enabled || !editor3.state.doc.eq(doc3)) return [];
-    editor3.view.dispatch(editor3.state.tr.setMeta(grammarKey, { issues, enabled: true }));
+    const current = grammarKey.getState(editor4.state);
+    if (editor4.isDestroyed || !current.enabled || !editor4.state.doc.eq(doc3)) return [];
+    editor4.view.dispatch(editor4.state.tr.setMeta(grammarKey, { issues, enabled: true }));
     return issues;
   }
-  function applyGrammarFix(editor3, issue, replacement) {
-    if (!editor3 || editor3.isDestroyed) return;
-    applyFixToView(editor3.view, issue, replacement);
+  function applyGrammarFix(editor4, issue, replacement) {
+    if (!editor4 || editor4.isDestroyed) return;
+    applyFixToView(editor4.view, issue, replacement);
   }
   function applyFixToView(view, issue, replacement) {
     if (!view || replacement == null) return;
@@ -26136,16 +26136,16 @@ ${fromBody}`;
       })];
     }
   });
-  function listStubs(editor3) {
-    if (!editor3 || editor3.isDestroyed) return [];
-    const state = stubKey.getState(editor3.state);
-    return state ? state.stubs : scanStubs(editor3.state.doc);
+  function listStubs(editor4) {
+    if (!editor4 || editor4.isDestroyed) return [];
+    const state = stubKey.getState(editor4.state);
+    return state ? state.stubs : scanStubs(editor4.state.doc);
   }
-  function goToStub(editor3, index) {
-    if (!editor3 || editor3.isDestroyed) return false;
-    const stub = listStubs(editor3)[index];
+  function goToStub(editor4, index) {
+    if (!editor4 || editor4.isDestroyed) return false;
+    const stub = listStubs(editor4)[index];
     if (!stub) return false;
-    editor3.chain().focus().setTextSelection({ from: stub.from, to: stub.to }).scrollIntoView().run();
+    editor4.chain().focus().setTextSelection({ from: stub.from, to: stub.to }).scrollIntoView().run();
     return true;
   }
 
@@ -26165,9 +26165,9 @@ ${fromBody}`;
     if (text != null) node.textContent = text;
     return node;
   }
-  function sceneRelAt(editor3, pos) {
+  function sceneRelAt(editor4, pos) {
     let rel = null;
-    editor3.state.doc.forEach((node, offset) => {
+    editor4.state.doc.forEach((node, offset) => {
       if (offset < pos && node.type.name === "sceneHeading") rel = node.attrs.path;
     });
     return rel;
@@ -26206,11 +26206,11 @@ ${fromBody}`;
         return {
           Escape: leave,
           "Mod-Enter": leave,
-          Enter: ({ editor: editor3 }) => {
-            const { $from, empty: empty2 } = editor3.state.selection;
-            const last = $from.index(0) === editor3.state.doc.childCount - 1;
-            if (!empty2 || !last || $from.parent.content.size || editor3.state.doc.childCount < 2) return false;
-            editor3.commands.command(({ tr }) => {
+          Enter: ({ editor: editor4 }) => {
+            const { $from, empty: empty2 } = editor4.state.selection;
+            const last = $from.index(0) === editor4.state.doc.childCount - 1;
+            if (!empty2 || !last || $from.parent.content.size || editor4.state.doc.childCount < 2) return false;
+            editor4.commands.command(({ tr }) => {
               tr.delete($from.before(1), $from.after(1));
               return true;
             });
@@ -26235,7 +26235,7 @@ ${fromBody}`;
       ],
       content: noteToDoc(text),
       editorProps: { attributes: { class: "rv-note-body", spellcheck: "true", "aria-label": "Revision note" } },
-      onUpdate: ({ editor: editor3 }) => onChange(docToNote(editor3.getJSON())),
+      onUpdate: ({ editor: editor4 }) => onChange(docToNote(editor4.getJSON())),
       onSelectionUpdate: onSelection,
       onTransaction: onSelection
     });
@@ -26259,8 +26259,8 @@ ${fromBody}`;
       button2.dataset.mark = mark;
       button2.addEventListener("mousedown", (event) => event.preventDefault());
       button2.addEventListener("click", () => {
-        const editor3 = getEditor();
-        editor3?.chain().focus()[cmd]().run();
+        const editor4 = getEditor();
+        editor4?.chain().focus()[cmd]().run();
       });
       bar.append(button2);
       return button2;
@@ -26287,10 +26287,10 @@ ${fromBody}`;
     if (fonts?.sizes) picker("rv-size", "Size", fonts.sizes(), fonts.getSize, fonts.setSize);
     bar.syncFont = () => pickers.forEach((sync) => sync());
     bar.sync = () => {
-      const editor3 = getEditor();
-      if (!editor3 || editor3.isDestroyed) return;
+      const editor4 = getEditor();
+      if (!editor4 || editor4.isDestroyed) return;
       buttons.forEach((button2) => {
-        const on = editor3.isActive(button2.dataset.mark);
+        const on = editor4.isActive(button2.dataset.mark);
         button2.classList.toggle("on", on);
         button2.setAttribute("aria-pressed", String(on));
       });
@@ -26358,9 +26358,9 @@ ${fromBody}`;
     return api;
   }
   var RevisionNoteView = class {
-    constructor({ node, editor: editor3, getPos }) {
+    constructor({ node, editor: editor4, getPos }) {
       this.node = node;
-      this.editor = editor3;
+      this.editor = editor4;
       this.getPos = getPos;
       this.dom = el("div", "rv-callout");
       this.dom.contentEditable = "false";
@@ -26368,8 +26368,9 @@ ${fromBody}`;
       this.dom.dataset.rvNocount = "";
       const head = el("div", "rv-head");
       head.append(el("span", "rv-icon", "\u{1F4A1}"), el("span", "rv-label", "Revision note"));
+      this.prio = el("span", "rv-prio-slot");
       this.scope = el("div", "rv-scope");
-      head.append(this.scope);
+      head.append(this.prio, this.scope);
       this.closeBtn = el("button", "rv-close", "\u2715");
       this.closeBtn.type = "button";
       this.closeBtn.title = "Close \u2014 the note moves to the Revision notes archive";
@@ -26421,13 +26422,14 @@ ${fromBody}`;
     renderScope() {
       const h2 = host();
       this.scope.replaceChildren();
-      if (!h2?.renderScope) return;
-      h2.renderScope({
+      this.prio.replaceChildren();
+      const args = {
         id: this.node.attrs.id,
         text: this.node.attrs.text,
-        element: this.scope,
         sceneRel: typeof this.getPos === "function" ? sceneRelAt(this.editor, this.getPos()) : null
-      });
+      };
+      h2?.renderPriority?.({ ...args, element: this.prio });
+      h2?.renderScope?.({ ...args, element: this.scope });
     }
     commitText(value) {
       const pos = this.getPos();
@@ -26455,15 +26457,15 @@ ${fromBody}`;
       const pos = this.getPos();
       if (typeof pos !== "number") return;
       const { id, text } = this.node.attrs;
-      const editor3 = this.editor;
-      editor3.view.dispatch(editor3.state.tr.delete(pos, pos + this.node.nodeSize));
-      editor3.view.focus();
+      const editor4 = this.editor;
+      editor4.view.dispatch(editor4.state.tr.delete(pos, pos + this.node.nodeSize));
+      editor4.view.focus();
       const restore = () => {
-        if (editor3.isDestroyed) return;
-        const doc3 = editor3.state.doc;
+        if (editor4.isDestroyed) return;
+        const doc3 = editor4.state.doc;
         const $pos = doc3.resolve(Math.min(pos, doc3.content.size));
         const at = $pos.depth ? $pos.before(1) : $pos.pos;
-        editor3.view.dispatch(editor3.state.tr.insert(at, editor3.state.schema.nodes.revisionNote.create({ id, text })));
+        editor4.view.dispatch(editor4.state.tr.insert(at, editor4.state.schema.nodes.revisionNote.create({ id, text })));
       };
       host()?.onClosed?.({ id, text, restore });
     }
@@ -26601,7 +26603,7 @@ ${fromBody}`;
             return DecorationSet.create(state.doc, [
               Decoration.widget(0, () => renderGhosts(ghosts), {
                 side: -1,
-                key: "rv-ghosts:" + ghosts.map((g) => g.id + ":" + g.text).join("|"),
+                key: "rv-ghosts:" + ghosts.map((g) => g.id + ":" + (g.priority || "") + ":" + g.text).join("|"),
                 ignoreSelection: true,
                 stopEvent: () => true
               })
@@ -26619,11 +26621,14 @@ ${fromBody}`;
       const box = el("div", "rv-callout rv-ghost");
       box.dataset.rvId = ghost.id;
       const head = el("div", "rv-head");
+      const prio = el("span", "rv-prio-slot");
       head.append(
         el("span", "rv-icon", "\u{1F4A1}"),
         el("span", "rv-label", "Revision note"),
+        prio,
         el("span", "rv-from", ghost.from ? `from ${ghost.from}` : "")
       );
+      host()?.renderPriority?.({ id: ghost.id, text: ghost.text, element: prio });
       const go = el("button", "rv-go", "Go to note");
       go.type = "button";
       go.addEventListener("click", () => host()?.goTo?.(ghost.id));
@@ -26642,26 +26647,26 @@ ${fromBody}`;
     }
     return wrap2;
   }
-  function insertRevisionNote(editor3, attrs) {
-    if (!editor3 || editor3.isDestroyed) return false;
-    editor3.commands.focus();
-    return editor3.commands.insertRevisionNote(attrs);
+  function insertRevisionNote(editor4, attrs) {
+    if (!editor4 || editor4.isDestroyed) return false;
+    editor4.commands.focus();
+    return editor4.commands.insertRevisionNote(attrs);
   }
-  function setRevisionGhosts(editor3, ghosts) {
-    if (!editor3 || editor3.isDestroyed) return false;
-    return editor3.commands.setRevisionGhosts(ghosts);
+  function setRevisionGhosts(editor4, ghosts) {
+    if (!editor4 || editor4.isDestroyed) return false;
+    return editor4.commands.setRevisionGhosts(ghosts);
   }
-  function listRevisionNotes(editor3) {
-    if (!editor3 || editor3.isDestroyed) return [];
+  function listRevisionNotes(editor4) {
+    if (!editor4 || editor4.isDestroyed) return [];
     const out = [];
-    editor3.state.doc.descendants((node, pos) => {
+    editor4.state.doc.descendants((node, pos) => {
       if (node.type.name === "revisionNote") out.push({ id: node.attrs.id, text: node.attrs.text, pos });
     });
     return out;
   }
-  function goToRevisionNote(editor3, id) {
-    if (!editor3 || editor3.isDestroyed) return false;
-    const dom = editor3.view.dom.querySelector(`.rv-callout[data-rv-id="${CSS.escape(id)}"]:not(.rv-ghost)`);
+  function goToRevisionNote(editor4, id) {
+    if (!editor4 || editor4.isDestroyed) return false;
+    const dom = editor4.view.dom.querySelector(`.rv-callout[data-rv-id="${CSS.escape(id)}"]:not(.rv-ghost)`);
     if (!dom) return false;
     if (dom._rvMin?.collapsed) dom._rvMin.set(false);
     dom.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -26963,9 +26968,9 @@ ${fromBody}`;
   // renderer/src/editor/thesaurus.js
   var WORD_CHAR = /[\p{L}\p{M}'’-]/u;
   var TRIM = /^[-'’]+|[-'’]+$/gu;
-  function wordAtCursor(editor3) {
-    if (!editor3 || editor3.isDestroyed) return null;
-    const { state } = editor3;
+  function wordAtCursor(editor4) {
+    if (!editor4 || editor4.isDestroyed) return null;
+    const { state } = editor4;
     const { from: from2, to, empty: empty2 } = state.selection;
     if (!empty2) {
       const selected = state.doc.textBetween(from2, to, " ", " ").trim();
@@ -26995,16 +27000,16 @@ ${fromBody}`;
     if (new RegExp("^\\p{Lu}", "u").test(original)) return replacement[0].toUpperCase() + replacement.slice(1);
     return replacement;
   }
-  function replaceWord(editor3, from2, to, replacement) {
-    if (!editor3 || editor3.isDestroyed || !replacement) return false;
-    const { state } = editor3;
+  function replaceWord(editor4, from2, to, replacement) {
+    if (!editor4 || editor4.isDestroyed || !replacement) return false;
+    const { state } = editor4;
     if (from2 == null || to == null || from2 < 0 || to > state.doc.content.size) return false;
     const original = state.doc.textBetween(from2, to, "", "");
     const text = matchCase(String(replacement), original);
     const marks = state.doc.nodeAt(from2)?.marks || state.doc.resolve(from2).marks();
     const tr = state.tr.replaceWith(from2, to, state.schema.text(text, marks));
     tr.setSelection(TextSelection.near(tr.doc.resolve(from2 + text.length)));
-    editor3.view.dispatch(tr);
+    editor4.view.dispatch(tr);
     return true;
   }
 
@@ -27024,12 +27029,12 @@ ${fromBody}`;
     });
     return found2 ?? pos;
   }
-  function goToPassage(editor3, text) {
-    if (!editor3 || editor3.isDestroyed || !text) return false;
+  function goToPassage(editor4, text) {
+    if (!editor4 || editor4.isDestroyed || !text) return false;
     const probe = collapse(text.replace(/…$/, "")).trim().slice(0, PROBE_LENGTH);
     if (!probe) return false;
     let match = null;
-    editor3.state.doc.descendants((node2, pos) => {
+    editor4.state.doc.descendants((node2, pos) => {
       if (match !== null) return false;
       if (!node2.isTextblock) return true;
       const raw = node2.textContent;
@@ -27039,8 +27044,8 @@ ${fromBody}`;
       return false;
     });
     if (match === null) return false;
-    editor3.chain().focus().setTextSelection(match).run();
-    const { node } = editor3.view.domAtPos(match);
+    editor4.chain().focus().setTextSelection(match).run();
+    const { node } = editor4.view.domAtPos(match);
     const element = node.nodeType === 1 ? node : node.parentElement;
     element?.scrollIntoView({ block: "center" });
     return true;
@@ -27096,21 +27101,21 @@ ${fromBody}`;
   function getCursor() {
     return _editor ? _editor.state.selection.head : null;
   }
-  function placeCursor(pos, { focus: focus4 = true } = {}) {
+  function placeCursor(pos, { focus: focus5 = true } = {}) {
     if (!_editor || _editor.isDestroyed) return null;
     const { state, view } = _editor;
     const size = state.doc.content.size;
     const selection = pos === "end" || pos == null || !Number.isFinite(Number(pos)) ? Selection.atEnd(state.doc) : Selection.near(state.doc.resolve(Math.max(0, Math.min(Number(pos), size))), -1);
     view.dispatch(state.tr.setSelection(selection));
-    if (focus4) view.focus();
+    if (focus5) view.focus();
     return selection.head;
   }
   function applyFormat(cmd, val) {
     return formatWith(_editor, cmd, val);
   }
-  function formatWith(editor3, cmd, val) {
-    if (!editor3) return false;
-    const c = editor3.chain().focus();
+  function formatWith(editor4, cmd, val) {
+    if (!editor4) return false;
+    const c = editor4.chain().focus();
     switch (cmd) {
       case "bold":
         c.toggleBold().run();
@@ -27421,6 +27426,41 @@ ${fromBody}`;
     return goToRevisionNote(_editor2, id);
   }
 
+  // renderer/src/editor/version-instance.js
+  var spellcheckAttr3 = () => window.QuillSettings?.get("spellcheck") === false ? "false" : "true";
+  var autocapitalizeAttr3 = () => window.QuillSettings?.get("autoCapitalize") === true ? "sentences" : "off";
+  var _editor3 = null;
+  function open(element, md, { onUpdate, placeholder = "Write the new version\u2026" } = {}) {
+    destroy2();
+    _editor3 = new Editor({
+      element,
+      extensions: buildExtensions({ placeholder }),
+      enableCoreExtensions: { delete: false },
+      editorProps: { attributes: { spellcheck: spellcheckAttr3(), autocapitalize: autocapitalizeAttr3() } },
+      content: parseMarkdown(md || ""),
+      onUpdate: () => onUpdate?.()
+    });
+    return _editor3;
+  }
+  function getMarkdown2() {
+    return _editor3 ? serializeMarkdown(_editor3.getJSON()) : null;
+  }
+  function destroy2() {
+    if (_editor3) {
+      _editor3.destroy();
+      _editor3 = null;
+    }
+  }
+  function editor3() {
+    return _editor3;
+  }
+  function focus4(where = "end") {
+    if (_editor3) _editor3.commands.focus(where);
+  }
+  function applyFormat3(cmd, val) {
+    return formatWith(_editor3, cmd, val);
+  }
+
   // renderer/src/editor/index.js
   window.QuillMd = {
     parseMarkdown,
@@ -27478,6 +27518,14 @@ ${fromBody}`;
     setRevisionGhosts: setRevisionGhosts2,
     listRevisionNotes: listRevisionNotes2,
     goToRevisionNote: goToRevisionNote2
+  };
+  window.QuillVersionEditor = {
+    open,
+    getMarkdown: getMarkdown2,
+    destroy: destroy2,
+    editor: editor3,
+    focus: focus4,
+    applyFormat: applyFormat3
   };
   window.QuillChapter = {
     mount: mount2,

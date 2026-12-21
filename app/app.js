@@ -302,6 +302,7 @@ const App = (() => {
     }
     if (name !== 'chapter' && Chapter.isOpen?.()) Chapter.close()
     if (name !== 'read-draft') ReadDraft.close(document.getElementById('read-draft-content'))
+    if (name !== 'versions' && typeof Versions !== 'undefined') Versions.close()
     // The novel page's Read Draft has its own selection and comment listeners; leaving the
     // page closes it so they can't act on pages shown elsewhere.
     const novelRead = document.getElementById('read-content')
@@ -327,6 +328,7 @@ const App = (() => {
   }
 
   async function flushPendingWork() {
+    if (typeof Versions !== 'undefined') await Versions.flush?.()
     await Editor.flushPending?.()
     await Chapter.flushPending?.()
     await Comments.flush?.()
@@ -1709,7 +1711,7 @@ const App = (() => {
     }
     list.innerHTML = items.map(item => {
       const date = new Date(item.trashedAt).toLocaleDateString('en-US', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })
-      const name = item.originalRel.split('/').pop()
+      const name = item.label || item.originalRel.split('/').pop()
       return `<div class="trash-row" data-trash="${esc(item.trashName)}">
         <div class="trash-row-info">
           <div class="trash-row-name">${esc(name)}</div>
@@ -1750,6 +1752,7 @@ const App = (() => {
   async function refreshSnapshotList() {
     if (!_currentFile) return
     const snaps = await window.quill.getSnapshots(_currentFile).catch(() => [])
+    if (typeof Versions !== 'undefined') Versions.renderHistory(document.getElementById('snapshot-versions'), _currentFile)
     const list  = document.getElementById('snapshot-list')
     if (!snaps.length) {
       list.innerHTML = '<div style="color:var(--muted);font-size:12.5px;padding:4px 0">No snapshots yet. Save one below.</div>'

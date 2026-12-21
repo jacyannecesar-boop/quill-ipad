@@ -17,8 +17,12 @@ const MergeReview = (() => {
   // Scene changed on both -> { mode, hunks, fields, companions, name }; diffs loaded for Compare.
   let _choices = {}
   let _diffs = {}
-  // Set while resolving a scene an earlier merge kept twice (the sidebar's "2 versions").
+  // Set while resolving a scene an earlier merge kept twice (the sidebar's "2 versions"), or
+  // while comparing a scene with one of its versions (kind 'version').
   let _copy = null
+  // Comparing versions: the two sides by name instead of this device and the other one.
+  let _sides = null
+  let _onVersionDone = null
 
   const $ = id => document.getElementById(id)
   const esc = text => escapeHtml(text)
@@ -79,8 +83,16 @@ const MergeReview = (() => {
 
   function close() {
     if (_busy) return
+    if (_applied && _copy?.kind === 'version') {
+      $('merge-review-modal').classList.remove('show')
+      const done = _onVersionDone
+      _copy = null; _sides = null; _onVersionDone = null; _applied = false; _review = null
+      done?.()
+      return
+    }
     if (_applied) { window.location.reload(); return }
     $('merge-review-modal').classList.remove('show')
+    _sides = null
     if (_review?.token) window.quill.discardMergePreview({ token:_review.token }).catch(() => {})
     _review = null
     _copy = null
@@ -94,6 +106,7 @@ const MergeReview = (() => {
 
   // ── The list ──────────────────────────────────────────────
   function show(result) {
+    _sides = null
     _review = result
     _skip = new Set([..._skip].filter(id => result.items.some(item => item.id === id)))
     _diffs = {}
@@ -131,7 +144,10 @@ const MergeReview = (() => {
     setStatus('Nothing has changed yet. Untick anything you want to leave as it is.')
   }
 
-  const sideName = (side, there) => side === 'here' ? `this ${HERE}` : `the ${there}`
+  const sideName = (side, there) => _sides ? _sides[side] : side === 'here' ? `this ${HERE}` : `the ${there}`
+  // "This Mac" / "The iPad", or the two versions' names.
+  const hereName = () => _sides ? _sides.here : `This ${HERE}`
+  const thereName = there => _sides ? _sides.there : `The ${there}`
   const newerSide = item => item.newer === 'local' ? 'here' : 'there'
 
   function itemHTML(item, there) {
@@ -241,7 +257,9 @@ const MergeReview = (() => {
     if (label) label.innerHTML = choiceLabel(item, _review.remoteName || 'other device')
   }
 
-  const legend = there => `<div class="merge-diff-note merge-legend"><del>Red</del> is only on this ${esc(HERE)} · <ins>green</ins> is only on the ${esc(there)}</div>`
+  const legend = there => _sides
+    ? `<div class="merge-diff-note merge-legend"><del>Red</del> is only in ${esc(_sides.here)} · <ins>green</ins> is only in ${esc(_sides.there)}</div>`
+    : `<div class="merge-diff-note merge-legend"><del>Red</del> is only on this ${esc(HERE)} · <ins>green</ins> is only on the ${esc(there)}</div>`
 
   // One change, block by block: edited blocks word by word.
   const linesHTML = lines => lines.map(line => `<p>${line.map(([op, text]) =>
@@ -285,7 +303,8 @@ const MergeReview = (() => {
     const there = _review.remoteName || 'other device'
     const c = _choices[item.id]
     const picking = c.mode === 'merge'
-    const modes = [['merge', 'Pick changes'], ['here', `All from this ${HERE}`], ['there', `All from the ${there}`]]
+    const modes = [['merge', 'Pick changes'], ['here', _sides ? `All ${_sides.here}` : `All from this ${HERE}`],
+      ['there', _sides ? `All ${_sides.there}` : `All from the ${there}`]]
     if (diff.canKeepBoth) modes.push(['both', 'Keep both'])
     const bar = `<div class="merge-modes" role="radiogroup" aria-label="What to keep">${modes.map(([mode, label]) =>
       `<button class="merge-mode${c.mode === mode ? ' on' : ''}" role="radio" aria-checked="${c.mode === mode}" data-mode="${mode}">${esc(label)}</button>`).join('')}</div>`
@@ -314,11 +333,11 @@ const MergeReview = (() => {
       body = textChanges.length
         ? legend(there) + textHTML(diff, h => {
           const v = effective('hunks', h.id)
-          const options = [['here', h.here ? `This ${HERE}` : 'Leave out'], ['there', h.there ? `The ${there}` : 'Leave out']]
+          const options = [['here', h.here ? hereName() : 'Leave out'], ['there', h.there ? thereName(there) : 'Leave out']]
           if (h.here && h.there) options.push(['both', 'Both'])
           return `<div class="merge-hunk merge-hunk-pick take-${v}">${linesHTML(h.lines)}${pickFor('hunks', h.id, v, options)}</div>`
         })
-        : '<div class="merge-diff-note">The words are the same on both. Only the details differ.</div>'
+        : `<div class="merge-diff-note">${_sides ? 'The two versions have the same words.' : 'The words are the same on both. Only the details differ.'}</div>`
     } else {
       const row = (kind, key, label, here, thereHTML, value) => `<div class="merge-field take-${value}">
         <span class="merge-field-label">${esc(label)}</span>
@@ -385,6 +404,7 @@ const MergeReview = (() => {
     const diff = await window.quill.syncCopyDiff({ rel }).catch(error => ({ ok:false, error:error.message }))
     if (!diff?.ok) { alert(diff?.error || 'Quill could not compare the two versions.'); return }
     _copy = diff
+    _sides = null
     _skip = new Set()
     _applied = false
     const item = { id:diff.original, name:diff.name, where:diff.where, scene:true, resolve:true, newer:diff.newer, altSide:'' }
@@ -401,7 +421,52 @@ const MergeReview = (() => {
     setStatus('Nothing has changed yet.')
   }
 
+  // ── A scene and one of its versions ───────────────────────
+  // The same Compare screen, with the scene in the book as one side and the version as the
+  // other. The result becomes the scene; what was in the book is kept as a version.
+  async function compareVersion({ rel, id, onApplied } = {}) {
+    if (_busy) return
+    await App.flushPendingWork?.()
+    const diff = await window.quill.sceneVersionDiff({ rel, id }).catch(error => ({ ok:false, error:error.message }))
+    if (!diff?.ok) { alert(diff?.error || 'Quill could not compare the two versions.'); return }
+    _copy = { ...diff, kind:'version', rel, id }
+    _sides = { here:diff.hereLabel, there:diff.thereLabel }
+    _onVersionDone = onApplied || null
+    _skip = new Set()
+    _applied = false
+    const item = { id:rel, name:diff.name, where:diff.where, scene:true, resolve:true, newer:'remote', altSide:'' }
+    _review = { token:null, remoteName:diff.thereLabel, items:[item] }
+    _diffs = { [item.id]:diff }
+    _choices = { [item.id]:defaultChoice(item, diff) }
+    open()
+    $('merge-review-title').textContent = `Compare versions of “${diff.name}”`
+    $('merge-review-summary').textContent = `${diff.hereLabel} is the one in the book; ${diff.thereLabel} is the rewrite. Every change starts with ${diff.thereLabel}. Pick what to keep: the result becomes the scene, and ${diff.hereLabel} is kept as a version, not thrown away.`
+    $('merge-review-list').innerHTML = `<ul class="merge-items"><li class="merge-item merge-item-resolve merge-item-solo" data-id="${esc(item.id)}"><div class="merge-diff"></div></li></ul>`
+    renderDiff($('merge-review-list').querySelector('.merge-item'))
+    $('merge-review-apply').disabled = false
+    $('merge-review-apply').textContent = 'Use This in the Book'
+    setStatus('Nothing has changed yet.')
+  }
+
+  async function applyVersion() {
+    const c = _choices[_copy.rel]
+    _busy = true
+    $('merge-review-apply').disabled = true
+    $('merge-review-cancel').disabled = true
+    const result = await window.quill.useSceneVersion({ rel:_copy.rel, id:_copy.id, choice:{ mode:c.mode, hunks:c.hunks } })
+      .catch(error => ({ ok:false, error:error.message }))
+    _busy = false
+    $('merge-review-cancel').disabled = false
+    if (!result?.ok) { setStatus(result?.error || 'Nothing was changed.', true); $('merge-review-apply').disabled = false; return }
+    _applied = true
+    $('merge-review-list').innerHTML = ''
+    setStatus(`“${_copy.name}” now reads as you picked. ${_copy.hereLabel} is kept under Versions.`)
+    $('merge-review-apply').style.display = 'none'
+    $('merge-review-cancel').textContent = 'Done'
+  }
+
   async function applyCopy() {
+    if (_copy.kind === 'version') return applyVersion()
     const id = _copy.original, c = _choices[id]
     _busy = true
     $('merge-review-apply').disabled = true
@@ -517,5 +582,5 @@ const MergeReview = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init)
   else init()
 
-  return { chooseAndReview, review, resolveCopy }
+  return { chooseAndReview, review, resolveCopy, compareVersion }
 })()

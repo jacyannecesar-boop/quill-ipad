@@ -927,7 +927,7 @@ const Tree = (() => {
     const wc = file.word_count > 0 ? file.word_count.toLocaleString() + ' w' : ''
     fileRow.innerHTML = `
       <span class="file-drag" title="Drag to reorder or move">⠿</span>
-      <span class="file-title">${esc(file.title || 'Untitled')}</span>${SYNC_COPY.test(file.path || '') ? '<button class="file-sync-copy" title="Kept twice when merging a backup: this is the other device’s version. Click to compare the two and keep what you want.">2 versions</button>' : ''}
+      <span class="file-title">${esc(file.title || 'Untitled')}</span>${SYNC_COPY.test(file.path || '') ? '<button class="file-sync-copy" title="Kept twice when merging a backup: this is the other device’s version. Click to compare the two and keep what you want.">2 versions</button>' : ''}${file.version_draft ? `<button class="file-version-draft" title="${esc(file.version_draft.label)} is being written beside this scene. Click to open the two side by side.">v${esc(String(file.version_draft.number || 2))}</button>` : ''}
       <span class="file-actions">
         <button class="f-btn rename-btn" title="Rename">
           <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -940,6 +940,8 @@ const Tree = (() => {
 
     const syncCopy = fileRow.querySelector('.file-sync-copy')
     if (syncCopy) syncCopy.onclick = e => { e.stopPropagation(); MergeReview.resolveCopy(file.path) }
+    const versionDraft = fileRow.querySelector('.file-version-draft')
+    if (versionDraft) versionDraft.onclick = e => { e.stopPropagation(); Versions.open(file.path, file.version_draft.id) }
 
     fileRow.querySelector('.rename-btn').onclick = e => {
       e.stopPropagation()
@@ -1532,6 +1534,9 @@ const Tree = (() => {
     const items = [
       { label: 'Duplicate scene', icon: '⧉', action: () => duplicateScene(file, false) },
       { label: 'New scene from outline', icon: '↳', action: () => duplicateScene(file, true) },
+      file.version_draft
+        ? { label: `Open ${file.version_draft.label}`, icon: '✎', action: () => Versions.open(file.path, file.version_draft.id) }
+        : { label: 'Start a new version…', icon: '✎', action: () => Versions.start(file.path) },
       { sep: true },
       { label: 'Rename', icon: '✎', action: () => showRenameModal(file.path, 'file', file.title || file.name.replace(/\.md$/, '')) },
       { label: 'Move to…', icon: '→', action: () => showMoveToModal(file.path) },
