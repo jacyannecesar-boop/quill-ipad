@@ -195,6 +195,38 @@ const Editor = (() => {
         document.getElementById('mood-select').value = val
         _syncMoodDots(val)
         scheduleSave()
+        _toggleMoodMenu(false)
+      })
+
+      // The arrow keys move through the open menu.
+      moodDots.addEventListener('keydown', e => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+        if (!step) return
+        const dots = [...moodDots.querySelectorAll('.mood-dot')]
+        const at = dots.indexOf(e.target)
+        if (at < 0) return
+        e.preventDefault()
+        const next = dots[(at + step + dots.length) % dots.length]
+        _setMoodTabStop(next)
+        next.focus()
+      })
+
+      const moodBtn = document.getElementById('mood-btn')
+      const moodWrap = document.getElementById('meta-mood-wrap')
+      moodBtn.addEventListener('click', () => _toggleMoodMenu())
+      moodBtn.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); _toggleMoodMenu(true) }
+      })
+      moodWrap.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || document.getElementById('meta-mood-menu').hidden) return
+        e.preventDefault(); e.stopPropagation()
+        _toggleMoodMenu(false)
+      })
+      moodWrap.addEventListener('focusout', e => {
+        if (e.relatedTarget && !moodWrap.contains(e.relatedTarget)) _toggleMoodMenu(false, false)
+      })
+      document.addEventListener('mousedown', e => {
+        if (!moodWrap.contains(e.target)) _toggleMoodMenu(false, false)
       })
 
       // right-click a CUSTOM mood → offer to remove it
@@ -222,6 +254,16 @@ const Editor = (() => {
     titleInput.addEventListener('change', () => { save().catch(console.error) })
     titleInput.addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); titleInput.blur() }
+      // Tab goes to the text, past a journal entry's mood and tags; Shift+Tab from the text
+      // walks back through them.
+      if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing) {
+        event.preventDefault()
+        // Focus now, not on the next frame as QuillEditor.focus() does, so the next key typed
+        // can't land in the title. The cursor returns to where it was in the text.
+        const editor = window.QuillEditor.editor()
+        editor.view.focus()
+        editor.commands.scrollIntoView()
+      }
     })
     window.QuillEditor.mount({
       element: document.getElementById('entry-body'),
@@ -428,12 +470,46 @@ const Editor = (() => {
     'notes': 'Notes',
   }
 
+  // The mood button's menu. Opening moves the keyboard into it, closing brings it back.
+  function _toggleMoodMenu(open, moveFocus = true) {
+    const menu = document.getElementById('meta-mood-menu')
+    const btn = document.getElementById('mood-btn')
+    if (!menu || !btn) return
+    if (open === undefined) open = menu.hidden
+    if (open === !menu.hidden) return
+    menu.hidden = !open
+    btn.setAttribute('aria-expanded', String(open))
+    if (moveFocus) (open ? menu.querySelector('.mood-dot[tabindex="0"]') : btn)?.focus()
+  }
+
+  // Commonplace opens a scene with a large first letter, unless Settings turns it off.
+  function syncOpeningLetter() {
+    window.QuillEditor?.setOpeningLetter(_isNovelScene && Settings.get('look') === 'common' && Settings.get('openingLetter'))
+  }
+
+  // Large date for a journal entry, shown by the Commonplace look.
+  function _renderDaymark(date, isJournal) {
+    const mark = document.getElementById('entry-daymark')
+    const d = new Date(String(date || '').replace(' ', 'T') + (/^\d{4}-\d\d-\d\d$/.test(date) ? 'T12:00' : ''))
+    const show = isJournal && !isNaN(d)
+    mark.classList.toggle('on', show)
+    if (!show) return
+    mark.querySelector('b').textContent = d.getDate()
+    mark.querySelector('span').textContent = d.toLocaleDateString('en-US', { weekday: 'long' }) + '\n'
+      + d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  }
+
+  function _setMoodTabStop(dot) {
+    document.querySelectorAll('.mood-dot').forEach(b => { b.tabIndex = b === dot ? 0 : -1 })
+  }
+
   function _syncMoodDots(val) {
     document.querySelectorAll('.mood-dot').forEach(b => {
       b.classList.toggle('active', b.dataset.mood === val)
     })
+    _setMoodTabStop(document.querySelector('.mood-dot.active') || document.querySelector('.mood-dot'))
     const label = document.getElementById('meta-mood-label')
-    if (label) label.textContent = val ? val : 'Mood'
+    if (label) label.textContent = val || 'Add mood'
   }
 
   // ── Custom moods ──────────────────────────────────────────
@@ -467,8 +543,8 @@ const Editor = (() => {
       btn.className = 'mood-dot custom-mood'
       btn.dataset.mood = val
       btn.dataset.emoji = m.emoji
-      btn.title = `${m.label} (right-click to remove)`
-      btn.textContent = m.emoji
+      btn.title = 'Right-click to remove'
+      btn.textContent = val
       row.insertBefore(btn, addBtn)
 
       // make sure save-roundtrip still works by having this mood available in the hidden select
@@ -682,6 +758,8 @@ const Editor = (() => {
     const wrap = document.getElementById('editor-wrap')
     if (wrap) wrap.scrollTop = 0
     document.getElementById('entry-date').textContent = fmtDate(data.meta.date)
+    _renderDaymark(data.meta.date, data.folder_type === 'journal')
+    _toggleMoodMenu(false, false)
     document.getElementById('mood-select').value = data.meta.mood || ''
     _syncMoodDots(data.meta.mood || '')
     document.getElementById('tags-input').value = (data.meta.tags||[]).join(', ')
@@ -695,6 +773,7 @@ const Editor = (() => {
     // open is cancelled at one of the awaits below, the previous scene's inspector values,
     // timeline fields, font or notes would otherwise be saved into this scene.
     _isNovelScene = data.folder_type === 'novel' || data.folder_type === 'act'
+    syncOpeningLetter()
     _opensAtTop = data.folder_type === 'journal'
     _restorable = data.folder_type !== 'worldbible' && !_opensAtTop
     _visit = _isNovelScene ? { path, md: _loadedMd, startedAt: Date.now(), empty: !_loadedMd.trim() } : null
@@ -1378,6 +1457,7 @@ const Editor = (() => {
     const font = document.getElementById('font-picker').value
     const fontStack = { poppins:"'Poppins',sans-serif", lora:"'Lora',Georgia,serif",
       libsans:"Helvetica,Arial,sans-serif", baskerville:"'Baskerville','Times New Roman',serif",
+      literata:"'Literata',Georgia,serif", sourceserif:"'Source Serif 4','Source Serif',Georgia,serif",
       mono:"'Courier New',monospace" }[font] || 'sans-serif'
     window.quill.exportPrint({
       title:     document.getElementById('entry-title').value || 'Document',
@@ -1464,6 +1544,7 @@ const Editor = (() => {
   // Commands sent from the main process: the Edit menu, and the editor context menu.
   function handleEditorCommand(command) {
     if (command === 'thesaurus') { ThesaurusPopover.open(); return }
+    if (command === 'next-look') { Settings.nextLook(); return }
     if (command === 'revision-note') { RevisionNotes.insertHere(); return }
     const active = document.activeElement
     const inDocument = active?.id === 'entry-body' || active?.closest?.('#entry-body')
@@ -1502,7 +1583,7 @@ const Editor = (() => {
     _flushTime()
   }
 
-  return { init, openFile, restorePlace, save, scheduleSave, currentPath, followRename, reloadFromDisk, flushPending, cancelPendingOpen, freeze, unfreeze, syncSynopsisFromBoard, syncStatusFromOutliner,
+  return { init, syncOpeningLetter, openFile, restorePlace, save, scheduleSave, currentPath, followRename, reloadFromDisk, flushPending, cancelPendingOpen, freeze, unfreeze, syncSynopsisFromBoard, syncStatusFromOutliner,
            toggleInspector, toggleNotes: toggleInspector,
            toggleTypewriter, toggleIndentMode, applyFontSize, exportDoc, toggleFind, closeFind, getTimeSpent, sceneSeconds, followTime, reloadSceneSeconds:_loadSceneSeconds, stopTimeTracking,
            handleEditorCommand }

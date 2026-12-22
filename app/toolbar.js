@@ -12,6 +12,7 @@ window.QuillShortcuts = (() => {
     save:         { keys: '⌘S',  label: 'Save now' },
     sidebar:      { keys: '⌘\\', label: 'Show or hide the sidebar' },
     settings:     { keys: '⌘,',  label: 'Settings' },
+    nextLook:     { keys: '⌘⇧L', label: 'Next look (Classic, Commonplace, Night desk)' },
     shortcuts:    { keys: '⌘/',  label: 'Keyboard shortcuts' },
     find:         { keys: '⌘F',  label: 'Find and replace in this scene' },
     searchAll:    { keys: '⌘⇧F', label: 'Search all your writing' },

@@ -2,6 +2,7 @@
 
 const Settings = (() => {
   const KEY = 'quill_settings'
+  const NEW_KEY = 'quill_first_look'   // '1' until an empty library has been given Commonplace
 
   // Palettes sit on top of a light or dark base so the existing [data-theme=dark] rules still apply.
   const PALETTES = {
@@ -19,6 +20,7 @@ const Settings = (() => {
 
   // Interface and heading font choices. The manuscript font is separate (toolbar, --editor).
   const UI_FONTS = {
+    look:        null,   // the look's own font, --look-ui / --look-heading in looks.css
     poppins:     "'Poppins','LibSans',system-ui,sans-serif",
     system:      "-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif",
     libsans:     "'LibSans','Helvetica Neue',Arial,sans-serif",
@@ -48,10 +50,10 @@ const Settings = (() => {
   }
 
   const DEFAULTS = {
-    uiFont: 'poppins', headingFont: 'lora', noteFont: 'ui', noteSize: 'default',
+    look: 'classic', uiFont: 'look', headingFont: 'look', noteFont: 'ui', noteSize: 'default',
     palette: 'light', systemLight: 'light', systemDark: 'dark', accent: '', uiSize: 'default',
     zoom: 1, pageWidth: 820, margin: 60, lineHeight: 1.85,
-    spellcheck: true, autoCapitalize: false, languageTool: false, dialect: 'american',
+    openingLetter: true, spellcheck: true, autoCapitalize: false, languageTool: false, dialect: 'american',
   }
 
   // Bounds for numeric settings; out-of-range or garbage values fall back to the default.
@@ -67,6 +69,7 @@ const Settings = (() => {
   }
 
   let _s = { ...DEFAULTS }
+  let _project = null
   const _darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
 
   function _storageGet(key) { try { return localStorage.getItem(key) } catch { return null } }
@@ -75,6 +78,7 @@ const Settings = (() => {
   function _sanitize(raw) {
     const s = { ...DEFAULTS }
     if (!raw || typeof raw !== 'object') return s
+    if (raw.look in QuillLooks.LOOKS) s.look = raw.look
     if (PALETTES[raw.palette]) s.palette = raw.palette
     if (PALETTES[raw.systemLight]?.base === 'light') s.systemLight = raw.systemLight
     if (PALETTES[raw.systemDark]?.base === 'dark') s.systemDark = raw.systemDark
@@ -86,6 +90,7 @@ const Settings = (() => {
     if (raw.noteSize in NOTE_SIZES) s.noteSize = raw.noteSize
     if (typeof raw.spellcheck === 'boolean') s.spellcheck = raw.spellcheck
     if (typeof raw.autoCapitalize === 'boolean') s.autoCapitalize = raw.autoCapitalize
+    if (typeof raw.openingLetter === 'boolean') s.openingLetter = raw.openingLetter
     if (typeof raw.languageTool === 'boolean') s.languageTool = raw.languageTool
     if (['american', 'british', 'canadian', 'australian', 'indian'].includes(raw.dialect)) s.dialect = raw.dialect
     for (const [k, [lo, hi]] of Object.entries(RANGES)) {
@@ -98,11 +103,30 @@ const Settings = (() => {
   function _load() {
     const stored = _storageGet(KEY)
     if (stored) {
-      try { _s = _sanitize(JSON.parse(stored)); return } catch {}
+      try {
+        const raw = JSON.parse(stored)
+        // Saved before looks existed: the old default fonts were nobody's choice, so they
+        // become "Match the look". Any other font was picked, and stays.
+        if (raw && !('look' in raw)) {
+          if (raw.uiFont === 'poppins') raw.uiFont = 'look'
+          if (raw.headingFont === 'lora') raw.headingFont = 'look'
+        }
+        _s = _sanitize(raw)
+        return
+      } catch {}
     }
     // First run: carry over the old light/dark toggle.
     _s = { ...DEFAULTS, palette: _storageGet('quill_theme') === 'dark' ? 'dark' : 'light' }
+    _storageSet(NEW_KEY, '1')
     _save()
+  }
+
+  /** Once, on a device with no saved settings: an empty library starts in Commonplace. A library
+   *  that already has projects stays in Classic until its writer switches. */
+  function chooseFirstLook(hasProjects) {
+    if (_storageGet(NEW_KEY) !== '1') return
+    _storageSet(NEW_KEY, '')
+    if (!hasProjects && _s.look === DEFAULTS.look) set('look', 'common')
   }
 
   function _save() { _storageSet(KEY, JSON.stringify(_s)) }
@@ -119,6 +143,7 @@ const Settings = (() => {
     const root = document.documentElement
     const effective = _effectivePalette()
     const base = PALETTES[effective].base
+    root.setAttribute('data-look', _s.look)
     root.setAttribute('data-theme', base)
     if (effective !== base) root.setAttribute('data-palette', effective)
     else root.removeAttribute('data-palette')
@@ -127,8 +152,8 @@ const Settings = (() => {
     window.quill?.setUiZoom?.(scale)
     root.style.setProperty('--ui-scale', String(scale))
 
-    root.style.setProperty('--ui', UI_FONTS[_s.uiFont])
-    root.style.setProperty('--heading', UI_FONTS[_s.headingFont])
+    root.style.setProperty('--ui', UI_FONTS[_s.uiFont] || 'var(--look-ui)')
+    root.style.setProperty('--heading', UI_FONTS[_s.headingFont] || 'var(--look-heading)')
     root.style.setProperty('--note-font', NOTE_FONTS[_s.noteFont].css)
     root.style.setProperty('--note-size', NOTE_SIZES[_s.noteSize].px + 'px')
     root.style.setProperty('--editor-zoom', String(_s.zoom))
@@ -138,10 +163,14 @@ const Settings = (() => {
     if (_s.accent) {
       root.style.setProperty('--accent', _s.accent)
       root.style.setProperty('--adim', `color-mix(in srgb, ${_s.accent} 18%, var(--surface))`)
+      root.style.setProperty('--on-accent', QuillLooks.textOn(_s.accent))
     } else {
+      root.style.removeProperty('--on-accent')
       root.style.removeProperty('--accent')
       root.style.removeProperty('--adim')
     }
+    _applyProjectColor()
+    if (typeof Editor !== 'undefined') Editor.syncOpeningLetter()
     // Keeps the old key meaningful for anything that still reads it.
     _storageSet('quill_theme', base)
 
@@ -150,6 +179,32 @@ const Settings = (() => {
     const caps = _s.autoCapitalize ? 'sentences' : 'off'
     document.querySelectorAll('#entry-body .ProseMirror, #entry-title, #chapter-body .ProseMirror')
       .forEach(el => { el.setAttribute('spellcheck', spell); el.setAttribute('autocapitalize', caps) })
+  }
+
+  /** Give an element readable shades of a project colour, --pj-ink and so on (looks.js). It
+   *  remembers the colour in data-pj, so the shades follow a change of look or theme. */
+  function tint(el, color) {
+    el.dataset.pj = color
+    const shades = QuillLooks.shades(color, _cssVar('--bg'), _baseTheme() === 'dark')
+    for (const [name, value] of Object.entries(shades)) el.style.setProperty(`--pj-${name}`, value)
+    if (el !== document.documentElement) el.style.setProperty('--project-ink', shades.ink)
+  }
+
+  // The open project's colour on the whole page, then anything tinted on its own.
+  function _applyProjectColor() {
+    tint(document.documentElement, QuillLooks.projectColor(_project))
+    document.querySelectorAll('body [data-pj]').forEach(el => tint(el, el.dataset.pj))
+  }
+
+  /** The project now open ({ folder_type, project_color }), or null outside any project. */
+  function setProject(project) {
+    _project = project || null
+    _applyProjectColor()
+  }
+
+  function nextLook() {
+    const looks = Object.keys(QuillLooks.LOOKS)
+    set('look', looks[(looks.indexOf(_s.look) + 1) % looks.length])
   }
 
   function get(key) {
@@ -212,7 +267,13 @@ const Settings = (() => {
     if (!modal) return
     modal.querySelectorAll('[data-palette-choice]').forEach(b =>
       b.classList.toggle('active', b.dataset.paletteChoice === _s.palette))
+    modal.querySelectorAll('[data-look-choice]').forEach(b => {
+      b.classList.toggle('active', b.dataset.lookChoice === _s.look)
+      b.setAttribute('aria-pressed', String(b.dataset.lookChoice === _s.look))
+    })
     $('settings-system-row').hidden = _s.palette !== 'system'
+    $('settings-opening-letter-row').hidden = _s.look !== 'common'
+    $('settings-opening-letter').checked = _s.openingLetter
     $('settings-system-now').textContent = _s.palette === 'system'
       ? `Now showing ${PALETTES[_effectivePalette()].label} because macOS is in ${_darkQuery?.matches ? 'dark' : 'light'} mode.`
       : ''
@@ -525,6 +586,8 @@ const Settings = (() => {
 
     modal.querySelectorAll('[data-palette-choice]').forEach(b =>
       b.onclick = () => set('palette', b.dataset.paletteChoice))
+    modal.querySelectorAll('[data-look-choice]').forEach(b =>
+      b.onclick = () => set('look', b.dataset.lookChoice))
     $('settings-accent').oninput = e => set('accent', e.target.value)
     $('settings-accent-reset').onclick = () => set('accent', '')
 
@@ -550,6 +613,7 @@ const Settings = (() => {
       $(id).onchange = e => { set(key, e.target.checked); _applyLegacyToEditor([key]) }
     }
     $('settings-spellcheck').onchange = e => set('spellcheck', e.target.checked)
+    $('settings-opening-letter').onchange = e => set('openingLetter', e.target.checked)
     $('settings-autocapitalize').onchange = e => set('autoCapitalize', e.target.checked)
     $('settings-ui-font').onchange = e => set('uiFont', e.target.value)
     $('settings-heading-font').onchange = e => set('headingFont', e.target.value)
@@ -708,7 +772,7 @@ const Settings = (() => {
   const noteFonts = () => Object.entries(NOTE_FONTS).map(([id, { label }]) => ({ id, label }))
   const noteSizes = () => Object.entries(NOTE_SIZES).map(([id, { label }]) => ({ id, label }))
 
-  return { init, apply, get, set, noteFonts, noteSizes, warmGrammar, zoomBy, resetZoom, toggleDark, resetAll, open, close, isOpen, PALETTES }
+  return { init, apply, get, set, noteFonts, noteSizes, warmGrammar, zoomBy, resetZoom, toggleDark, nextLook, setProject, tint, chooseFirstLook, resetAll, open, close, isOpen, PALETTES }
 })()
 
 window.QuillSettings = Settings

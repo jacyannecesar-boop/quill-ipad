@@ -1,0 +1,288 @@
+/* looks.css — the three looks: Classic, Commonplace and Night desk (Settings → Appearance).
+ *
+ * settings.js puts data-look on <html>. The pages are the same in every look; a look changes
+ * tokens first, and arrangement only where it has to.
+ *
+ * How to style something new: build it from ui.css with the usual tokens and it works in all
+ * three. Night desk gets its dark tools by redefining those tokens on the sidebar and toolbar,
+ * so their contents need no rules of their own.
+ *
+ * Loaded after style.css (and before web.css and phone.css on the iPad and iPhone).
+ */
+
+@font-face{font-family:'Literata';src:url('fonts/Literata-latin-ext-normal.woff2');font-weight:200 900;font-style:normal;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:'Literata';src:url('fonts/Literata-latin-ext-italic.woff2');font-weight:200 900;font-style:italic;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:'Literata';src:url('fonts/Literata-latin-normal.woff2');font-weight:200 900;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Literata';src:url('fonts/Literata-latin-italic.woff2');font-weight:200 900;font-style:italic;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Source Serif';src:url('fonts/SourceSerif4-latin-ext-normal.woff2');font-weight:200 900;font-style:normal;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:'Source Serif';src:url('fonts/SourceSerif4-latin-ext-italic.woff2');font-weight:200 900;font-style:italic;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:'Source Serif';src:url('fonts/SourceSerif4-latin-normal.woff2');font-weight:200 900;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Source Serif';src:url('fonts/SourceSerif4-latin-italic.woff2');font-weight:200 900;font-style:italic;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Figtree';src:url('fonts/Figtree-latin-ext.woff2');font-weight:300 900;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:'Figtree';src:url('fonts/Figtree-latin.woff2');font-weight:300 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Schibsted Grotesk';src:url('fonts/SchibstedGrotesk-latin-ext.woff2');font-weight:400 900;unicode-range:U+0100-02FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:'Schibsted Grotesk';src:url('fonts/SchibstedGrotesk-latin.woff2');font-weight:400 900;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* Manuscript fonts added with the looks; any look can use them. */
+[data-font=literata]{--editor:'Literata',Georgia,serif}
+[data-font=sourceserif]{--editor:'Source Serif',Georgia,serif}
+
+/* ── Tokens ─────────────────────────────────────────────────
+ * --look-ui / --look-heading are the look's own fonts; Settings can override either.
+ * --pj-* are shades of the open project's colour, set by settings.js from looks.js. */
+:root{
+  --look-ui:'Poppins','LibSans',system-ui,sans-serif; --look-heading:'Lora',Georgia,serif; --hw:400;
+  --pj-white:#ffffff;
+}
+
+/* Commonplace: a white page, and the project's colour through everything around it. */
+[data-look=common]{
+  --look-ui:'Figtree','LibSans',system-ui,sans-serif; --look-heading:'Literata',Georgia,serif; --hw:600;
+  --accent:var(--pj-ink); --on-accent:var(--pj-on); --adim:var(--pj-tint2);
+  --spine:inset 10px 0 0 color-mix(in srgb,black 18%,transparent),inset 11px 0 0 color-mix(in srgb,white 16%,transparent);
+}
+[data-look=common]:not([data-palette]){
+  --bg:#ffffff; --surface:#ffffff; --surface2:#f3f1f4; --border:#e4e1e6; --border2:#c3bec8;
+  --text:#1d1b20; --muted:#5d5963; --subtle:#76717c; --faint:#cbc6d0;
+}
+[data-look=common][data-theme=dark]:not([data-palette]){
+  --bg:#19181b; --surface:#242227; --surface2:#312e35; --border:#343138; --border2:#55505b;
+  --text:#efedf1; --muted:#aaa5b0; --subtle:#8d8793; --faint:#5b5661;
+}
+
+/* Night desk: dark tools (--ch-*) around a lit page. */
+[data-look=night]{
+  --look-ui:'Schibsted Grotesk','LibSans',system-ui,sans-serif; --look-heading:'Schibsted Grotesk',system-ui,sans-serif; --hw:700; --prose:'Source Serif',Georgia,serif;
+  --ch-bg:#12241f; --ch-deep:#0b1814; --ch-raise:#1d352e; --ch-line:#2b483e; --ch-text:#dfeae5; --ch-muted:#9ab0a7; --ch-accent:#a8f0d0; --ch-on:#0c2a20;
+}
+[data-look=night]:not([data-palette]){
+  --bg:#ffffff; --surface:#ffffff; --surface2:#edf2f0; --border:#dde4e1; --border2:#b9c5c0;
+  --text:#14211d; --muted:#53635d; --subtle:#6c7b75; --faint:#c2ccc8;
+  --accent:#0b7a56; --adim:#d9f3e8; --on-accent:#ffffff;
+}
+[data-look=night][data-theme=dark]:not([data-palette]){
+  --bg:#1a2925; --surface:#22342f; --surface2:#2a3e38; --border:#30443d; --border2:#486057;
+  --text:#e8f0ed; --muted:#a3b5ae; --subtle:#86998f; --faint:#566b62;
+  --accent:#6fe0b4; --adim:#1f4a3b; --on-accent:#08241a;
+  --ch-bg:#0a1512; --ch-deep:#060d0b; --ch-raise:#1a2e28; --ch-line:#23392f;
+}
+[data-look=night][data-palette=sepia]{--ch-bg:#2a2017; --ch-deep:#1d160f; --ch-raise:#3b2e22; --ch-line:#4a3b2c; --ch-text:#f0e6d6; --ch-muted:#b8a78f; --ch-accent:#f0cf9d; --ch-on:#2a1c0c}
+[data-look=night][data-palette=paper]{--ch-bg:#1a242f; --ch-deep:#111921; --ch-raise:#273543; --ch-line:#344555; --ch-text:#e3eaf1; --ch-muted:#a0afbd; --ch-accent:#b5d6f5; --ch-on:#10233a}
+[data-look=night][data-palette=midnight]{--ch-bg:#070a0f; --ch-deep:#030507; --ch-raise:#161d28; --ch-line:#222c3b; --ch-text:#dbe2ec; --ch-muted:#8f9aac; --ch-accent:#a9c8f0; --ch-on:#0d1a2b}
+
+/* ── The frame ─────────────────────────────────────────────── */
+[data-look=common] #sidebar{
+  --surface:var(--pj-tint); --surface2:var(--pj-tint2); --subtle:var(--muted);
+  --border:color-mix(in srgb,var(--pj-ink) 20%,var(--pj-tint)); --border2:color-mix(in srgb,var(--pj-ink) 38%,var(--pj-tint)); border-right:0;
+}
+[data-look=common] #toolbar{border-bottom-color:transparent;background:var(--bg)}
+
+[data-look=night] :is(#sidebar,#toolbar,#inspector-panel){
+  --bg:var(--ch-deep); --surface:var(--ch-bg); --surface2:var(--ch-raise); --border:var(--ch-line); --border2:var(--ch-line);
+  --text:var(--ch-text); --muted:var(--ch-muted); --subtle:var(--ch-muted); --faint:var(--ch-line);
+  --accent:var(--ch-accent); --adim:var(--ch-raise); --on-accent:var(--ch-on); color:var(--text);
+}
+[data-look=night] #sidebar{border-right:0}
+[data-look=night] #main{background:var(--ch-bg)}
+[data-look=night] #toolbar{border-bottom:0}
+[data-look=night] body:not(.focus) .view{background:var(--bg)}
+html[data-look=night]:not(.web-phone) body:not(.focus) .view{margin:0 var(--sp-2) 0 0;border-radius:var(--sp-3) var(--sp-3) 0 0}
+
+/* A selected row in the sidebar is solid in both new looks. */
+[data-look=common] #sidebar :is(.workspace-nav-row.active,.file-row.active){background:var(--pj-ink);color:var(--pj-on);border-left-color:transparent}
+[data-look=night] #sidebar :is(.workspace-nav-row.active,.file-row.active){background:var(--ch-accent);color:var(--ch-on);border-left-color:transparent}
+:is([data-look=common],[data-look=night]) #sidebar :is(.workspace-nav-row.active,.file-row.active) :is(.workspace-nav-icon,.file-title,.file-wc,.file-drag,.f-btn){color:inherit}
+
+/* Headings carry the look's weight. */
+:is([data-look=common],[data-look=night]) :is(.l-title,.cs-name-input,.page-title,.dash-greeting,#entry-title,.modal h3,.dash-manuscript-title,#workspace-project-name){font-weight:var(--hw)}
+
+/* ── The look picker in Settings ───────────────────────────── */
+.settings-look .settings-swatch-preview{height:72px;padding:0;gap:0;align-items:stretch;background:var(--lk-page)}
+.settings-look .settings-swatch-preview i:first-child{width:30%;height:auto;border-radius:0;opacity:1;background:var(--lk-side)}
+.settings-look .settings-swatch-preview b{margin:0;width:auto;height:auto;flex:1;border-radius:0;background:none;color:var(--lk-ink);display:flex;align-items:center;justify-content:center;font-size:var(--fs-3xl);line-height:1}
+[data-look-choice=classic]{--lk-page:var(--lk-classic-page);--lk-side:var(--lk-classic-side);--lk-ink:var(--lk-classic-ink)}
+[data-look-choice=common]{--lk-page:var(--lk-common-page);--lk-side:var(--lk-common-side);--lk-ink:var(--lk-common-ink)}
+[data-look-choice=night]{--lk-page:var(--lk-night-page);--lk-side:var(--lk-night-side);--lk-ink:var(--lk-night-ink)}
+[data-look-choice=classic] b{font-family:'Lora',serif;font-weight:400}
+[data-look-choice=common] b{font-family:'Literata',serif;font-weight:700}
+[data-look-choice=night] b{font-family:'Schibsted Grotesk',sans-serif;font-weight:700}
+:root{
+  --lk-classic-page:#f5f4f1; --lk-classic-side:#ffffff; --lk-classic-ink:#181816;
+  --lk-common-page:#ffffff; --lk-common-side:#1c6672; --lk-common-ink:#1c6672;
+  --lk-night-page:#ffffff; --lk-night-side:#12241f; --lk-night-ink:#14211d;
+}
+
+/* ── Commonplace: sidebar ──────────────────────────────────── */
+[data-look=common] #project-workspace-header{padding:var(--sp-2) var(--sp-4) var(--sp-4);background:var(--pj-deep);border-bottom:0}
+[data-look=common] #sidebar.project-focused #sidebar-header{background:var(--pj-deep);border-bottom:0;color:var(--pj-white)}
+[data-look=common] #sidebar.project-focused :is(#sidebar-header .icon-btn,#all-projects-btn){color:color-mix(in srgb,var(--pj-white) 93%,var(--pj-deep))}
+[data-look=common] #sidebar.project-focused :is(#sidebar-header .icon-btn,#all-projects-btn):hover{color:var(--pj-white);background:color-mix(in srgb,var(--pj-white) 14%,transparent)}
+[data-look=common] #sidebar.project-focused #quill-logo{filter:brightness(0) invert(1)}
+[data-look=common] #all-projects-btn{height:28px;margin:0 0 var(--sp-3) calc(-1*var(--sp-1));font-size:var(--fs-sm);border-radius:var(--r-sm)}
+[data-look=common] #workspace-project-title{display:block;padding:0}
+[data-look=common] :is(#workspace-project-name,#workspace-project-title:hover #workspace-project-name){display:block;font-size:var(--fs-2xl);line-height:1.25;white-space:normal;text-wrap:balance;color:var(--pj-white)}
+[data-look=common] #workspace-project-kind{display:block;margin-top:var(--sp-1);font-size:var(--fs-sm);font-weight:400;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--pj-white) 93%,var(--pj-deep))}
+[data-look=common] #workspace-project-kind::first-letter{text-transform:uppercase}
+[data-look=common] #sidebar[data-ws-kind=novel] #workspace-tabs{display:flex;margin-top:var(--sp-4);background:color-mix(in srgb,var(--pj-deep) 74%,black)}
+[data-look=common] #workspace-tabs>button{flex:1;padding:0;color:var(--pj-white)}
+[data-look=common] #workspace-tabs>button[aria-pressed=true]{background:var(--pj-white);color:var(--pj-deep);font-weight:600}
+[data-look=common] #sidebar[data-ws-kind=novel]:not([data-ws-group=write]) .ws-group[data-ws-group=write],
+[data-look=common] #sidebar[data-ws-kind=novel]:not([data-ws-group=plan]) .ws-group[data-ws-group=plan],
+[data-look=common] #sidebar[data-ws-kind=novel]:not([data-ws-group=studio]) .ws-group[data-ws-group=studio]{display:none}
+/* The tab already says where you are. */
+[data-look=common] #sidebar[data-ws-kind=novel] .ws-group>.workspace-section-label:first-child{display:none}
+[data-look=common] #sidebar .ws-collections>.workspace-section-label:first-child{display:block}
+[data-look=common] .ws-group{padding-top:var(--sp-2)}
+:is([data-look=common],[data-look=night]) :is(.workspace-section-label,.tree-type-header,.sidebar-flush-header){font-size:var(--fs-xs);font-weight:600;letter-spacing:0;text-transform:none}
+:is([data-look=common],[data-look=night]) .sidebar-flush-label{text-transform:none}
+:is([data-look=common],[data-look=night]) :is(.folder-row,.file-title,.workspace-nav-row){font-size:var(--fs-md)}
+[data-look=common] .workspace-nav-row{min-height:32px;color:var(--text)}
+[data-look=common] .folder-name{color:var(--text)}
+
+/* ── Night desk: sidebar ───────────────────────────────────── */
+[data-look=night]{--sw:316px}
+html[data-look=night]:not(.web-phone) #sidebar:not(.hidden){position:relative;padding-left:54px}
+html[data-look=night]:not(.web-phone) #drag-region{position:fixed}
+html[data-look=night]:not(.web-phone) #sidebar-rail{position:absolute;inset:0 auto 0 0;width:54px;padding:var(--sp-7) 0 var(--sp-3);display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);background:var(--ch-deep);overflow-y:auto}
+.rail-btn{width:38px;height:38px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--r);background:none;color:var(--ch-muted);cursor:pointer}
+.rail-btn:hover{background:var(--ch-raise);color:var(--ch-text)}
+.rail-btn[aria-current]{background:var(--ch-raise);color:var(--ch-accent)}
+.rail-btn .icon{width:18px;height:18px}
+.rail-btn img{width:26px;height:26px;object-fit:contain;filter:brightness(0) invert(1)}
+.rail-gap{flex:1}
+html[data-look=night]:not(.web-phone) :is(#sidebar-footer,#author-sidebar-section,#sidebar-header :is(#quill-logo,#theme-btn)){display:none}
+html[data-look=night]:not(.web-phone) #sidebar.project-focused #sidebar-header{display:none}
+[data-look=night] #sidebar-header h1{font-weight:var(--hw)}
+html[data-look=night]:not(.web-phone) #project-workspace-header{padding:var(--sp-6) var(--sp-4) var(--sp-3)}
+[data-look=night] #workspace-project-name{font-size:var(--fs-xl)}
+[data-look=night] #workspace-project-title:hover #workspace-project-name{color:var(--ch-accent)}
+[data-look=night] :is(.folder-name,.workspace-nav-row){color:var(--text)}
+@media (min-height:640px){
+  /* The manuscript scrolls; every planning and studio page stays in reach below it. */
+  html[data-look=night]:not(.web-phone) #sidebar.project-focused[data-ws-kind=novel] #tree-wrap{display:flex;flex-direction:column;overflow:hidden;padding:0}
+  html[data-look=night]:not(.web-phone) #sidebar[data-ws-kind=novel] .ws-group[data-ws-group=write]{flex:1;min-height:0;overflow-y:auto}
+  html[data-look=night]:not(.web-phone) #sidebar[data-ws-kind=novel] .ws-group:not([data-ws-group=write],.ws-collections){flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;padding:0 var(--sp-1) var(--sp-1);border-top:1px solid var(--ch-line)}
+  html[data-look=night]:not(.web-phone) .ws-group:not([data-ws-group=write])>.workspace-section-label{grid-column:1/-1;padding-top:var(--sp-2)}
+  html[data-look=night]:not(.web-phone) .ws-collections{flex-shrink:0;max-height:128px;overflow-y:auto;border-top:1px solid var(--ch-line)}
+  html[data-look=night]:not(.web-phone) #sidebar[data-ws-kind=novel] .nav-long{display:none}
+}
+
+/* ── The writing page ──────────────────────────────────────── */
+[data-look=common] #entry-daymark.on{display:flex;align-items:flex-end;gap:var(--sp-3);margin-bottom:var(--sp-3);color:var(--pj-ink)}
+[data-look=common] #entry-daymark b{font:var(--hw) calc(var(--fs-4xl)*2.2)/.8 var(--heading);letter-spacing:-.04em}
+[data-look=common] #entry-daymark span{white-space:pre-line;font:500 var(--fs-md)/1.35 var(--ui)}
+[data-look=common] #doc-meta:has(+#entry-daymark.on) #entry-date{display:none}
+/* A scene opens with a large first letter (renderer/src/editor/opening-letter.js). */
+[data-look=common] #entry-body .has-opening-letter{text-indent:0}
+[data-look=common] #entry-body .has-opening-letter::before{content:attr(data-opening) / "";float:left;font-family:var(--heading);font-weight:var(--hw);font-size:3.6em;line-height:.8;padding:.08em .1em 0 0;color:var(--pj-ink);pointer-events:none}
+[data-look=common] #entry-body .opening-letter{margin-left:calc(-1*var(--opening-w));color:transparent;caret-color:var(--accent)}
+[data-look=common] #inspector-panel{--surface2:var(--pj-tint2);background:var(--pj-tint);border-left:0}
+:is([data-look=common],[data-look=night]) :is(.insp-section-title,.insp-lbl,.inspector-title){font-size:var(--fs-sm);letter-spacing:0;text-transform:none}
+:is([data-look=common],[data-look=night]) :is(.insp-section-title,.inspector-title){color:var(--text)}
+[data-look=night] #inspector-panel{background:var(--ch-bg);border-left:0}
+[data-look=night] #inspector-panel .insp-field{background:var(--ch-raise);border-color:transparent}
+
+/* ── Dashboard ─────────────────────────────────────────────── */
+:is([data-look=common],[data-look=night]) #dashboard{width:min(100%,960px);max-width:none;padding:var(--sp-6) var(--sp-6) var(--sp-7);gap:var(--sp-6);
+  --dash-fs-xs:var(--fs-xs);--dash-fs-sm:var(--fs-sm)}
+:is([data-look=common],[data-look=night]) #dashboard>:is(#dash-last,#dash-projects):not([hidden]){display:block}
+:is([data-look=common],[data-look=night]) #dash-writing{order:1}
+:is([data-look=common],[data-look=night]) #dashboard-glimpse{order:2}
+/* The greeting steps back for the last sentence written. */
+:is([data-look=common],[data-look=night]) #dashboard-greeting{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-3)}
+:is([data-look=common],[data-look=night]) .dash-greeting{font:600 var(--fs-lg)/1.4 var(--ui);margin:0}
+:is([data-look=common],[data-look=night]) .dash-subline{margin:0;font-style:normal}
+:is([data-look=common],[data-look=night]) #dash-name-row{flex-basis:100%}
+:is([data-look=common],[data-look=night]) .dash-backup-health{width:auto;align-self:flex-start;margin-left:calc(-1*var(--sp-2))}
+#dash-last-line{margin:0;font:400 clamp(var(--fs-2xl),3.1vw,var(--fs-4xl))/1.35 var(--prose);color:var(--text);text-wrap:pretty}
+#dash-last-line.empty{color:var(--muted)}
+[data-look=common] #dash-last-line{font-weight:500}
+.dash-last-actions{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-4);color:var(--muted);font-size:var(--fs-md)}
+
+/* The manuscript card becomes one line about the chosen novel; the rest of it is above. */
+:is([data-look=common],[data-look=night]) #dash-manuscript-card{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-4);padding:0;border:0;background:none;margin-top:calc(-1*var(--sp-3))}
+:is([data-look=common],[data-look=night]) #dash-manuscript-card:is([style*="display: none"]){display:none}
+:is([data-look=common],[data-look=night]) :is(.dash-manuscript-word-total,.dash-manuscript-bar,.dash-continue){display:none}
+:is([data-look=common],[data-look=night]) .dash-manuscript-title-row{display:contents}
+:is([data-look=common],[data-look=night]) .dash-manuscript-title{font:600 var(--fs-md) var(--ui)}
+:is([data-look=common],[data-look=night]) .dash-manuscript-details{margin:0;flex:1}
+:is([data-look=common],[data-look=night]) .dash-manuscript-controls{order:3}
+
+/* Stats and the last two weeks. */
+:is([data-look=common],[data-look=night]) .dash-stat b{font:var(--hw) var(--fs-2xl)/1.25 var(--heading)}
+:is([data-look=common],[data-look=night]) #dash-fortnight:not([hidden]){display:grid;grid-template-columns:repeat(14,1fr);gap:var(--sp-1);margin-top:var(--sp-5)}
+.fn-day{display:flex;flex-direction:column;gap:var(--sp-1);text-align:center}
+.fn-track{height:88px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--border2)}
+.fn-track i{width:100%;max-width:34px;background:var(--accent);border-radius:var(--r-sm) var(--r-sm) 0 0;flex-shrink:0;max-height:calc(100% - 18px)}
+.fn-day:hover .fn-track i{opacity:.75}
+.fn-track b{font:500 var(--fs-xs)/18px var(--ui);color:var(--text)}
+.fn-day small{font-size:var(--fs-xs);color:var(--muted)}
+.fn-day.today small{color:var(--text);font-weight:600}
+:is([data-look=common],[data-look=night]) #dash-heat-toggle{display:block;align-self:flex-start}
+:is([data-look=common],[data-look=night]) #dash-writing:not(.heat-open) #dash-heatmap{display:none}
+
+/* Projects: a shelf of covers. */
+.dash-project{border:0;background:none;padding:0;color:var(--text);font-family:var(--ui);text-align:left;cursor:pointer}
+.dash-project-bar i{display:block;height:100%;background:var(--pj-ink)}
+.dash-project-amount{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+[data-look=common] .dash-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-5)}
+[data-look=common] .dash-cover{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:3/4;padding:var(--sp-4) var(--sp-3) var(--sp-3) var(--sp-5);border-radius:var(--r-sm) var(--r) var(--r) var(--r-sm);
+  background-color:var(--pj-deep);color:var(--pj-white);box-shadow:var(--spine);transition:transform var(--ease)}
+[data-look=common] .dash-project:hover .dash-cover{transform:translateY(-3px)}
+[data-look=common] .dash-cover b{font:var(--hw) var(--fs-xl)/1.2 var(--heading);text-wrap:balance;overflow-wrap:anywhere}
+[data-look=common] .dash-cover small{font-size:var(--fs-sm)}
+[data-look=common] .dash-project.journal .dash-cover{background-color:var(--pj-tint2);color:var(--pj-ink);border-left:10px solid var(--pj-deep);padding-left:var(--sp-3);box-shadow:none}
+[data-look=common] .dash-project.inactive .dash-cover{background-color:color-mix(in srgb,var(--pj-deep) 72%,black)}
+[data-look=common] .dash-project-bar{display:block;height:3px;margin:var(--sp-2) 0 var(--sp-1);background:var(--surface2);border-radius:var(--r-pill);overflow:hidden}
+@media (prefers-reduced-motion:reduce){[data-look=common] .dash-project:hover .dash-cover{transform:none}}
+
+/* Projects: rows. */
+[data-look=night] .dash-shelf{display:flex;flex-direction:column}
+[data-look=night] .dash-project{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,220px) 190px;align-items:center;gap:var(--sp-5);padding:var(--sp-3) var(--sp-2);margin:0 calc(-1*var(--sp-2));border-top:1px solid var(--border)}
+[data-look=night] .dash-project:hover{background:var(--surface2)}
+[data-look=night] .dash-cover{display:flex;align-items:baseline;gap:var(--sp-3);min-width:0}
+[data-look=night] .dash-cover b{font:var(--hw) var(--fs-xl)/1.3 var(--heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-look=night] .dash-cover small{color:var(--muted);font-size:var(--fs-sm)}
+[data-look=night] .dash-project-bar{height:4px;border-radius:var(--r-pill);background:var(--surface2);overflow:hidden}
+[data-look=night] .dash-project:is(.journal) .dash-project-bar{background:none}
+[data-look=night] .dash-project-bar i{background:var(--accent)}
+[data-look=night] .dash-project-amount{text-align:right;font-variant-numeric:normal}
+@media (max-width:760px){
+  [data-look=night] .dash-project{grid-template-columns:minmax(0,1fr) auto}
+  [data-look=night] .dash-project-bar{display:none}
+}
+
+/* ── Journal home: entries first, calendar and prompt beside them ── */
+:is([data-look=common],[data-look=night]) #landing-inner:has(.journal-home){max-width:1060px}
+@media (min-width:1000px){
+  :is([data-look=common],[data-look=night]) .journal-home{display:grid;grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:auto auto 1fr;column-gap:var(--sp-7);align-items:start}
+  :is([data-look=common],[data-look=night]) .journal-home>*{grid-column:2}
+  :is([data-look=common],[data-look=night]) .journal-home>:is(.journal-recent,.journal-about){grid-column:1}
+  :is([data-look=common],[data-look=night]) .journal-home>.journal-recent{grid-row:1/4}
+  :is([data-look=common],[data-look=night]) .journal-home>.l-journal-calendar-wrap{grid-row:1}
+  :is([data-look=common],[data-look=night]) .journal-home>.l-prompt{grid-row:2}
+  :is([data-look=common],[data-look=night]) .journal-home>.journal-stats{grid-row:3;margin-top:var(--sp-5)}
+}
+:is([data-look=common],[data-look=night]) .l-journal-calendar-wrap{padding:0;border:0;background:none}
+:is([data-look=common],[data-look=night]) .j-cal-sum{display:block;margin:0;font-size:var(--fs-sm)}
+:is([data-look=common],[data-look=night]) .jentry-title{font:var(--hw) var(--fs-xl)/1.3 var(--heading)}
+[data-look=common] .jentry-preview{font-family:var(--prose);font-size:var(--fs-lg)}
+[data-look=night] .jentry-preview{font-family:var(--prose);font-size:var(--fs-lg)}
+[data-look=common] .jentry{grid-template-columns:72px minmax(0,1fr)}
+[data-look=common] .jentry-day b{font:var(--hw) var(--fs-4xl)/1 var(--heading);color:var(--pj-ink)}
+[data-look=night] .jentry-day b{font-weight:var(--hw)}
+
+/* ── Planning pages ────────────────────────────────────────── */
+:is([data-look=common],[data-look=night]) :is(.l-lbl,.l-prop-lbl,.section-label,.jstat-sub-label,.l-prompt-tag,.l-badge,.kicker,.l-details summary){font-size:var(--fs-sm);letter-spacing:0;text-transform:none}
+:is([data-look=common],[data-look=night]) .l-field::placeholder{font-style:normal}
+:is([data-look=common],[data-look=night]) .l-field{font-weight:400}
+[data-look=common] .novel-board-col{background:var(--pj-tint)}
+[data-look=night] .novel-board-col{background:var(--ch-bg)}
+[data-look=night] :is(.novel-board-col-header,.novel-board-empty-col){color:var(--ch-text)}
+[data-look=night] .novel-board-col-header:hover{color:var(--ch-accent)}
+/* Night desk's headings are a grotesque, which slants badly. */
+[data-look=night] .page-title.it{font-style:normal}
+/* The links drop below "Your writing" rather than breaking their own words. */
+:is([data-look=common],[data-look=night]) #dash-writing .dash-section-header{flex-wrap:wrap}
+:is([data-look=common],[data-look=night]) #dash-writing .dash-section-links{flex-wrap:wrap;gap:var(--sp-1) var(--sp-4)}
+:is([data-look=common],[data-look=night]) #dash-writing .dash-section-header :is(.dash-text-btn,.dash-section-label){white-space:nowrap}

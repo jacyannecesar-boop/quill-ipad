@@ -13,6 +13,7 @@
 <title>Quill</title>
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="looks.css">
 <link rel="stylesheet" href="web.css">
 <link rel="stylesheet" href="phone.css">
 <link rel="stylesheet" href="year-review.css">
@@ -21,6 +22,19 @@
 
 <!-- SIDEBAR -->
 <div id="sidebar">
+  <!-- Night desk only: one-click places. Other looks reach them from the header, lists and footer. -->
+  <nav id="sidebar-rail" aria-label="Places">
+    <button type="button" class="rail-btn" data-rail="empty" title="Home"><img src="assets/quill-icon.png" alt=""></button>
+    <button type="button" class="rail-btn" data-rail="search" title="Search all your writing (⌘⇧F)" data-icon="search"></button>
+    <button type="button" class="rail-btn" data-rail="ideas" title="Ideas" data-icon="lightbulb"></button>
+    <button type="button" class="rail-btn" data-rail="stylelab" title="Style Lab" data-icon="dumbbell"></button>
+    <button type="button" class="rail-btn" data-rail="authorhq" title="Author HQ" data-icon="store"></button>
+    <span class="rail-gap"></span>
+    <button type="button" class="rail-btn" data-rail="theme-btn" title="Light or dark" data-icon="moon"></button>
+    <button type="button" class="rail-btn" data-rail="recovery-open-btn" title="Recovery Center" data-icon="history"></button>
+    <button type="button" class="rail-btn" data-rail="trash-open-btn" title="Trash" data-icon="trash-2"></button>
+    <button type="button" class="rail-btn" data-rail="settings-open-btn" title="Settings (⌘,)" data-icon="settings"></button>
+  </nav>
   <div id="sidebar-header">
     <div id="drag-region"></div>
     <img id="quill-logo" src="assets/quill-icon.png" alt="Quill" title="Home" style="cursor:pointer" data-toolbar-action="home">
@@ -44,6 +58,12 @@
       <span id="workspace-project-name">Project</span>
       <span id="workspace-project-kind">Novel</span>
     </button>
+    <!-- Commonplace only: the other looks show all three groups at once. -->
+    <div class="seg" id="workspace-tabs" role="group" aria-label="Show in the sidebar">
+      <button type="button" data-ws-tab="write">Write</button>
+      <button type="button" data-ws-tab="plan">Plan</button>
+      <button type="button" data-ws-tab="studio">Studio</button>
+    </div>
   </div>
   <div id="practice-sidebar-section">
     <div class="sidebar-flush-header">
@@ -129,6 +149,8 @@
       <option value="lora">Lora</option>
       <option value="libsans">Sans-Serif</option>
       <option value="baskerville">Baskerville</option>
+      <option value="literata">Literata</option>
+      <option value="sourceserif">Source Serif</option>
       <option value="mono">Monospace</option>
     </select>
     <div class="font-size-stepper" id="font-size-stepper" data-views="editor chapter">
@@ -239,6 +261,19 @@
           </button>
         </div>
 
+        <!-- PICK UP WHERE YOU LEFT OFF: the last sentence of the last page. Commonplace and Night
+             desk; Classic keeps the Continue row in the card below. -->
+        <section id="dash-last" hidden>
+          <blockquote id="dash-last-line"></blockquote>
+          <div class="dash-last-actions">
+            <button class="btn primary" type="button" id="dash-last-btn">Continue</button>
+            <span id="dash-last-where"></span>
+          </div>
+        </section>
+
+        <!-- PROJECTS: covers in Commonplace, rows in Night desk, hidden in Classic -->
+        <section id="dash-projects" hidden></section>
+
         <!-- ACTIVE MANUSCRIPT: progress + continue writing -->
         <section id="dash-manuscript-card" style="display:none"></section>
 
@@ -274,6 +309,8 @@
           </div>
           <p id="dash-stats-error" class="dash-stats-error" role="alert" hidden></p>
           <div id="dash-stat-line" class="dash-stat-line"></div>
+          <div id="dash-fortnight" class="dash-fortnight"></div>
+          <button class="dash-text-btn" id="dash-heat-toggle" type="button" aria-expanded="false" aria-controls="dash-heatmap">Show the last six months</button>
           <div id="dash-heatmap" class="dash-heatmap"></div>
           <div id="dash-goal-block">
             <div id="dash-goal-row">
@@ -316,22 +353,25 @@
             <span id="read-time"></span>
             <span id="time-spent" style="display:none"></span>
           </div>
+          <!-- Commonplace, journals only: the entry's date, large. -->
+          <div id="entry-daymark" aria-hidden="true"><b></b><span></span></div>
           <input type="text" id="entry-title" placeholder="Title" autocomplete="off" spellcheck="true" autocapitalize="off">
           <div id="meta-fields">
             <div class="meta-mood-wrap" id="meta-mood-wrap">
-              <span class="meta-mood-label" id="meta-mood-label">Mood</span>
+              <button type="button" class="btn sm" id="mood-btn" aria-haspopup="true" aria-expanded="false" title="Choose a mood"><span id="meta-mood-label">Mood</span></button>
+              <div id="meta-mood-menu" hidden>
               <div class="meta-mood-dots" id="meta-mood-dots">
-                <button class="mood-dot" data-mood="" title="Clear" data-emoji="">·</button>
-                <button class="mood-dot" data-mood="😊 Good"        title="Good"       data-emoji="😊">😊</button>
-                <button class="mood-dot" data-mood="😌 Calm"        title="Calm"       data-emoji="😌">😌</button>
-                <button class="mood-dot" data-mood="🔥 Energized"   title="Energized"  data-emoji="🔥">🔥</button>
-                <button class="mood-dot" data-mood="🥰 Grateful"    title="Grateful"   data-emoji="🥰">🥰</button>
-                <button class="mood-dot" data-mood="😐 Neutral"     title="Neutral"    data-emoji="😐">😐</button>
-                <button class="mood-dot" data-mood="😔 Low"         title="Low"        data-emoji="😔">😔</button>
-                <button class="mood-dot" data-mood="😤 Frustrated"  title="Frustrated" data-emoji="😤">😤</button>
-                <button class="mood-dot" data-mood="😴 Tired"       title="Tired"      data-emoji="😴">😴</button>
-                <button class="mood-dot" data-mood="😰 Anxious"     title="Anxious"    data-emoji="😰">😰</button>
-                <button class="mood-dot mood-add-btn" id="mood-add-btn" title="Add your own mood" type="button">+</button>
+                <button class="mood-dot" data-mood="" data-emoji="">No mood</button>
+                <button class="mood-dot" data-mood="😊 Good" data-emoji="😊">😊 Good</button>
+                <button class="mood-dot" data-mood="😌 Calm" data-emoji="😌">😌 Calm</button>
+                <button class="mood-dot" data-mood="🔥 Energized" data-emoji="🔥">🔥 Energized</button>
+                <button class="mood-dot" data-mood="🥰 Grateful" data-emoji="🥰">🥰 Grateful</button>
+                <button class="mood-dot" data-mood="😐 Neutral" data-emoji="😐">😐 Neutral</button>
+                <button class="mood-dot" data-mood="😔 Low" data-emoji="😔">😔 Low</button>
+                <button class="mood-dot" data-mood="😤 Frustrated" data-emoji="😤">😤 Frustrated</button>
+                <button class="mood-dot" data-mood="😴 Tired" data-emoji="😴">😴 Tired</button>
+                <button class="mood-dot" data-mood="😰 Anxious" data-emoji="😰">😰 Anxious</button>
+                <button class="mood-dot mood-add-btn" id="mood-add-btn" type="button">+ Your own</button>
               </div>
               <div class="mood-add-popover" id="mood-add-popover">
                 <div class="mood-add-row">
@@ -340,6 +380,7 @@
                   <button type="button" id="mood-add-confirm" class="mood-add-confirm">Add</button>
                 </div>
                 <div class="mood-add-hint">On Mac: ⌃⌘Space to open the emoji picker · Esc to cancel</div>
+              </div>
               </div>
             </div>
             <input type="text" id="tags-input" class="meta-tags-input" placeholder="+ tags" style="-webkit-user-select:text;user-select:text">
@@ -1401,6 +1442,17 @@
       </nav>
 
       <section class="settings-pane" data-pane="appearance">
+        <div class="settings-section">Look</div>
+        <div class="settings-swatches">
+          <button class="settings-swatch settings-look" data-look-choice="classic"><div class="settings-swatch-preview"><i></i><b>Aa</b></div><span>Classic</span></button>
+          <button class="settings-swatch settings-look" data-look-choice="common"><div class="settings-swatch-preview"><i></i><b>Aa</b></div><span>Commonplace</span></button>
+          <button class="settings-swatch settings-look" data-look-choice="night"><div class="settings-swatch-preview"><i></i><b>Aa</b></div><span>Night desk</span></button>
+        </div>
+        <div class="settings-hint">⌘⇧L switches between them from anywhere. Commonplace takes its color from the project you’re in.</div>
+        <div class="settings-row" id="settings-opening-letter-row" hidden>
+          <div><span class="settings-label">Large first letter</span><span class="settings-hint">Opens each scene with a large letter in the project’s color.</span></div>
+          <div class="settings-control"><input type="checkbox" id="settings-opening-letter"></div>
+        </div>
         <div class="settings-section">Theme</div>
         <div class="settings-swatches">
           <button class="settings-swatch" data-palette-choice="light" style="--sw-bg:#f5f4f1;--sw-text:#181816;--sw-accent:#2d6a4f">
@@ -1450,11 +1502,11 @@
         </div>
         <div class="settings-row">
           <div><span class="settings-label">Interface font</span><span class="settings-hint">Menus, buttons, labels and form fields. Your manuscript font is set from the toolbar.</span></div>
-          <div class="settings-control"><select id="settings-ui-font"><option value="poppins">Poppins</option><option value="system">System (San Francisco)</option><option value="libsans">Sans-Serif</option><option value="lora">Lora</option><option value="baskerville">Baskerville</option></select></div>
+          <div class="settings-control"><select id="settings-ui-font"><option value="look">Match the look</option><option value="poppins">Poppins</option><option value="system">System (San Francisco)</option><option value="libsans">Sans-Serif</option><option value="lora">Lora</option><option value="baskerville">Baskerville</option></select></div>
         </div>
         <div class="settings-row">
           <div><span class="settings-label">Heading font</span><span class="settings-hint">Page titles, scene titles and dialog headings.</span></div>
-          <div class="settings-control"><select id="settings-heading-font"><option value="lora">Lora</option><option value="baskerville">Baskerville</option><option value="poppins">Poppins</option><option value="system">System (San Francisco)</option><option value="libsans">Sans-Serif</option></select></div>
+          <div class="settings-control"><select id="settings-heading-font"><option value="look">Match the look</option><option value="lora">Lora</option><option value="baskerville">Baskerville</option><option value="poppins">Poppins</option><option value="system">System (San Francisco)</option><option value="libsans">Sans-Serif</option></select></div>
         </div>
         <div class="settings-row">
           <div><span class="settings-label">Revision note font</span><span class="settings-hint">The text of 💡 revision notes. You can also change it from the bar above any note.</span></div>
@@ -1502,6 +1554,8 @@
               <option value="lora">Lora</option>
               <option value="libsans">Sans-Serif</option>
               <option value="baskerville">Baskerville</option>
+              <option value="literata">Literata</option>
+              <option value="sourceserif">Source Serif</option>
               <option value="mono">Monospace</option>
             </select>
           </div>
@@ -1932,6 +1986,8 @@
 <script src="../release-notes.js"></script>
 <script src="help.js"></script>
 <script src="recovery-diff.js"></script>
+<script src="icons.js"></script>
+<script src="looks.js"></script>
 <script src="settings.js"></script>
 <script src="ai.js"></script>
 <script src="chat-markdown.js"></script>

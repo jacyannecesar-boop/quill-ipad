@@ -3367,6 +3367,8 @@ const Landing = (() => {
         <button class="btn sm l-backup-btn" type="button" data-backup-type="journal">↓ Back up…</button></div>
     </div>
     <div class="journal-write-actions"><button class="btn primary" id="journal-write-today">Write today’s entry</button></div>
+    <div class="journal-home">
+    <section class="journal-recent" id="journal-recent" hidden></section>
     <section class="journal-stats" id="journal-stats" aria-live="polite" hidden></section>
     <div class="l-journal-calendar-wrap">
       <div class="l-journal-cal-header">
@@ -3394,7 +3396,8 @@ const Landing = (() => {
         <div class="l-card"><span class="l-lbl">Writing rhythm</span>
           <textarea class="l-field l-auto" data-key="rhythm" rows="2" placeholder="e.g. every morning, weekly…">${esc(meta.rhythm||'')}</textarea></div>
       </div>
-    </details>` }
+    </details>
+    </div>` }
 
   // A folder inside a journal: same numbers, calendar and write actions, scoped to the folder,
   // without the journal-level fields.
@@ -3500,6 +3503,26 @@ const Landing = (() => {
     el.querySelectorAll('[data-jopen]').forEach(link => { link.onclick = () => App.openFile(link.dataset.jopen) })
   }
 
+  // The latest entries, newest first, with a heading whenever the month changes.
+  function renderJournalRecent(el, entries) {
+    if (!el) return
+    el.hidden = !entries?.length
+    if (!entries?.length) return
+    let month = ''
+    el.innerHTML = entries.map(entry => {
+      const [y, m, d] = entry.date.slice(0, 10).split('-').map(Number)
+      const label = `${JOURNAL_MONTHS[m - 1]} ${y}`
+      const heading = label === month ? '' : `<div class="section-label">${label}</div>`
+      month = label
+      const preview = entry.preview.replace(/<[^>]+>/g, ' ').replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, '').replace(/[*_~`]+/g, '').replace(/\s+/g, ' ').trim()
+      return `${heading}<button type="button" class="jentry" data-jentry="${esc(entry.path)}">
+        <span class="jentry-day"><b>${d}</b><small>${new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday:'short' })}</small></span>
+        <span class="jentry-text"><span class="jentry-title">${esc(entry.title || 'Untitled')}</span>
+          <span class="jentry-preview">${esc(preview)}</span>${entry.mood ? `<small>${esc(entry.mood)}</small>` : ''}</span></button>`
+    }).join('')
+    el.querySelectorAll('[data-jentry]').forEach(row => { row.onclick = () => App.openFile(row.dataset.jentry) })
+  }
+
   async function initJournalPage(folderPath) {
     initSimplePage('journal')
     const inner = document.getElementById('landing-inner')
@@ -3513,7 +3536,10 @@ const Landing = (() => {
     const data = await window.quill.getJournalStats(folderPath).catch(() => null)
     if (_path !== folderPath) return
     const stats = data?.ok ? data.stats : null
-    if (stats) renderJournalStats(document.getElementById('journal-stats'), data)
+    if (stats) {
+      renderJournalStats(document.getElementById('journal-stats'), data)
+      renderJournalRecent(document.getElementById('journal-recent'), data.recent)
+    }
     const days = stats?.days || {}
     const levels = data?.levels || {}
 

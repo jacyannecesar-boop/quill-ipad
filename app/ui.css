@@ -32,6 +32,10 @@
 /* Form controls use the interface font unless a rule says otherwise (browsers default to the system font). */
 :where(button, input, select, textarea){font-family:inherit}
 
+/* Icons from icons.js. They take the text colour around them. */
+.icon{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+[data-icon]{display:inline-flex}
+
 /* Checkboxes, radios and ranges take the accent instead of the system blue. */
 :where(input[type=checkbox], input[type=radio], input[type=range], progress){accent-color:var(--accent)}
 

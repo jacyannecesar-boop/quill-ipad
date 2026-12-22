@@ -5,7 +5,7 @@ window.QuillHelp = (() => {
     ['Writing',   ['bold', 'italic', 'underline', 'strike', 'quote', 'bullets', 'numbers', 'sceneBreak', 'revisionNote', 'stub', 'synonyms']],
     ['Finding',   ['find', 'searchAll']],
     ['Panels',    ['sidebar', 'inspector', 'beats', 'reference', 'focus']],
-    ['App',       ['newFile', 'save', 'settings', 'zoomIn', 'zoomOut', 'zoomReset', 'shortcuts']],
+    ['App',       ['newFile', 'save', 'settings', 'nextLook', 'zoomIn', 'zoomOut', 'zoomReset', 'shortcuts']],
   ]
 
   // One line per tool: what it's for, so a writer can tell similar-sounding things apart.

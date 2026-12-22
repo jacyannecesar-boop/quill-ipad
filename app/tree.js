@@ -61,6 +61,8 @@ const Tree = (() => {
 
   async function init() {
     initKeyboardRows()
+    initRail()
+    document.querySelectorAll('[data-ws-tab]').forEach(tab => { tab.onclick = () => showWorkspaceGroup(tab.dataset.wsTab) })
     document.getElementById('new-folder-btn').onclick = () => showProjectModal()
     document.getElementById('new-file-btn').onclick   = () => App.newFile()
     document.getElementById('all-projects-btn')?.addEventListener('click', () => App.loadDashboard())
@@ -157,6 +159,7 @@ const Tree = (() => {
     if (_focusedProject) {
       const project = (tree.children || []).find(child => child.path === _focusedProject)
       if (project) {
+        Settings.setProject(project)
         renderFocusedProject(project, openPaths)
         pruneSelectionToProject(project.path)
         updateSelectionBar()
@@ -166,6 +169,7 @@ const Tree = (() => {
       _focusedProject = null
       document.getElementById('sidebar')?.classList.remove('project-focused')
       document.body.classList.remove('project-workspace')
+      Settings.setProject(null)
     }
     clearFileSelection()
 
@@ -244,6 +248,7 @@ const Tree = (() => {
     clearFileSelection()
     document.getElementById('sidebar')?.classList.remove('project-focused')
     document.body.classList.remove('project-workspace')
+    Settings.setProject(null)
     await refresh()
   }
 
@@ -259,6 +264,50 @@ const Tree = (() => {
     }
   }
 
+  // The focused sidebar is three groups: write, plan and studio. Classic lists them one after
+  // another, Night desk pins plan and studio below the manuscript, and Commonplace shows one at
+  // a time behind tabs. That is all in looks.css; here they are only labelled.
+  let _wsGroup = 'write'
+  const STUDIO_SECTIONS = new Set(['freewrite', 'scraps', 'brainstorm', 'concept', 'styleguide'])
+  const groupOf = section => section === 'manuscript' ? 'write' : STUDIO_SECTIONS.has(section) ? 'studio' : 'plan'
+
+  function showWorkspaceGroup(group) {
+    _wsGroup = group
+    document.getElementById('sidebar').dataset.wsGroup = group
+    document.querySelectorAll('[data-ws-tab]').forEach(tab =>
+      tab.setAttribute('aria-pressed', String(tab.dataset.wsTab === group)))
+  }
+
+  function workspaceGroup(wrap, group) {
+    const el = document.createElement('div')
+    el.className = 'ws-group'
+    el.dataset.wsGroup = group
+    wrap.appendChild(el)
+    return el
+  }
+
+  // Places in Night desk's icon rail. The rest press the button that already does the job.
+  function initRail() {
+    const go = {
+      empty: () => App.loadDashboard(),
+      search: () => App.openGlobalSearch(),
+      ideas: () => App.showView('ideas'),
+      stylelab: () => App.openFolder('Style Lab', 'stylelab'),
+      authorhq: () => App.openAuthorHQ(),
+    }
+    const rail = document.querySelectorAll('[data-rail]')
+    rail.forEach(btn => {
+      const place = btn.dataset.rail
+      btn.setAttribute('aria-label', btn.title)
+      btn.onclick = go[place] || (() => document.getElementById(place).click())
+    })
+    const toolbar = document.getElementById('toolbar')
+    const mark = () => rail.forEach(btn =>
+      btn.toggleAttribute('aria-current', btn.dataset.rail === toolbar.dataset.view))
+    new MutationObserver(mark).observe(toolbar, { attributes: true, attributeFilter: ['data-view'] })
+    mark()
+  }
+
   function workspaceSection(wrap, label) {
     const heading = document.createElement('div')
     heading.className = 'workspace-section-label'
@@ -272,7 +321,8 @@ const Tree = (() => {
     row.setAttribute('aria-current', _workspaceSection === section ? 'page' : 'false')
     row.className = 'workspace-nav-row' + (_workspaceSection === section ? ' active' : '')
     row.dataset.workspaceSection = section
-    row.innerHTML = `<span class="workspace-nav-icon">${icon}</span><span>${esc(label)}</span>`
+    const text = esc(label).replace(/^Manuscript /, '<span class="nav-long">Manuscript </span>')
+    row.innerHTML = `<span class="workspace-nav-icon">${QuillIcons.svg(icon)}</span><span>${text}</span>`
     row.onclick = async () => {
       const restoreFocus = document.activeElement === row
       clearFileSelection()
@@ -284,9 +334,12 @@ const Tree = (() => {
   }
 
   function renderFocusedProject(project, openPaths) {
-    const wrap = document.getElementById('tree-wrap')
-    wrap.innerHTML = ''
+    const tree = document.getElementById('tree-wrap')
+    tree.innerHTML = ''
     updateWorkspaceHeader(project)
+    document.getElementById('sidebar').dataset.wsKind = project.folder_type
+    showWorkspaceGroup(_wsGroup)
+    let wrap = workspaceGroup(tree, 'write')
 
     workspaceSection(wrap, project.folder_type === 'novel' ? 'Manuscript' : 'Contents')
     const actions = document.createElement('div')
@@ -344,13 +397,14 @@ const Tree = (() => {
     const worldBible = (project.children || []).find(child =>
       child.folder_type === 'worldbible' || child.name.toLowerCase() === 'world bible')
 
+    wrap = workspaceGroup(tree, 'plan')
     workspaceSection(wrap, 'Planning')
-    workspaceNavRow(wrap, project, 'overview', 'Overview', '⌂', () => App.openNovelWorkspace(project.path, 'overview'))
-    workspaceNavRow(wrap, project, 'outliner', 'Outliner', '☷', () => App.openNovelWorkspace(project.path, 'outliner'))
-    workspaceNavRow(wrap, project, 'timeline', 'Timeline', '↝', () => App.openNovelWorkspace(project.path, 'timeline'))
-    workspaceNavRow(wrap, project, 'audit', 'Manuscript Audit', '✓', () => App.openNovelWorkspace(project.path, 'audit'))
-    workspaceNavRow(wrap, project, 'outline', 'Structure', '◇', () => App.openNovelWorkspace(project.path, 'outline'))
-    workspaceNavRow(wrap, project, 'case', 'Case', '⌕', () => App.openNovelWorkspace(project.path, 'case'))
+    workspaceNavRow(wrap, project, 'overview', 'Overview', 'house', () => App.openNovelWorkspace(project.path, 'overview'))
+    workspaceNavRow(wrap, project, 'outliner', 'Outliner', 'list', () => App.openNovelWorkspace(project.path, 'outliner'))
+    workspaceNavRow(wrap, project, 'timeline', 'Timeline', 'route', () => App.openNovelWorkspace(project.path, 'timeline'))
+    workspaceNavRow(wrap, project, 'audit', 'Manuscript Audit', 'list-checks', () => App.openNovelWorkspace(project.path, 'audit'))
+    workspaceNavRow(wrap, project, 'outline', 'Structure', 'layers', () => App.openNovelWorkspace(project.path, 'outline'))
+    workspaceNavRow(wrap, project, 'case', 'Case', 'search', () => App.openNovelWorkspace(project.path, 'case'))
     // Case is for mysteries: shown when Structure's Mystery box is ticked, or a case exists.
     const caseRow = wrap.lastElementChild
     caseRow.hidden = !_caseRowShown.get(project.path)
@@ -362,25 +416,28 @@ const Tree = (() => {
       _caseRowShown.set(project.path, shown)
       caseRow.hidden = !shown
     })
-    workspaceNavRow(wrap, project, 'characters', 'Characters', '♙', () => App.openNovelWorkspace(project.path, 'characters'))
+    workspaceNavRow(wrap, project, 'characters', 'Characters', 'users', () => App.openNovelWorkspace(project.path, 'characters'))
     if (worldBible) {
-      workspaceNavRow(wrap, project, 'worldbible', 'World Bible', '◎', () => App.openFolder(worldBible.path, 'worldbible'))
+      workspaceNavRow(wrap, project, 'worldbible', 'World Bible', 'globe', () => App.openFolder(worldBible.path, 'worldbible'))
     }
-    workspaceNavRow(wrap, project, 'novelboard', 'Board', '▦', () => App.openNovelWorkspace(project.path, 'novelboard'))
-    workspaceNavRow(wrap, project, 'read', 'Read Draft', '◫', () => App.openNovelWorkspace(project.path, 'read'))
+    workspaceNavRow(wrap, project, 'novelboard', 'Board', 'square-kanban', () => App.openNovelWorkspace(project.path, 'novelboard'))
+    workspaceNavRow(wrap, project, 'read', 'Read Draft', 'book-open', () => App.openNovelWorkspace(project.path, 'read'))
 
     // Collections only appear once there is one; ⌘-click scenes or save a search to make one.
     if ((project.collections || []).length + (project.saved_searches || []).length) {
+      wrap = workspaceGroup(tree, 'plan')
+      wrap.classList.add('ws-collections')
       workspaceSection(wrap, 'Collections')
       renderSavedSearches(wrap, project)
     }
 
+    wrap = workspaceGroup(tree, 'studio')
     workspaceSection(wrap, 'Studio')
-    workspaceNavRow(wrap, project, 'freewrite', 'Free write', '✎', () => App.openNovelWorkspace(project.path, 'freewrite'))
-    workspaceNavRow(wrap, project, 'scraps', 'Scraps', '❏', () => App.openNovelWorkspace(project.path, 'scraps'))
-    workspaceNavRow(wrap, project, 'brainstorm', 'Brainstorm', '✦', () => App.openNovelWorkspace(project.path, 'brainstorm'))
-    workspaceNavRow(wrap, project, 'concept', 'Concept Art', '◉', () => App.openNovelWorkspace(project.path, 'concept'))
-    workspaceNavRow(wrap, project, 'styleguide', 'Style Guide', 'Aa', () => App.openNovelWorkspace(project.path, 'styleguide'))
+    workspaceNavRow(wrap, project, 'freewrite', 'Free write', 'pen-line', () => App.openNovelWorkspace(project.path, 'freewrite'))
+    workspaceNavRow(wrap, project, 'scraps', 'Scraps', 'scissors', () => App.openNovelWorkspace(project.path, 'scraps'))
+    workspaceNavRow(wrap, project, 'brainstorm', 'Brainstorm', 'lightbulb', () => App.openNovelWorkspace(project.path, 'brainstorm'))
+    workspaceNavRow(wrap, project, 'concept', 'Concept Art', 'image', () => App.openNovelWorkspace(project.path, 'concept'))
+    workspaceNavRow(wrap, project, 'styleguide', 'Style Guide', 'type', () => App.openNovelWorkspace(project.path, 'styleguide'))
   }
 
   // Scenes waiting for a chapter. They're real scene files in the novel's Unsorted folder, so
@@ -553,6 +610,7 @@ const Tree = (() => {
 
   function setWorkspaceSection(section) {
     _workspaceSection = section || 'manuscript'
+    showWorkspaceGroup(groupOf(_workspaceSection))
     document.querySelectorAll('.workspace-nav-row').forEach(row => {
       row.classList.toggle('active', row.dataset.workspaceSection === _workspaceSection)
       row.setAttribute('aria-current', row.dataset.workspaceSection === _workspaceSection ? 'page' : 'false')

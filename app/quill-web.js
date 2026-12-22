@@ -13066,6 +13066,7 @@ ${line}`;
           path: rel,
           folder_type: meta2.folder_type || "general",
           project_status: meta2.folder_type === "novel" ? meta2.project_status === "inactive" ? "inactive" : "active" : void 0,
+          project_color: !rel || rel.includes("/") ? void 0 : validProjectColor(meta2.project_color) || void 0,
           saved_searches: Array.isArray(meta2.saved_searches) ? meta2.saved_searches : [],
           collections: Array.isArray(meta2.collections) ? meta2.collections : [],
           children: [],
@@ -13305,6 +13306,12 @@ ${line}`;
           {
             label: "View",
             submenu: [
+              {
+                label: "Next Look",
+                accelerator: "CmdOrCtrl+Shift+L",
+                click: () => win2?.webContents.send("quill-editor-command", "next-look")
+              },
+              { type: "separator" },
               { role: "togglefullscreen" }
             ]
           },
@@ -18007,15 +18014,19 @@ ${raw}`;
         }
         if (readMeta(journalRoot).folder_type !== "journal") return { ok: false, error: "This folder is not in a journal." };
         const today = localDateKey();
-        const pick = (entries) => entries.map(({ preview, ...entry }) => entry);
-        const stats = JournalStats.compute(pick(journalEntries(dir, resolved)), today);
+        const pick = (entries2) => entries2.map(({ preview, ...entry }) => entry);
+        const entries = journalEntries(dir, resolved);
+        const stats = JournalStats.compute(pick(entries), today);
         const result = {
           ok: true,
           scope: parts.length === 1 ? "journal" : "folder",
           today,
           stats,
           levels: JournalStats.heatLevels(stats.days),
-          previous: null
+          previous: null,
+          // Newest first for the journal page. Entries without a date can't be placed, so they stay
+          // in the sidebar and the undated count.
+          recent: entries.filter((entry) => /^\d{4}-\d\d-\d\d/.test(entry.date)).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 10).map(({ path: path6, title, date, mood, preview }) => ({ path: path6, title, date: String(date), mood, preview }))
         };
         if (result.scope === "folder" && stats.month) {
           const parent = path5.dirname(dir);
@@ -18024,15 +18035,15 @@ ${raw}`;
             if (name2.startsWith(".") || name2 === path5.basename(dir)) continue;
             const full = path5.join(parent, name2);
             if (!safeChildStat(full)?.isDirectory()) continue;
-            const entries = journalEntries(full, "");
-            const month = JournalStats.dominantMonth(entries);
+            const entries2 = journalEntries(full, "");
+            const month = JournalStats.dominantMonth(entries2);
             if (!month || month >= stats.month.key || best && month <= best.month) continue;
             best = {
               month,
               label: JournalStats.monthLabel(month),
               title: readMeta(full).folder_title || name2,
-              entries: entries.length,
-              words: entries.reduce((sum, entry) => sum + entry.wordCount, 0)
+              entries: entries2.length,
+              words: entries2.reduce((sum, entry) => sum + entry.wordCount, 0)
             };
           }
           result.previous = best;
@@ -23930,7 +23941,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-21T05:38:53.907Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-22T07:11:12.226Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

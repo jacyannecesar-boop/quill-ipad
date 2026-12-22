@@ -20,9 +20,9 @@
   };
   var __copyProps = (to, from2, except, desc) => {
     if (from2 && typeof from2 === "object" || typeof from2 === "function") {
-      for (let key2 of __getOwnPropNames(from2))
-        if (!__hasOwnProp.call(to, key2) && key2 !== except)
-          __defProp(to, key2, { get: () => from2[key2], enumerable: !(desc = __getOwnPropDesc(from2, key2)) || desc.enumerable });
+      for (let key3 of __getOwnPropNames(from2))
+        if (!__hasOwnProp.call(to, key3) && key3 !== except)
+          __defProp(to, key3, { get: () => from2[key3], enumerable: !(desc = __getOwnPropDesc(from2, key3)) || desc.enumerable });
     }
     return to;
   };
@@ -284,9 +284,9 @@
     const memo = /* @__PURE__ */ new Map();
     function solve(t, stack) {
       if (t === toks.length) return stack.length === 0 ? { cost: 0, opens: 0, parts: [] } : null;
-      const key2 = t + "|" + stack.map((s) => s.mark + "@" + s.at).join(",");
-      if (memo.has(key2)) return memo.get(key2);
-      memo.set(key2, null);
+      const key3 = t + "|" + stack.map((s) => s.mark + "@" + s.at).join(",");
+      if (memo.has(key3)) return memo.get(key3);
+      memo.set(key3, null);
       let best = null;
       const take = (cand) => {
         if (!cand) return;
@@ -315,7 +315,7 @@
         const lit = tok.t === "uopen" ? "<u>" : tok.t === "uclose" ? "</u>" : tok.t;
         if (tok.t !== "br") take(after(t + 1, stack, { text: lit }, 1));
       }
-      memo.set(key2, best);
+      memo.set(key3, best);
       return best;
     }
     const solved = solve(0, []);
@@ -796,27 +796,27 @@
   }
   OrderedMap.prototype = {
     constructor: OrderedMap,
-    find: function(key2) {
+    find: function(key3) {
       for (var i3 = 0; i3 < this.content.length; i3 += 2)
-        if (this.content[i3] === key2) return i3;
+        if (this.content[i3] === key3) return i3;
       return -1;
     },
     // :: (string) → ?any
     // Retrieve the value stored under `key`, or return undefined when
     // no such key exists.
-    get: function(key2) {
-      var found2 = this.find(key2);
+    get: function(key3) {
+      var found2 = this.find(key3);
       return found2 == -1 ? void 0 : this.content[found2 + 1];
     },
     // :: (string, any, ?string) → OrderedMap
     // Create a new map by replacing the value of `key` with a new
     // value, or adding a binding to the end of the map. If `newKey` is
     // given, the key of the binding will be replaced with that key.
-    update: function(key2, value, newKey) {
-      var self2 = newKey && newKey != key2 ? this.remove(newKey) : this;
-      var found2 = self2.find(key2), content = self2.content.slice();
+    update: function(key3, value, newKey) {
+      var self2 = newKey && newKey != key3 ? this.remove(newKey) : this;
+      var found2 = self2.find(key3), content = self2.content.slice();
       if (found2 == -1) {
-        content.push(newKey || key2, value);
+        content.push(newKey || key3, value);
       } else {
         content[found2 + 1] = value;
         if (newKey) content[found2] = newKey;
@@ -825,8 +825,8 @@
     },
     // :: (string) → OrderedMap
     // Return a map with the given key removed, if it existed.
-    remove: function(key2) {
-      var found2 = this.find(key2);
+    remove: function(key3) {
+      var found2 = this.find(key3);
       if (found2 == -1) return this;
       var content = this.content.slice();
       content.splice(found2, 2);
@@ -834,23 +834,23 @@
     },
     // :: (string, any) → OrderedMap
     // Add a new key to the start of the map.
-    addToStart: function(key2, value) {
-      return new OrderedMap([key2, value].concat(this.remove(key2).content));
+    addToStart: function(key3, value) {
+      return new OrderedMap([key3, value].concat(this.remove(key3).content));
     },
     // :: (string, any) → OrderedMap
     // Add a new key to the end of the map.
-    addToEnd: function(key2, value) {
-      var content = this.remove(key2).content.slice();
-      content.push(key2, value);
+    addToEnd: function(key3, value) {
+      var content = this.remove(key3).content.slice();
+      content.push(key3, value);
       return new OrderedMap(content);
     },
     // :: (string, string, any) → OrderedMap
     // Add a key after the given key. If `place` is not found, the new
     // key is added to the end.
-    addBefore: function(place2, key2, value) {
-      var without = this.remove(key2), content = without.content.slice();
+    addBefore: function(place2, key3, value) {
+      var without = this.remove(key3), content = without.content.slice();
       var found2 = without.find(place2);
-      content.splice(found2 == -1 ? content.length : found2, 0, key2, value);
+      content.splice(found2 == -1 ? content.length : found2, 0, key3, value);
       return new OrderedMap(content);
     },
     // :: ((key: string, value: any))
@@ -890,8 +890,8 @@
     // Turn ordered map into a plain object.
     toObject: function() {
       var result = {};
-      this.forEach(function(key2, value) {
-        result[key2] = value;
+      this.forEach(function(key3, value) {
+        result[key3] = value;
       });
       return result;
     },
@@ -6589,15 +6589,15 @@
     Store a metadata property in this transaction, keyed either by
     name or by plugin.
     */
-    setMeta(key2, value) {
-      this.meta[typeof key2 == "string" ? key2 : key2.key] = value;
+    setMeta(key3, value) {
+      this.meta[typeof key3 == "string" ? key3 : key3.key] = value;
       return this;
     }
     /**
     Retrieve a metadata property for a given name or plugin.
     */
-    getMeta(key2) {
-      return this.meta[typeof key2 == "string" ? key2 : key2.key];
+    getMeta(key3) {
+      return this.meta[typeof key3 == "string" ? key3 : key3.key];
     }
     /**
     Returns true if this transaction doesn't contain any metadata,
@@ -7444,8 +7444,8 @@
     "Ctrl-a": selectTextblockStart,
     "Ctrl-e": selectTextblockEnd
   };
-  for (let key2 in pcBaseKeymap)
-    macBaseKeymap[key2] = pcBaseKeymap[key2];
+  for (let key3 in pcBaseKeymap)
+    macBaseKeymap[key3] = pcBaseKeymap[key3];
   var mac = typeof navigator != "undefined" ? /Mac|iP(hone|[oa]d)/.test(navigator.platform) : typeof os != "undefined" && os.platform ? os.platform() == "darwin" : false;
 
   // node_modules/prosemirror-schema-list/dist/index.js
@@ -7684,11 +7684,11 @@
   var selectionCollapsed = function(domSel) {
     return domSel.focusNode && isEquivalentPosition(domSel.focusNode, domSel.focusOffset, domSel.anchorNode, domSel.anchorOffset);
   };
-  function keyEvent(keyCode, key2) {
+  function keyEvent(keyCode, key3) {
     let event = document.createEvent("Event");
     event.initEvent("keydown", true, true);
     event.keyCode = keyCode;
-    event.key = event.code = key2;
+    event.key = event.code = key3;
     return event;
   }
   function deepActiveElement(doc3) {
@@ -13356,10 +13356,10 @@
   function objectIncludes(object1, object2, options = { strict: true }) {
     const keys2 = Object.keys(object2);
     if (!keys2.length) return true;
-    return keys2.every((key2) => {
-      if (options.strict) return object2[key2] === object1[key2];
-      if (isRegExp(object2[key2])) return object2[key2].test(object1[key2]);
-      return object2[key2] === object1[key2];
+    return keys2.every((key3) => {
+      if (options.strict) return object2[key3] === object1[key3];
+      if (isRegExp(object2[key3])) return object2[key3].test(object1[key3]);
+      return object2[key3] === object1[key3];
     });
   }
   function findMarkInSet(marks, type, attributes = {}) {
@@ -13693,7 +13693,7 @@
     const defaultType = defaultBlockAt2($pos.parent.contentMatchAt($pos.index()));
     if (!defaultType) return false;
     const validAttrKeys = Object.keys(defaultType.spec.attrs || {});
-    const filteredAttrs = attrs ? Object.fromEntries(Object.entries(attrs).filter(([key2]) => validAttrKeys.includes(key2))) : {};
+    const filteredAttrs = attrs ? Object.fromEntries(Object.entries(attrs).filter(([key3]) => validAttrKeys.includes(key3))) : {};
     let node;
     if (content) {
       const parsed = createNodeFromContent(content, editor4.schema);
@@ -13776,14 +13776,14 @@
   }
   var keyboardShortcut = (name) => ({ editor: editor4, view, tr, dispatch }) => {
     const keys2 = normalizeKeyName2(name).split(/-(?!$)/);
-    const key2 = keys2.find((item) => ![
+    const key3 = keys2.find((item) => ![
       "Alt",
       "Ctrl",
       "Meta",
       "Shift"
     ].includes(item));
     const event = new KeyboardEvent("keydown", {
-      key: key2 === "Space" ? " " : key2,
+      key: key3 === "Space" ? " " : key3,
       altKey: keys2.includes("Alt"),
       ctrlKey: keys2.includes("Ctrl"),
       metaKey: keys2.includes("Meta"),
@@ -14133,9 +14133,9 @@
   function mergeAttributes(...objects) {
     return objects.filter((item) => !!item).reduce((items, item) => {
       const mergedAttributes = { ...items };
-      Object.entries(item).forEach(([key2, value]) => {
-        if (key2 === "__proto__") {
-          Object.defineProperty(mergedAttributes, key2, {
+      Object.entries(item).forEach(([key3, value]) => {
+        if (key3 === "__proto__") {
+          Object.defineProperty(mergedAttributes, key3, {
             configurable: true,
             enumerable: true,
             value,
@@ -14143,19 +14143,19 @@
           });
           return;
         }
-        if (!mergedAttributes[key2]) {
-          mergedAttributes[key2] = value;
+        if (!mergedAttributes[key3]) {
+          mergedAttributes[key3] = value;
           return;
         }
-        if (key2 === "class") {
+        if (key3 === "class") {
           const valueClasses = value ? String(value).split(" ") : [];
-          const existingClasses = mergedAttributes[key2] ? mergedAttributes[key2].split(" ") : [];
+          const existingClasses = mergedAttributes[key3] ? mergedAttributes[key3].split(" ") : [];
           const insertClasses = valueClasses.filter((valueClass) => !existingClasses.includes(valueClass));
-          mergedAttributes[key2] = [...existingClasses, ...insertClasses].join(" ");
-        } else if (key2 === "style") {
-          const styleMap = new Map([...parseStyleEntries(mergedAttributes[key2]), ...parseStyleEntries(value)]);
-          mergedAttributes[key2] = Array.from(styleMap.entries()).map(([property, val]) => `${property}: ${val}`).join("; ");
-        } else mergedAttributes[key2] = value;
+          mergedAttributes[key3] = [...existingClasses, ...insertClasses].join(" ");
+        } else if (key3 === "style") {
+          const styleMap = new Map([...parseStyleEntries(mergedAttributes[key3]), ...parseStyleEntries(value)]);
+          mergedAttributes[key3] = Array.from(styleMap.entries()).map(([property, val]) => `${property}: ${val}`).join("; ");
+        } else mergedAttributes[key3] = value;
       });
       return mergedAttributes;
     }, {});
@@ -14196,8 +14196,8 @@
     };
   }
   function cleanUpSchemaItem(data) {
-    return Object.fromEntries(Object.entries(data).filter(([key2, value]) => {
-      if (key2 === "attrs" && isEmptyObject(value)) return false;
+    return Object.fromEntries(Object.entries(data).filter(([key3, value]) => {
+      if (key3 === "attrs" && isEmptyObject(value)) return false;
       return value !== null && value !== void 0;
     }));
   }
@@ -14365,8 +14365,8 @@
   function removeDuplicates(array, by = JSON.stringify) {
     const seen = {};
     return array.filter((item) => {
-      const key2 = by(item);
-      return Object.prototype.hasOwnProperty.call(seen, key2) ? false : seen[key2] = true;
+      const key3 = by(item);
+      return Object.prototype.hasOwnProperty.call(seen, key3) ? false : seen[key3] = true;
     });
   }
   function simplifyChangedRanges(changes) {
@@ -14665,8 +14665,8 @@
     }
     return canSetMark(state, tr, type);
   };
-  var setMeta = (key2, value) => ({ tr }) => {
-    tr.setMeta(key2, value);
+  var setMeta = (key3, value) => ({ tr }) => {
+    tr.setMeta(key3, value);
     return true;
   };
   var setNode = (typeOrName, attributes = {}) => ({ state, dispatch, chain }) => {
@@ -15290,28 +15290,28 @@
   }
   function widgetKeyOf(decoration) {
     var _decoration$spec;
-    const key2 = (_decoration$spec = decoration.spec) === null || _decoration$spec === void 0 ? void 0 : _decoration$spec.key;
-    return typeof key2 === "string" ? key2 : void 0;
+    const key3 = (_decoration$spec = decoration.spec) === null || _decoration$spec === void 0 ? void 0 : _decoration$spec.key;
+    return typeof key3 === "string" ? key3 : void 0;
   }
   function findDuplicateWidgetKeys(decorationSet) {
     const extensionsByKey = /* @__PURE__ */ new Map();
     const counts = /* @__PURE__ */ new Map();
     for (const decoration of decorationSet.find()) {
       var _extensionName, _extensionsByKey$get, _counts$get;
-      const key2 = widgetKeyOf(decoration);
-      if (!key2) continue;
+      const key3 = widgetKeyOf(decoration);
+      if (!key3) continue;
       const extension = (_extensionName = decoration.spec.extensionName) !== null && _extensionName !== void 0 ? _extensionName : "unknown";
-      const extensions = (_extensionsByKey$get = extensionsByKey.get(key2)) !== null && _extensionsByKey$get !== void 0 ? _extensionsByKey$get : /* @__PURE__ */ new Set();
+      const extensions = (_extensionsByKey$get = extensionsByKey.get(key3)) !== null && _extensionsByKey$get !== void 0 ? _extensionsByKey$get : /* @__PURE__ */ new Set();
       extensions.add(extension);
-      extensionsByKey.set(key2, extensions);
-      counts.set(key2, ((_counts$get = counts.get(key2)) !== null && _counts$get !== void 0 ? _counts$get : 0) + 1);
+      extensionsByKey.set(key3, extensions);
+      counts.set(key3, ((_counts$get = counts.get(key3)) !== null && _counts$get !== void 0 ? _counts$get : 0) + 1);
     }
-    return Array.from(extensionsByKey, ([key2, extensions]) => ({
-      key: key2,
+    return Array.from(extensionsByKey, ([key3, extensions]) => ({
+      key: key3,
       extensions
-    })).filter(({ key: key2 }) => {
+    })).filter(({ key: key3 }) => {
       var _counts$get2;
-      return ((_counts$get2 = counts.get(key2)) !== null && _counts$get2 !== void 0 ? _counts$get2 : 0) > 1;
+      return ((_counts$get2 = counts.get(key3)) !== null && _counts$get2 !== void 0 ? _counts$get2 : 0) > 1;
     });
   }
   function isAttrStep(step) {
@@ -15374,8 +15374,8 @@
   }
   function mapDecorationSet(set, mapping, doc3, widgetKeys) {
     return set.map(mapping, doc3, { onRemove: (removedSpec) => {
-      const key2 = removedSpec === null || removedSpec === void 0 ? void 0 : removedSpec.key;
-      if (typeof key2 === "string") widgetKeys.delete(key2);
+      const key3 = removedSpec === null || removedSpec === void 0 ? void 0 : removedSpec.key;
+      if (typeof key3 === "string") widgetKeys.delete(key3);
     } });
   }
   function mapDecorations(name, previous, tr) {
@@ -15393,7 +15393,7 @@
   }
   function unionWidgetKeys(widgetKeysByExtension) {
     const merged = /* @__PURE__ */ new Set();
-    for (const keys2 of Object.values(widgetKeysByExtension)) for (const key2 of keys2) merged.add(key2);
+    for (const keys2 of Object.values(widgetKeysByExtension)) for (const key3 of keys2) merged.add(key3);
     return merged;
   }
   function validateDecorationSpec(name, spec) {
@@ -15587,8 +15587,8 @@
           docSize
         }));
         for (const decoration of stale) {
-          const key2 = widgetKeyOf(decoration);
-          if (key2) widgetKeys.delete(key2);
+          const key3 = widgetKeyOf(decoration);
+          if (key3) widgetKeys.delete(key3);
         }
         set = set.remove(stale);
         const { decorations: pmDecorations, widgetKeys: addedKeys } = decorationsToPMDecorations(filterOutOfRangeDecorations({
@@ -15606,7 +15606,7 @@
           warnedExtensions: this.warnedOutOfRangeExtensions
         }), name);
         set = set.add(newState.doc, pmDecorations);
-        for (const key2 of addedKeys) widgetKeys.add(key2);
+        for (const key3 of addedKeys) widgetKeys.add(key3);
       }
       return {
         set,
@@ -15651,11 +15651,11 @@
         return;
       }
       const duplicateKeys = findDuplicateWidgetKeys(state.mergedDecorationSet);
-      const nextWarningKeys = new Set(duplicateKeys.map(({ key: key2 }) => key2));
-      for (const { key: key2, extensions } of duplicateKeys) {
-        if (this.warnedWidgetKeys.has(key2)) continue;
+      const nextWarningKeys = new Set(duplicateKeys.map(({ key: key3 }) => key3));
+      for (const { key: key3, extensions } of duplicateKeys) {
+        if (this.warnedWidgetKeys.has(key3)) continue;
         const names = Array.from(extensions).map((name) => `"${name}"`).join(", ");
-        console.warn(`[tiptap warn]: Duplicate widget decoration key "${key2}" in extension${extensions.size === 1 ? "" : "s"} ${names}. Widget decoration keys must be globally unique, otherwise ProseMirror misplaces the widget DOM. Use a stable, unique key (e.g. \`comment-\${id}\`).`);
+        console.warn(`[tiptap warn]: Duplicate widget decoration key "${key3}" in extension${extensions.size === 1 ? "" : "s"} ${names}. Widget decoration keys must be globally unique, otherwise ProseMirror misplaces the widget DOM. Use a stable, unique key (e.g. \`comment-\${id}\`).`);
       }
       this.warnedWidgetKeys = nextWarningKeys;
     }
@@ -15813,9 +15813,9 @@ ${indentedChild}`;
   }
   function mergeDeep(target, source) {
     const output = { ...target };
-    if (isPlainObject(target) && isPlainObject(source)) Object.keys(source).forEach((key2) => {
-      if (isPlainObject(source[key2]) && isPlainObject(target[key2])) output[key2] = mergeDeep(target[key2], source[key2]);
-      else output[key2] = source[key2];
+    if (isPlainObject(target) && isPlainObject(source)) Object.keys(source).forEach((key3) => {
+      if (isPlainObject(source[key3]) && isPlainObject(target[key3])) output[key3] = mergeDeep(target[key3], source[key3]);
+      else output[key3] = source[key3];
     });
     return output;
   }
@@ -17021,8 +17021,8 @@ ${indentedChild}`;
             const nodeAttributes = currentNode.node.attrs;
             const attrKeys = Object.keys(attributes);
             for (let index = 0; index < attrKeys.length; index += 1) {
-              const key2 = attrKeys[index];
-              if (nodeAttributes[key2] !== attributes[key2]) break;
+              const key3 = attrKeys[index];
+              if (nodeAttributes[key3] !== attributes[key3]) break;
             }
           } else node = currentNode;
         }
@@ -17040,7 +17040,7 @@ ${indentedChild}`;
       this.children.forEach((childPos) => {
         if (firstItemOnly && nodes.length > 0) return;
         if (childPos.node.type.name === selector) {
-          if (attrKeys.every((key2) => attributes[key2] === childPos.node.attrs[key2])) nodes.push(childPos);
+          if (attrKeys.every((key3) => attributes[key3] === childPos.node.attrs[key3])) nodes.push(childPos);
         }
         if (firstItemOnly && nodes.length > 0) return;
         nodes = nodes.concat(childPos.querySelectorAll(selector, attributes, firstItemOnly));
@@ -17327,11 +17327,11 @@ img.ProseMirror-separator {
         dragging: null,
         editable: true,
         isDestroyed: false
-      }, { get: (obj, key2) => {
-        if (this.editorView) return this.editorView[key2];
-        if (key2 === "state") return this.editorState;
-        if (key2 in obj) return Reflect.get(obj, key2);
-        throw new Error(`[tiptap error]: The editor view is not available. Cannot access view['${key2}']. The editor may not be mounted yet.`);
+      }, { get: (obj, key3) => {
+        if (this.editorView) return this.editorView[key3];
+        if (key3 === "state") return this.editorState;
+        if (key3 in obj) return Reflect.get(obj, key3);
+        throw new Error(`[tiptap error]: The editor view is not available. Cannot access view['${key3}']. The editor may not be mounted yet.`);
       } });
     }
     /**
@@ -19522,15 +19522,15 @@ ${prefix}
             if (!this.options.onReadOnlyChecked(node, checked)) checkbox.checked = !checkbox.checked;
           }
         });
-        Object.entries(this.options.HTMLAttributes).forEach(([key2, value]) => {
-          listItem.setAttribute(key2, value);
+        Object.entries(this.options.HTMLAttributes).forEach(([key3, value]) => {
+          listItem.setAttribute(key3, value);
         });
         listItem.dataset.checked = node.attrs.checked;
         checkbox.checked = node.attrs.checked;
         checkboxWrapper.append(checkbox, checkboxStyler);
         listItem.append(checkboxWrapper, content);
-        Object.entries(HTMLAttributes).forEach(([key2, value]) => {
-          listItem.setAttribute(key2, value);
+        Object.entries(HTMLAttributes).forEach(([key3, value]) => {
+          listItem.setAttribute(key3, value);
         });
         let prevRenderedAttributeKeys = new Set(Object.keys(HTMLAttributes));
         return {
@@ -19545,17 +19545,17 @@ ${prefix}
             const newHTMLAttributes = getRenderedAttributes(updatedNode, extensionAttributes);
             const newKeys = new Set(Object.keys(newHTMLAttributes));
             const staticAttrs = this.options.HTMLAttributes;
-            prevRenderedAttributeKeys.forEach((key2) => {
-              if (!newKeys.has(key2)) {
-                if (key2 in staticAttrs) listItem.setAttribute(key2, staticAttrs[key2]);
-                else listItem.removeAttribute(key2);
+            prevRenderedAttributeKeys.forEach((key3) => {
+              if (!newKeys.has(key3)) {
+                if (key3 in staticAttrs) listItem.setAttribute(key3, staticAttrs[key3]);
+                else listItem.removeAttribute(key3);
               }
             });
-            Object.entries(newHTMLAttributes).forEach(([key2, value]) => {
+            Object.entries(newHTMLAttributes).forEach(([key3, value]) => {
               if (value === null || value === void 0) {
-                if (key2 in staticAttrs) listItem.setAttribute(key2, staticAttrs[key2]);
-                else listItem.removeAttribute(key2);
-              } else listItem.setAttribute(key2, value);
+                if (key3 in staticAttrs) listItem.setAttribute(key3, staticAttrs[key3]);
+                else listItem.removeAttribute(key3);
+              } else listItem.setAttribute(key3, value);
             });
             prevRenderedAttributeKeys = newKeys;
             return true;
@@ -21710,8 +21710,8 @@ ${prefix}
   var __typeError = (msg) => {
     throw TypeError(msg);
   };
-  var __defNormalProp = (obj, key2, value) => key2 in obj ? __defProp3(obj, key2, { enumerable: true, configurable: true, writable: true, value }) : obj[key2] = value;
-  var __publicField = (obj, key2, value) => __defNormalProp(obj, typeof key2 !== "symbol" ? key2 + "" : key2, value);
+  var __defNormalProp = (obj, key3, value) => key3 in obj ? __defProp3(obj, key3, { enumerable: true, configurable: true, writable: true, value }) : obj[key3] = value;
+  var __publicField = (obj, key3, value) => __defNormalProp(obj, typeof key3 !== "symbol" ? key3 + "" : key3, value);
   var __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
   var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
   var __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
@@ -24689,14 +24689,14 @@ ${fromBody}`;
   function pMemoize(fn, { cacheKey = ([firstArgument]) => firstArgument, cache = /* @__PURE__ */ new Map() } = {}) {
     const promiseCache = /* @__PURE__ */ new Map();
     const memoized = function(...arguments_) {
-      const key2 = cacheKey(arguments_);
-      if (promiseCache.has(key2)) {
-        return promiseCache.get(key2);
+      const key3 = cacheKey(arguments_);
+      if (promiseCache.has(key3)) {
+        return promiseCache.get(key3);
       }
       const promise = (async () => {
         try {
-          if (cache && await cache.has(key2)) {
-            return await cache.get(key2);
+          if (cache && await cache.has(key3)) {
+            return await cache.get(key3);
           }
           const promise2 = fn.apply(this, arguments_);
           const result = await promise2;
@@ -24704,14 +24704,14 @@ ${fromBody}`;
             return result;
           } finally {
             if (cache) {
-              await cache.set(key2, result);
+              await cache.set(key3, result);
             }
           }
         } finally {
-          promiseCache.delete(key2);
+          promiseCache.delete(key3);
         }
       })();
-      promiseCache.set(key2, promise);
+      promiseCache.set(key3, promise);
       return promise;
     };
     mimicFunction(memoized, fn, {
@@ -24827,8 +24827,8 @@ ${fromBody}`;
 
   // node_modules/harper.js/dist/index.js
   var __defProp4 = Object.defineProperty;
-  var __defNormalProp2 = (obj, key2, value) => key2 in obj ? __defProp4(obj, key2, { enumerable: true, configurable: true, writable: true, value }) : obj[key2] = value;
-  var __publicField2 = (obj, key2, value) => __defNormalProp2(obj, typeof key2 !== "symbol" ? key2 + "" : key2, value);
+  var __defNormalProp2 = (obj, key3, value) => key3 in obj ? __defProp4(obj, key3, { enumerable: true, configurable: true, writable: true, value }) : obj[key3] = value;
+  var __publicField2 = (obj, key3, value) => __defNormalProp2(obj, typeof key3 !== "symbol" ? key3 + "" : key3, value);
   function assert(condition, message) {
     if (!condition) {
       throw new Error("Assertion failed");
@@ -24879,7 +24879,7 @@ ${fromBody}`;
         return {
           json: JSON.stringify(
             await Promise.all(
-              Object.entries(arg).map(([key2, value]) => this.serializeArg([key2, value]))
+              Object.entries(arg).map(([key3, value]) => this.serializeArg([key3, value]))
             )
           ),
           type: "object"
@@ -25378,17 +25378,17 @@ ${fromBody}`;
   function createParagraphCache(limit = 4e3) {
     const map2 = /* @__PURE__ */ new Map();
     return {
-      has: (key2) => map2.has(key2),
-      get(key2) {
-        if (!map2.has(key2)) return void 0;
-        const value = map2.get(key2);
-        map2.delete(key2);
-        map2.set(key2, value);
+      has: (key3) => map2.has(key3),
+      get(key3) {
+        if (!map2.has(key3)) return void 0;
+        const value = map2.get(key3);
+        map2.delete(key3);
+        map2.set(key3, value);
         return value;
       },
-      set(key2, value) {
-        map2.delete(key2);
-        map2.set(key2, value);
+      set(key3, value) {
+        map2.delete(key3);
+        map2.set(key3, value);
         while (map2.size > limit) map2.delete(map2.keys().next().value);
       },
       clear: () => map2.clear(),
@@ -25712,9 +25712,9 @@ ${fromBody}`;
       if (!node.isTextblock) return;
       const runs = /* @__PURE__ */ new Map();
       for (const edge of findMarkEdges(node.content.toJSON() || [])) {
-        const key2 = `${edge.mark}:${edge.run[0]}`;
-        if (!runs.has(key2)) runs.set(key2, []);
-        runs.get(key2).push(edge);
+        const key3 = `${edge.mark}:${edge.run[0]}`;
+        if (!runs.has(key3)) runs.set(key3, []);
+        runs.get(key3).push(edge);
       }
       for (const edges of runs.values()) {
         const { mark, run: run2, blankOnly } = edges[0];
@@ -25789,8 +25789,8 @@ ${fromBody}`;
         const last = positions[Math.max(start, end - 1)];
         if (from2 == null || last == null) continue;
         const actual = text.slice(start, end);
-        const key2 = ignoreKey(m.ruleId, actual, para2.text);
-        if (ignored.has(key2)) continue;
+        const key3 = ignoreKey(m.ruleId, actual, para2.text);
+        if (ignored.has(key3)) continue;
         const ctx = sentenceAround(text, start, end);
         issues.push({
           from: from2,
@@ -25803,7 +25803,7 @@ ${fromBody}`;
           actual,
           sentence: ctx.sentence,
           sentenceOffset: ctx.offset,
-          ignoreHash: key2
+          ignoreHash: key3
         });
       }
     }
@@ -26874,6 +26874,78 @@ ${fromBody}`;
     }
   });
 
+  // renderer/src/editor/opening-letter.js
+  var key2 = new PluginKey("openingLetter");
+  function openingLength(doc3) {
+    const first2 = doc3.firstChild;
+    if (first2?.type.name !== "paragraph" || !first2.firstChild?.isText) return 0;
+    const match = new RegExp(`^[\\p{Ps}\\p{Pi}"']*[\\p{L}\\p{N}]\\p{M}*`, "u").exec(first2.firstChild.text);
+    return match ? match[0].length : 0;
+  }
+  var canvas = null;
+  function widthInEm(text, view) {
+    if (!view) return 0;
+    canvas ||= document.createElement("canvas").getContext("2d");
+    const { fontFamily, fontWeight } = getComputedStyle(view.dom);
+    canvas.font = `${fontWeight} 100px ${fontFamily}`;
+    return canvas.measureText(text).width / 100;
+  }
+  function decorate(doc3, view) {
+    const length = openingLength(doc3);
+    if (!length) return DecorationSet.empty;
+    const letter = doc3.firstChild.firstChild.text.slice(0, length);
+    return DecorationSet.create(doc3, [
+      Decoration.node(0, doc3.firstChild.nodeSize, {
+        class: "has-opening-letter",
+        "data-opening": letter,
+        style: `--opening-w:${widthInEm(letter, view).toFixed(3)}em`
+      }),
+      Decoration.inline(1, 1 + length, { class: "opening-letter" })
+    ]);
+  }
+  var OpeningLetter = Extension.create({
+    name: "openingLetter",
+    addProseMirrorPlugins() {
+      let view = null;
+      return [new Plugin({
+        key: key2,
+        state: {
+          init: () => ({ on: false, set: DecorationSet.empty }),
+          apply(tr, previous) {
+            const on = tr.getMeta(key2) ?? previous.on;
+            if (!on) return { on, set: DecorationSet.empty };
+            if (tr.getMeta(key2) === void 0 && !tr.docChanged) return previous;
+            if (view?.composing) return { on, set: previous.set.map(tr.mapping, tr.doc) };
+            return { on, set: decorate(tr.doc, view) };
+          }
+        },
+        view(editorView) {
+          view = editorView;
+          return { destroy() {
+            view = null;
+          } };
+        },
+        props: {
+          decorations: (state) => key2.getState(state).set,
+          handleDOMEvents: {
+            // Once ProseMirror has read the finished accent, wrap the letter it made.
+            compositionend(editorView) {
+              setTimeout(() => {
+                if (editorView.isDestroyed || editorView.composing || !key2.getState(editorView.state).on) return;
+                editorView.dispatch(editorView.state.tr.setMeta(key2, true).setMeta("addToHistory", false));
+              }, 60);
+              return false;
+            }
+          }
+        }
+      })];
+    }
+  });
+  function setOpeningLetter(editor4, on) {
+    if (!editor4 || key2.getState(editor4.state)?.on === on) return;
+    editor4.view.dispatch(editor4.state.tr.setMeta(key2, on).setMeta("addToHistory", false));
+  }
+
   // renderer/src/editor/schema.js
   function breakNode({ name, kind, className, command: command2, shortcut, render: render2 }) {
     return Node3.create({
@@ -26953,6 +27025,7 @@ ${fromBody}`;
       StubExtension,
       WritingBehaviors,
       HeldSelection,
+      OpeningLetter,
       UndoRedo,
       // replaces renderer/undo.js
       Dropcursor,
@@ -27072,6 +27145,7 @@ ${fromBody}`;
         if (_opts.onUpdate) _opts.onUpdate();
       }
     });
+    if (_openingLetter) setOpeningLetter(_editor, true);
     if (_grammarInline) setGrammarInline(_editor, true).catch((error) => {
       console.error("Could not start inline grammar checking:", error);
     });
@@ -27270,6 +27344,11 @@ ${fromBody}`;
   }
   function replaceWord2(from2, to, replacement) {
     return replaceWord(_editor, from2, to, replacement);
+  }
+  var _openingLetter = false;
+  function setOpeningLetter2(on) {
+    _openingLetter = Boolean(on);
+    setOpeningLetter(_editor, _openingLetter);
   }
 
   // renderer/src/editor/scrivenings.mjs
@@ -27517,7 +27596,8 @@ ${fromBody}`;
     insertRevisionNote: insertRevisionNote2,
     setRevisionGhosts: setRevisionGhosts2,
     listRevisionNotes: listRevisionNotes2,
-    goToRevisionNote: goToRevisionNote2
+    goToRevisionNote: goToRevisionNote2,
+    setOpeningLetter: setOpeningLetter2
   };
   window.QuillVersionEditor = {
     open,
