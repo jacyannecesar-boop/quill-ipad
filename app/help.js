@@ -4,7 +4,7 @@ window.QuillHelp = (() => {
   const GROUPS = [
     ['Writing',   ['bold', 'italic', 'underline', 'strike', 'quote', 'bullets', 'numbers', 'sceneBreak', 'revisionNote', 'stub', 'synonyms']],
     ['Finding',   ['find', 'searchAll']],
-    ['Panels',    ['sidebar', 'inspector', 'beats', 'reference', 'focus']],
+    ['Panels',    ['sidebar', 'rail', 'inspector', 'beats', 'reference', 'focus']],
     ['App',       ['newFile', 'save', 'settings', 'nextLook', 'zoomIn', 'zoomOut', 'zoomReset', 'shortcuts']],
   ]
 

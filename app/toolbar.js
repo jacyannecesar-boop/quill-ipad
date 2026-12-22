@@ -10,7 +10,8 @@ window.QuillShortcuts = (() => {
   const SHORTCUTS = {
     newFile:      { keys: '⌘N',  label: 'New scene or entry' },
     save:         { keys: '⌘S',  label: 'Save now' },
-    sidebar:      { keys: '⌘\\', label: 'Show or hide the sidebar' },
+    sidebar:      { keys: '⌘\\', label: 'Show or hide the project list' },
+    rail:         { keys: '⌘⇧\\', label: 'Show or hide the icon strip' },
     settings:     { keys: '⌘,',  label: 'Settings' },
     nextLook:     { keys: '⌘⇧L', label: 'Next look (Classic, Commonplace, Night desk)' },
     shortcuts:    { keys: '⌘/',  label: 'Keyboard shortcuts' },

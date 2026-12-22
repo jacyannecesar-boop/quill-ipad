@@ -123,6 +123,10 @@ html[data-look=night]:not(.web-phone) body:not(.focus) .view{margin:0 var(--sp-2
 html:not(.web-phone) #sidebar:not(.hidden){position:relative;padding-left:54px}
 html:not(.web-phone) #drag-region{position:fixed}
 html:not(.web-phone) #sidebar-rail{position:absolute;inset:0 auto 0 0;width:54px;padding:var(--sp-7) 0 var(--sp-3);display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);background:var(--rail-bg);overflow-y:auto}
+/* Either part can be hidden on its own (App.toggleSidebar, App.toggleRail). */
+html:not(.web-phone) #sidebar.rail-off:not(.hidden){width:calc(var(--sw) - 54px);min-width:0;padding-left:0}
+html:not(.web-phone) #sidebar.list-off:not(.hidden){width:54px;min-width:54px;border-right-width:0}
+html:not(.web-phone) :is(#sidebar.rail-off>#sidebar-rail,#sidebar.list-off>:not(#sidebar-rail)){display:none!important}
 .rail-btn{width:38px;height:38px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--r);background:none;color:var(--rail-ink);cursor:pointer}
 .rail-btn:hover{background:var(--rail-raise);color:var(--rail-text)}
 .rail-btn[aria-current]{background:var(--rail-raise);color:var(--rail-on)}

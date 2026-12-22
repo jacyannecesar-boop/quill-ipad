@@ -13,6 +13,10 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-22', title: 'Hide either side of the sidebar', items: [
+      'The icon strip and the project list now hide separately. Two buttons at the left of the toolbar do it: the first for the strip (⌘⇧\\), the second for the project list (⌘\\). Quill remembers how you left them.',
+      'Leaving focus mode brings the sidebar back the way it was.',
+    ] },
     { date: '2026-12-22', title: 'Reach every chapter, crop your art, moods from AI', items: [
       'On the Board, each act has a scroll bar you can drag to reach all its chapters. It stays at the bottom of the screen while you’re in that act.',
       'Crop concept art: open an image and press Crop image. The original is kept, so you can change the crop or go back to the whole image.',

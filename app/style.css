@@ -383,6 +383,7 @@ details.merge-group[open]>summary::after{content:'Hide'}
   display:flex;align-items:center;padding:0 14px;gap:1px;flex-shrink:0;
   -webkit-app-region:drag}
 #toolbar *{-webkit-app-region:no-drag}
+body.sidebar-list-off:not(.focus) #toolbar{padding-left:28px}
 body.sidebar-hidden:not(.focus) #toolbar{padding-left:78px}
 body.focus #toolbar{height:0;overflow:hidden;border:none}
 .tb-btn{height:28px;min-width:28px;padding:0 6px;background:none;border:none;border-radius:var(--r);

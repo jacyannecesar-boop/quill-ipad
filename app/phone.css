@@ -50,7 +50,7 @@ html.web-phone #tb-right{margin-left:auto;flex-shrink:0}
    Block quote and the lists are in the More menu, so the bar fits the screen without scrolling. */
 html.web-phone #toolbar>[data-fmt="formatBlock,blockquote"],html.web-phone #toolbar>[data-fmt="insertUnorderedList"],
 html.web-phone #toolbar>[data-fmt="insertOrderedList"],
-html.web-phone #toolbar .tb-sep,html.web-phone #font-picker,html.web-phone #font-size-stepper,
+html.web-phone #rail-toggle-btn,html.web-phone #toolbar .tb-sep,html.web-phone #font-picker,html.web-phone #font-size-stepper,
 html.web-phone #find-btn,html.web-phone #notes-btn,html.web-phone #outline-btn,html.web-phone #split-btn,
 html.web-phone #board-btn,html.web-phone #read-btn,html.web-phone #focus-btn,html.web-phone #snapshot-btn,
 html.web-phone #more-shortcuts{display:none !important}

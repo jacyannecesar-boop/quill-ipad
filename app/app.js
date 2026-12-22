@@ -4,7 +4,9 @@ const App = (() => {
   let _currentFile       = null
   let _currentFolder     = ''
   let _currentFolderType = 'general'
-  let _sidebarOpen       = true
+  let _sidebarOpen       = true    // the project list
+  let _railOpen          = true    // the icon strip beside it
+  let _beforeFocus       = null    // both, as they were when focus mode began
   let _focusMode         = false
   let _boardMode         = false
   let _navigationGeneration = 0
@@ -68,6 +70,7 @@ const App = (() => {
   function mirrorPanelStates() {
     const panels = [
       ['sidebar', 'hidden', 'sidebar-hidden'],
+      ['sidebar', 'list-off', 'sidebar-list-off'],
       ['scene-outline', 'open', 'scene-outline-open'],
       ['inspector-panel', 'open', 'inspector-open'],
       ['split-panel', 'open', 'split-open'],
@@ -90,10 +93,10 @@ const App = (() => {
     Settings.init()
     Toolbar.init()
     try {
-      if (localStorage.getItem('quill_sidebar_open') === '0') {
-        _sidebarOpen = false
-        document.getElementById('sidebar').classList.add('hidden')
-      }
+      // Before the strip had its own setting, one button hid both.
+      _sidebarOpen = localStorage.getItem('quill_sidebar_open') !== '0'
+      _railOpen = (localStorage.getItem('quill_rail_open') ?? (_sidebarOpen ? '1' : '0')) !== '0'
+      showSidebarParts()
       const w = Number(localStorage.getItem('quill_split_width'))
       if (w >= 200 && w <= 700) _splitWidth = w
     } catch {}
@@ -113,6 +116,7 @@ const App = (() => {
     document.getElementById('split-btn').onclick       = toggleSplitPanel
     document.getElementById('back-btn').onclick        = goBack
     document.getElementById('sidebar-toggle-btn').onclick = toggleSidebar
+    document.getElementById('rail-toggle-btn').onclick    = toggleRail
     document.getElementById('focus-btn').onclick          = toggleFocus
     document.getElementById('board-btn').onclick          = toggleBoard
     // A bare reference would pass the click event as the forced state, so it could never close.
@@ -251,7 +255,7 @@ const App = (() => {
       const mod = e.metaKey || e.ctrlKey
       if (mod && e.key === 'n') { e.preventDefault(); newFile() }
       if (mod && e.key === 's') { e.preventDefault(); Editor.save() }
-      if (mod && e.key === '\\') { e.preventDefault(); toggleSidebar() }
+      if (mod && (e.key === '\\' || e.key === '|')) { e.preventDefault(); if (e.shiftKey) toggleRail(); else toggleSidebar() }
       const key = (e.key || '').toLowerCase()
       if (mod && key === 'f' && e.shiftKey) { e.preventDefault(); openGlobalSearch(); return }
       if (mod && key === 'r' && !e.shiftKey && !e.altKey) {
@@ -553,19 +557,42 @@ const App = (() => {
   }
 
   // ── UI toggles ────────────────────────────────────────────
-  function toggleSidebar() {
-    _sidebarOpen = !_sidebarOpen
-    document.getElementById('sidebar').classList.toggle('hidden', !_sidebarOpen)
-    try { localStorage.setItem('quill_sidebar_open', _sidebarOpen ? '1' : '0') } catch {}
+  // The sidebar is two parts, each with its own button: the icon strip and the project list.
+  // The iPhone has no strip, so there the list alone decides whether the sidebar shows.
+  const noRail = () => document.documentElement.classList.contains('web-phone')
+
+  function showSidebarParts() {
+    const { classList } = document.getElementById('sidebar')
+    classList.toggle('list-off', !_sidebarOpen)
+    classList.toggle('rail-off', !_railOpen)
+    classList.toggle('hidden', !_sidebarOpen && (!_railOpen || noRail()))
+    document.getElementById('sidebar-toggle-btn').setAttribute('aria-pressed', String(_sidebarOpen))
+    document.getElementById('rail-toggle-btn').setAttribute('aria-pressed', String(_railOpen))
   }
+
+  function saveSidebarParts() {
+    showSidebarParts()
+    try {
+      localStorage.setItem('quill_sidebar_open', _sidebarOpen ? '1' : '0')
+      if (!noRail()) localStorage.setItem('quill_rail_open', _railOpen ? '1' : '0')
+    } catch {}
+  }
+
+  function toggleSidebar() { _sidebarOpen = !_sidebarOpen; saveSidebarParts() }
+  function toggleRail() { _railOpen = !_railOpen; saveSidebarParts() }
 
   function toggleFocus() {
     _focusMode = !_focusMode
     document.body.classList.toggle('focus', _focusMode)
+    // Focus hides both parts; leaving it brings back whichever were showing.
     if (_focusMode) {
-      document.getElementById('sidebar').classList.add('hidden')
-      _sidebarOpen = false
+      _beforeFocus = [_sidebarOpen, _railOpen]
+      _sidebarOpen = _railOpen = false
+    } else if (_beforeFocus) {
+      [_sidebarOpen, _railOpen] = _beforeFocus
+      _beforeFocus = null
     }
+    showSidebarParts()
   }
 
   // There is one Board: the novel's. From a scene or chapter it opens filtered to that chapter.
@@ -4698,7 +4725,7 @@ ${fileContext}`
 
   return { init, openFile, openFolder, openChapter, openTagSearch, openCommentSearch, newFile, addBoardCard,
            showView, setCurrentFolder, getCurrentFile, followRename, getCurrentFolder, showDeleteModal, confirmTrash, showAchievementToast, openAchievements,
-           toggleSidebar, toggleFocus, toggleBoard, openBoard, toggleBrainstorm, loadDashboard,
+           toggleSidebar, toggleRail, toggleFocus, toggleBoard, openBoard, toggleBrainstorm, loadDashboard,
            openNovelWorkspace, setManuscriptFont, updateBackBtn, updateConceptArtBtn, openTrashModal,
            openGlobalSearch, openSavedSearch, openCollection, flushPendingWork, requestName, openBackupChoice,
            toggleOutline, openAuthorHQ }
