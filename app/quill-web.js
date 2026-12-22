@@ -15428,13 +15428,14 @@ ${sceneRaw}`;
       });
       ipcMain2.handle("get-scene-texts", (_, novelRel, { unsorted = false } = {}) => {
         if (!timelineProjectDir(novelRel)) return { ok: false, error: "Scene text belongs to a novel folder.", scenes: [] };
-        const synopses = new Map(novelStructure(novelRel).flatMap((act) => act.chapters.flatMap((ch) => ch.scenes)).map((sc) => [sc.path, sc.synopsis || ""]));
-        const scenes = novelSceneTexts(novelRel).map((sc) => ({ path: sc.path, title: sc.title, chapter: sc.chapter, synopsis: synopses.get(sc.path) || "", text: sc.text }));
+        const known = new Map(novelStructure(novelRel).flatMap((act) => act.chapters.flatMap((ch) => ch.scenes.map((sc) => [sc.path, { synopsis: sc.synopsis || "", tone: sceneTone(ch.cards, sc) }]))));
+        const scenes = novelSceneTexts(novelRel).map((sc) => ({ path: sc.path, title: sc.title, chapter: sc.chapter, synopsis: "", tone: "quiet", ...known.get(sc.path), text: sc.text }));
         if (unsorted) {
           try {
             const found = unsortedDir(topNovelDir(novelRel));
             if (found) {
               const rel = path5.relative(ROOT, found).replace(/\\/g, "/");
+              const cards = readBoardFile(found).cards;
               for (const sc of structureScenes(found, rel)) {
                 try {
                   const { body } = parseFM(fs.readFileSync(inRoot(sc.path), "utf8"));
@@ -15444,6 +15445,7 @@ ${sceneRaw}`;
                     chapter: "Unsorted",
                     unsorted: true,
                     synopsis: sc.synopsis || "",
+                    tone: sceneTone(cards, sc),
                     text: stripStubs(stripRevisionNotes(stripInsetFences(body || ""))).trim()
                   });
                 } catch {
@@ -16002,8 +16004,26 @@ ${sceneRaw}`;
         });
         atomicWriteFileSync(boardPath, JSON.stringify({ ...board, cards }), "utf8");
       }
+      function setSceneTone(full, tone) {
+        const dir = path5.dirname(full);
+        const { meta: meta2 } = parseFM(fs.readFileSync(full, "utf8"));
+        const title = meta2.title || path5.basename(full, ".md");
+        const board = readSyncedBoard(dir);
+        const cards = Array.isArray(board.cards) ? board.cards : [];
+        const scene = { scene_id: meta2.scene_id || null, title };
+        let card = cards.find((item) => linkedSceneForCard(item, [scene]));
+        if (!card) {
+          card = { id: crypto2.randomBytes(4).toString("hex"), title, body: meta2.scene_synopsis || "", tone, image: null, scene_id: scene.scene_id };
+          cards.push(card);
+        }
+        card.tone = tone;
+        atomicWriteFileSync(path5.join(dir, ".board.json"), JSON.stringify({ ...board, cards }), "utf8");
+      }
+      function sceneTone(cards, scene) {
+        return (cards || []).find((card) => linkedSceneForCard(card, [scene]))?.tone || "quiet";
+      }
       var SCENE_STATUSES = /* @__PURE__ */ new Set(["drafting", "revising", "polishing", "done"]);
-      ipcMain2.handle("update-scene-meta", (_, { rel, synopsis, status: status2, pov, setting, beats }) => {
+      ipcMain2.handle("update-scene-meta", (_, { rel, synopsis, status: status2, pov, setting, beats, tone }) => {
         if (!String(rel || "").endsWith(".md")) return { ok: false, error: "Not a scene file." };
         const full = inRoot(rel);
         let raw;
@@ -16014,6 +16034,7 @@ ${sceneRaw}`;
         }
         if (!frontmatterBounds(raw)) return { ok: false, error: "Scene has no frontmatter to update." };
         if (status2 !== void 0 && !SCENE_STATUSES.has(status2)) return { ok: false, error: "Unknown scene status." };
+        if (tone !== void 0 && !/^[a-z]{1,30}$/.test(String(tone))) return { ok: false, error: "Unknown mood." };
         let updated = raw;
         if (synopsis !== void 0) updated = setFrontmatterField(updated, "scene_synopsis", String(synopsis));
         if (status2 !== void 0) updated = setFrontmatterField(updated, "scene_status", status2);
@@ -16033,6 +16054,7 @@ ${sceneRaw}`;
             synopsis: meta2.scene_synopsis || ""
           });
         }
+        if (tone !== void 0) setSceneTone(full, String(tone));
         return { ok: true };
       });
       ipcMain2.handle("get-board", (_, folderRel) => {
@@ -18305,13 +18327,19 @@ ${raw}`;
         _caWriteManifest(novelRel, manifest);
         return { images: added };
       });
-      ipcMain2.handle("update-concept-art", (_, { novelRel, id, caption, tags, focal } = {}) => {
+      ipcMain2.handle("update-concept-art", (_, { novelRel, id, caption, tags, focal, crop } = {}) => {
         if (!novelRel || !id) return { ok: false };
         const manifest = _caReadManifest(novelRel);
         const img = (manifest.images || []).find((x2) => x2.id === id);
         if (!img) return { ok: false };
         if (typeof caption === "string") img.caption = caption;
         if (Array.isArray(tags)) img.tags = tags.map((t) => String(t).trim()).filter(Boolean);
+        if (crop === null) delete img.crop;
+        else if (crop && typeof crop === "object") {
+          const [x2, y, w, h] = [crop.x, crop.y, crop.w, crop.h].map(Number);
+          if (![x2, y, w, h].every(Number.isFinite) || x2 < 0 || y < 0 || w < 0.01 || h < 0.01 || x2 + w > 1.001 || y + h > 1.001) return { ok: false };
+          img.crop = { x: x2, y, w, h };
+        }
         if (focal === null) delete img.focal;
         else if (focal && typeof focal === "object") {
           const n = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v)));
@@ -23941,7 +23969,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-22T07:11:12.226Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-22T20:09:22.478Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

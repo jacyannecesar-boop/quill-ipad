@@ -1,5 +1,5 @@
 /* draft-ai.js — AI that reads the writer's draft and proposes, never writes:
- *   synopses(novel)   one-line synopses for written scenes that have none, Unsorted included (Outliner, Bridge)
+ *   synopses(novel)   one-line synopses and Board moods for written scenes that have none, Unsorted included (Outliner, Bridge)
  *   threads(novel)    the open threads the draft raises, with where they're raised and answered
  *   bridgeCards(ctx)  scene cards from the last scene written to Bridge's lighthouse
  * Each opens the AI preview (#ai-preview-modal): every suggestion is editable, ticked by default,
@@ -19,6 +19,7 @@ const DraftAI = (() => {
 
   // ── The preview ─────────────────────────────────────────────
   // run({ signal, report, picked }) returns items: { id, label, meta, fields: [{ key, label, value, rows }] }.
+  // A field with `options` ([{ value, label }]) is a menu instead of a text box.
   // Resolves with the ticked items (fields as edited), or null when cancelled.
   // With `scope`, the writer first chooses which chapters the AI reads, and nothing is sent until
   // they press Read: scope = { novelPath, eligible(scene, redo), redo: 'label' | undefined, unit,
@@ -134,7 +135,9 @@ const DraftAI = (() => {
       <div class="aip-item-body">
         <div class="aip-item-label"><b>${esc(item.label || '')}</b>${item.meta ? `<span>${esc(item.meta)}</span>` : ''}</div>
         <div class="aip-fields${item.fields.length > 2 ? ' grid' : ''}">${item.fields.map(f => `<label class="aip-field">${f.label ? `<span>${esc(f.label)}</span>` : ''}
-          <textarea rows="${f.rows || 1}" data-key="${esc(f.key)}">${esc(f.value || '')}</textarea></label>`).join('')}</div>
+          ${f.options
+            ? `<select data-key="${esc(f.key)}">${f.options.map(o => `<option value="${esc(o.value)}"${o.value === f.value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
+            : `<textarea rows="${f.rows || 1}" data-key="${esc(f.key)}">${esc(f.value || '')}</textarea>`}</label>`).join('')}</div>
       </div></div>`).join('')
     list.querySelectorAll('textarea').forEach(el => {
       const fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px' }
@@ -155,7 +158,7 @@ const DraftAI = (() => {
   function chosen() {
     return [...$('aip-list').querySelectorAll('.aip-item')].filter(row => row.querySelector('.aip-tick input').checked).map(row => {
       const item = _open.items[Number(row.dataset.i)]
-      const values = Object.fromEntries([...row.querySelectorAll('textarea')].map(el => [el.dataset.key, el.value.trim()]))
+      const values = Object.fromEntries([...row.querySelectorAll('textarea, select')].map(el => [el.dataset.key, el.value.trim()]))
       return { ...item, values }
     })
   }
@@ -194,7 +197,7 @@ const DraftAI = (() => {
   async function synopses({ novelPath, paths = null, pov = '', only = '' }) {
     const picked = await preview({
       title: 'Draft synopses from your scenes',
-      intro: 'One line per scene, read from what you wrote. They go into each scene’s synopsis (the Outliner, the Board, Bridge). Edit them so they sound like you.',
+      intro: 'One line and a mood per scene, read from what you wrote. The line goes into the scene’s synopsis (the Outliner, the Board, Bridge); the mood colours its card on the Board. Edit them so they sound like you.',
       accept: 'Save synopses',
       empty: 'Every written scene already has a synopsis.',
       // From the Outliner the writer picks chapters; Bridge names its scenes.
@@ -211,15 +214,22 @@ const DraftAI = (() => {
         const scenes = result.scenes.filter(sc => sc.text.trim() && want.has(sc.path))
         const groups = StoryAI.batches(scenes)
         const items = []
+        const moods = Board.TONES.map(t => t.label)
+        const options = Board.TONES.map(t => ({ value: t.id, label: t.label }))
         for (const [n, group] of groups.entries()) {
           const label = groups.length > 1 ? `Reading part ${n + 1} of ${groups.length}` : `Reading ${group.length} scene${group.length === 1 ? '' : 's'}`
           report(label)
-          const raw = await ask(StoryAI.synopsisMessages(group, { pov }), { signal, report, label, maxTokens: 80 * group.length + 300 })
+          const raw = await ask(StoryAI.synopsisMessages(group, { pov, moods }), { signal, report, label, maxTokens: 90 * group.length + 300 })
           const lines = StoryAI.parseSynopses(raw, group.length)
+          const found = StoryAI.parseMoods(raw, group.length, moods)
           group.forEach((sc, i) => {
             if (!lines[i]) return
-            items.push({ id: sc.path, label: titled(sc), meta: sc.synopsis ? 'replaces the synopsis it has' : '',
-              fields: [{ key: 'synopsis', value: lines[i], rows: 2 }] })
+            // Quiet is what every card starts as, so any other mood is one the writer chose: keep it.
+            const had = sc.tone && sc.tone !== 'quiet' ? sc.tone : ''
+            const mood = had || Board.TONES.find(t => t.label === found[i])?.id || 'quiet'
+            items.push({ id: sc.path, tone: sc.tone || 'quiet', label: titled(sc),
+              meta: [sc.synopsis ? 'replaces the synopsis it has (clear the line to keep yours)' : '', had ? 'keeps the mood you set' : ''].filter(Boolean).join(' · '),
+              fields: [{ key: 'synopsis', value: lines[i], rows: 2 }, { key: 'mood', label: 'Mood', value: mood, options }] })
           })
         }
         if (scenes.length && !items.length) throw new Error('the reply didn’t contain synopses I could read. Try again.')
@@ -229,9 +239,11 @@ const DraftAI = (() => {
     if (!picked) return 0
     let saved = 0
     for (const item of picked) {
-      if (!item.values.synopsis) continue
-      const r = await window.quill.updateSceneMeta({ rel: item.id, synopsis: item.values.synopsis }).catch(() => null)
-      if (r?.ok) { saved++; if (typeof Editor !== 'undefined') Editor.syncSynopsisFromBoard?.(item.id, item.values.synopsis) }
+      const { synopsis, mood } = item.values
+      const change = { ...(synopsis ? { synopsis } : {}), ...(mood && mood !== item.tone ? { tone: mood } : {}) }
+      if (!Object.keys(change).length) continue
+      const r = await window.quill.updateSceneMeta({ rel: item.id, ...change }).catch(() => null)
+      if (r?.ok) { saved++; if (synopsis && typeof Editor !== 'undefined') Editor.syncSynopsisFromBoard?.(item.id, item.values.synopsis) }
     }
     return saved
   }

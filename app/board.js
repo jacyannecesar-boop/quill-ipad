@@ -464,8 +464,69 @@ const Board = (() => {
       }
 
       lane.appendChild(cols)
+      lane.appendChild(columnBar(cols, act.folderTitle || act.name))
       container.appendChild(lane)
     })
+  }
+
+  // A scroll bar for one act's row of chapters. Drawn here rather than left to the browser because
+  // iPadOS shows no lasting bar, and a tall act's own bar would sit far below the screen: this one
+  // sticks to the bottom of the window while its act is in view. Hidden when every chapter fits.
+  function columnBar(cols, name) {
+    const bar = document.createElement('div')
+    bar.className = 'novel-board-bar'
+    bar.hidden = true
+    bar.tabIndex = 0
+    bar.setAttribute('role', 'scrollbar')
+    bar.setAttribute('aria-orientation', 'horizontal')
+    bar.setAttribute('aria-label', `Scroll the chapters in ${name || 'this novel'}`)
+    bar.setAttribute('aria-valuemin', '0')
+    bar.setAttribute('aria-valuemax', '100')
+    const thumb = document.createElement('div')
+    thumb.className = 'novel-board-bar-thumb'
+    bar.appendChild(thumb)
+
+    const range = () => cols.scrollWidth - cols.clientWidth
+    const place = () => {
+      bar.hidden = range() <= 1
+      if (bar.hidden) return
+      const track = bar.clientWidth
+      const size = Math.max(48, track * cols.clientWidth / cols.scrollWidth)
+      const at = Math.min(1, Math.max(0, cols.scrollLeft / range()))
+      thumb.style.width = `${size}px`
+      thumb.style.transform = `translateX(${(track - size) * at}px)`
+      bar.setAttribute('aria-valuenow', String(Math.round(at * 100)))
+    }
+    cols.addEventListener('scroll', place, { passive: true })
+    new ResizeObserver(place).observe(cols)
+
+    let drag = null
+    bar.addEventListener('pointerdown', e => {
+      if (e.button) return
+      e.preventDefault()
+      bar.focus({ preventScroll: true })
+      const box = thumb.getBoundingClientRect()
+      // A press beside the handle moves one screen that way; a press on it starts a drag.
+      if (e.clientX < box.left || e.clientX > box.right) {
+        cols.scrollBy({ left: (e.clientX < box.left ? -1 : 1) * cols.clientWidth * 0.85, behavior: 'smooth' })
+        return
+      }
+      const room = bar.clientWidth - box.width
+      drag = { x: e.clientX, left: cols.scrollLeft, ratio: room > 0 ? range() / room : 0 }
+      try { bar.setPointerCapture(e.pointerId) } catch {}
+      bar.classList.add('dragging')
+    })
+    bar.addEventListener('pointermove', e => { if (drag) cols.scrollLeft = drag.left + (e.clientX - drag.x) * drag.ratio })
+    const end = () => { drag = null; bar.classList.remove('dragging') }
+    bar.addEventListener('pointerup', end)
+    bar.addEventListener('pointercancel', end)
+    bar.addEventListener('keydown', e => {
+      const to = { ArrowLeft: cols.scrollLeft - 120, ArrowRight: cols.scrollLeft + 120, Home: 0, End: range() }[e.key]
+      if (to === undefined) return
+      e.preventDefault()
+      cols.scrollLeft = to
+    })
+    return bar
   }
 
   // ── Dragging cards on the whole-novel Board ───────────────
@@ -709,5 +770,5 @@ const Board = (() => {
   function esc(s) { return escapeHtml(s) }
   function uid() { return Math.random().toString(36).slice(2,10) }
 
-  return { init, showInLanding, showNovelOverview, setFilter, loadData, flushPending }
+  return { TONES, init, showInLanding, showNovelOverview, setFilter, loadData, flushPending }
 })()

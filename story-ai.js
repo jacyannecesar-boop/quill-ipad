@@ -1,5 +1,5 @@
 /* story-ai.js — prompts and reply parsing for the AI helpers that read the writer's draft:
- *   synopses: a one-line synopsis for each written scene (the Outliner, Bridge's read-back)
+ *   synopses: a one-line synopsis and a Board mood for each written scene (the Outliner, Bridge's read-back)
  *   threads:  the open questions the draft raises, where each is raised and answered (Threads)
  *   bridge:   scene cards from the last scene written to the lighthouse (Bridge)
  * Every result is shown as a preview the writer edits and accepts (renderer/draft-ai.js); nothing
@@ -35,17 +35,23 @@
     return out
   }
 
-  function synopsisMessages(scenes, { pov = '' } = {}) {
+  // `moods`: the Board's mood names. With them, each line also ends in the mood that fits the scene.
+  function synopsisMessages(scenes, { pov = '', moods = [] } = {}) {
+    const tail = moods.length ? ' | MOOD: <mood>' : ''
     const body = scenes.map((sc, i) => `### SCENE ${i + 1}: ${str(sc.title)}\n${str(sc.text).trim()}`).join('\n\n')
     return [
       { role: 'system', content: EDITOR },
       { role: 'user', content:
         'Write a one-sentence synopsis for each scene below: what happens and what changes, in present tense, ' +
         'naming characters as the text does. 12–30 words. No commentary, no quotation marks.\n' +
+        (moods.length ? `After each synopsis, name the one mood that best fits how the scene feels to read, copied exactly from this list: ${moods.join(', ')}.\n` : '') +
         (pov ? `The book's point of view: ${pov}.\n` : '') +
-        `Answer with exactly one line per scene, in this form:\n1: <synopsis>\n2: <synopsis>\n\n${body}` },
+        `Answer with exactly one line per scene, in this form:\n1: <synopsis>${tail}\n2: <synopsis>${tail}\n\n${body}` },
     ]
   }
+
+  // Where a synopsis line's mood starts: "… | MOOD: Tense".
+  const MOOD_TAIL = /\s*\|?\s*\**\bMOOD\**\s*:\s*(.*)$/
 
   // "3: She lies." / "3. She lies." / "Scene 3 — She lies." → { 2: 'She lies.' } (0-based)
   function parseSynopses(raw, count) {
@@ -54,8 +60,22 @@
       const m = line.match(/^\**(?:scene\s*)?(\d{1,3})\**\s*[:.)\-–—]\s*(.+)$/i)
       if (!m) continue
       const i = Number(m[1]) - 1
-      const text = tidy(m[2].replace(/^\*+|\*+$/g, ''))
+      const text = tidy(m[2].replace(MOOD_TAIL, '').replace(/^\*+|\*+$/g, ''))
       if (i >= 0 && i < count && text && !(i in out)) out[i] = text
+    }
+    return out
+  }
+
+  // The mood on each line, as named in `moods`: { 0: 'Tense' }. One that isn't on the list is dropped.
+  function parseMoods(raw, count, moods = []) {
+    const key = v => str(v).toLowerCase().replace(/[^a-z]/g, '')
+    const known = new Map(moods.map(m => [key(m), m]))
+    const out = {}
+    for (const line of lines(raw)) {
+      const m = line.match(/^\**(?:scene\s*)?(\d{1,3})\**\s*[:.)\-–—]\s*(.+)$/i)
+      const i = m ? Number(m[1]) - 1 : -1
+      const mood = m && known.get(key(m[2].match(MOOD_TAIL)?.[1]))
+      if (mood && i >= 0 && i < count && !(i in out)) out[i] = mood
     }
     return out
   }
@@ -211,5 +231,5 @@
     return out.slice(0, 8)
   }
 
-  return { batches, synopsisMessages, parseSynopses, sceneDigest, threadMessages, parseThreads, timelineMessages, parseTimeline, bridgeMessages, parseCards }
+  return { batches, synopsisMessages, parseSynopses, parseMoods, sceneDigest, threadMessages, parseThreads, timelineMessages, parseTimeline, bridgeMessages, parseCards }
 })

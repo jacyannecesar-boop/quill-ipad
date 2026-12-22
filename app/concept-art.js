@@ -111,7 +111,7 @@ const ConceptArt = (() => {
     `).join('')
     grid.querySelectorAll('.ca-card').forEach(card => {
       const rec = imgs.find(x => x.id === card.dataset.id)
-      if (rec?.focal) QuillPhoto.apply(card.querySelector('.ca-card-img'), rec.focal)
+      if (rec?.focal || rec?.crop) QuillPhoto.apply(card.querySelector('.ca-card-img'), rec.focal, rec.crop)
     })
     wireCards()
   }
@@ -187,6 +187,7 @@ const ConceptArt = (() => {
             <input class="ca-lb-tag-input" type="text" placeholder="Add a tag and press Enter…" maxlength="40">
           </form>
           <div class="ca-lb-actions">
+            <button class="btn sm ca-lb-crop" type="button" title="Trim the image. The original is kept, so you can change it later">Crop image</button>
             <button class="btn sm ca-lb-adjust" type="button" title="Choose which part shows in the square grid tile">Adjust thumbnail</button>
             <button class="btn sm ca-lb-delete" type="button">Delete image</button>
           </div>
@@ -211,8 +212,26 @@ const ConceptArt = (() => {
     document.body.appendChild(overlay)
 
     overlay.querySelector('.ca-lb-close').onclick = close
+    if (img.crop) QuillPhoto.drawRect(overlay.querySelector('.ca-lb-img'), img.crop)
+    overlay.querySelector('.ca-lb-crop').onclick = async () => {
+      const picked = await QuillPhoto.openRect({ src: '../__vfs' + img.fullPath, rect: img.crop })
+      if (!picked) return
+      // The thumbnail was framed inside the old crop, so it starts again from the middle of this one.
+      const res = await window.quill.updateConceptArt({ novelRel: _novelPath, id: img.id, crop: picked.rect, focal: null }).catch(() => null)
+      if (!res?.ok) { alert('Could not save that crop.'); return }
+      const rec = _images.find(x => x.id === img.id) || img
+      delete rec.focal
+      if (picked.rect) rec.crop = picked.rect; else delete rec.crop
+      renderGrid()
+      // Reopen on the new crop, unless the lightbox was closed meanwhile. Saves a caption still being typed.
+      if (!overlay.isConnected) return
+      clearTimeout(capTimer)
+      await persist()
+      close()
+      openLightbox(rec)
+    }
     overlay.querySelector('.ca-lb-adjust').onclick = async () => {
-      const focal = await QuillPhoto.open({ src: '../__vfs' + img.fullPath, crop: img.focal, title: 'Adjust thumbnail', shapes: ['square'] })
+      const focal = await QuillPhoto.open({ src: '../__vfs' + img.fullPath, crop: img.focal, rect: img.crop, title: 'Adjust thumbnail', shapes: ['square'] })
       if (!focal) return
       await window.quill.updateConceptArt({ novelRel: _novelPath, id: img.id, focal }).catch(() => {})
       img.focal = focal

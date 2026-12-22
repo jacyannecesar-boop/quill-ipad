@@ -474,6 +474,11 @@ Now write ONE new setup. Two sentences. Name the move, not the meaning. Leave th
           <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </div>
+      <div class="chip-row sl-kept">
+        <button class="btn sm" type="button" id="sl-recent-reps">Recent reps</button>
+        <button class="btn sm" type="button" id="sl-saved-lines">Saved lines</button>
+        <button class="btn sm" type="button" id="sl-saved-passages">Saved passages</button>
+      </div>
       <section class="section">
         <div class="section-label">Drills<span class="section-actions hint">${streakHTML}</span></div>
         <div class="card-grid sl-drill-grid">${drillCardsHTML}</div>
@@ -481,7 +486,7 @@ Now write ONE new setup. Two sentences. Name the move, not the meaning. Leave th
       <section class="section">
         <div class="section-label">Your book of lines</div>
         ${linesHTML}
-        ${_savedLines.length ? `<p class="hint subtle sl-lines-foot">${_savedLines.length} saved line${_savedLines.length === 1 ? '' : 's'} · click "Saved lines" in the sidebar to see all</p>` : ''}
+        ${_savedLines.length ? `<p class="hint subtle sl-lines-foot">${_savedLines.length} saved line${_savedLines.length === 1 ? '' : 's'} · Saved lines, above, shows them all</p>` : ''}
       </section>
     `
 
@@ -492,6 +497,9 @@ Now write ONE new setup. Two sentences. Name the move, not the meaning. Leave th
         openDrill(k)
       }
     })
+    document.getElementById('sl-recent-reps').onclick = () => App.openFolder('Style Lab/Recent reps', 'stylelab')
+    document.getElementById('sl-saved-lines').onclick = () => App.openFile('Style Lab/Saved lines.md')
+    document.getElementById('sl-saved-passages').onclick = openSavedPassages
     // Wire settings gear
     document.getElementById('sl-settings-btn').onclick = openSettings
   }

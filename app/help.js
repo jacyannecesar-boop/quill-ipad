@@ -27,16 +27,16 @@ window.QuillHelp = (() => {
       ['Scene notes', 'Free notes about one scene, in the Inspector.'],
       ['Synopsis', 'One paragraph on what happens in a scene. The same text shows on the Board and in the Outliner.'],
       ['Scraps', 'Loose lines and ideas for this novel. Drag one into a scene, or press Insert.'],
-      ['Ideas', 'Ideas for books you haven’t started yet. Found in the sidebar when no project is open.'],
+      ['Ideas', 'Ideas for books you haven’t started yet, as cards you can sort into Hot, Developing and Shelved. The lightbulb in the strip at the left opens them; on iPhone they’re in the list.'],
     ]],
     ['Planning', [
-      ['Board', 'Scene cards for the whole novel, one column per chapter. Drag cards to reorder or move scenes.'],
+      ['Board', 'Scene cards for the whole novel, one column per chapter. Drag cards to reorder or move scenes, and drag the bar under an act to reach its other chapters.'],
       ['Outliner', 'The same scenes as a list, with synopsis and status.'],
       ['Unsorted', 'Scenes without a chapter yet, in the sidebar. + Scene starts a blank one there; drag it into a chapter when you know where it goes.'],
       ['Scene beats', 'The step-by-step plan for one scene, shown beside the page (⌘O).'],
       ['Story beats', 'The novel-wide structure (Structure tab): which scenes serve which turning point.'],
       ['Open threads', 'The questions your reader is holding, on the Structure tab: where each is raised and answered. Find threads in my draft has AI suggest them; you choose which to keep.'],
-      ['Draft synopses with AI', 'On the Outliner: choose chapters (Unsorted too), and AI suggests one line for each written scene with no synopsis (or redoes them all). The Unsorted group has its own button for just its scenes. Nothing is saved until you accept.'],
+      ['Draft synopses with AI', 'On the Outliner: choose chapters (Unsorted too), and AI suggests one line, and a mood for the Board, for each written scene with no synopsis (or redoes them all). The Unsorted group has its own button for just its scenes. Nothing is saved until you accept.'],
       ['Find events with AI', 'On the Timeline: choose chapters, and AI suggests an event for each scene with none yet (when, time, how long, where, who). Real dates go on the calendar, “the next morning” into the trays.'],
       ['Bridge', 'For when you’re stuck in the middle (Structure tab → Stuck?). Read back your last scenes, pick the next scene you can see, list what has to be true by then, and chain scene cards to get there. Cards go to Unsorted as scene ideas. Suggest scenes with AI offers options to keep or rewrite.'],
       ['Timeline', 'Events on a story calendar (month, week, day), with Before, After and Undated trays.'],
@@ -45,7 +45,7 @@ window.QuillHelp = (() => {
     ]],
     ['Keeping work safe', [
       ['Snapshots', 'The camera button saves this scene as it is now; restore an older version from the same place.'],
-      ['Recovery', 'Backups of your whole library, in the sidebar footer.'],
+      ['Recovery', 'Backups of your whole library: the clock in the strip at the left, or the foot of the list on iPhone.'],
       ['Read draft', 'Your chapter or novel as manuscript pages, ready to export to PDF or Word.'],
     ]],
   ]

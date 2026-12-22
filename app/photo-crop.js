@@ -4,6 +4,9 @@
  * is ≥ 1 over "just covers the frame". The original file is never changed. Because every frame
  * Quill draws a photo in is square, one crop renders the same in the 36px grid circle, the
  * 160px sheet square and the cropper stage. x and y are clamped so the image always covers.
+ *
+ * Concept art also has an image crop, a `rect` { x, y, w, h } in fractions of the original
+ * (openRect, drawRect). With one, the square crop above works inside that part of the image.
  */
 window.QuillPhoto = (() => {
   const MAX_ZOOM = 3
@@ -33,17 +36,21 @@ window.QuillPhoto = (() => {
     ? new ResizeObserver(entries => entries.forEach(e => e.target.querySelectorAll(':scope > img').forEach(img => img._quillPlace?.())))
     : null
 
+  const FULL = { x: 0, y: 0, w: 1, h: 1 }
+
   /** Position an <img> inside its square, overflow-hidden parent according to a crop. */
-  function apply(img, crop) {
+  function apply(img, crop, rect = null) {
+    const r = rect || FULL
     if (!img) return
     const place = () => {
       const frame = img.parentElement
       const S = frame?.clientWidth
       if (!S || !img.naturalWidth) return
-      const g = layout(img.naturalWidth, img.naturalHeight, S, crop)
+      const g = layout(img.naturalWidth * r.w, img.naturalHeight * r.h, S, crop)
+      const W = g.W / r.w, H = g.H / r.h
       Object.assign(img.style, {
         position: 'absolute', maxWidth: 'none', objectFit: 'fill',
-        width: g.W + 'px', height: g.H + 'px', left: g.left + 'px', top: g.top + 'px',
+        width: W + 'px', height: H + 'px', left: g.left - r.x * W + 'px', top: g.top - r.y * H + 'px',
       })
     }
     // The frame must anchor the image. A card still being built isn't in the page yet, so its
@@ -60,9 +67,10 @@ window.QuillPhoto = (() => {
    * Open the cropper. Resolves to the chosen crop, or null when cancelled.
    * shapes: which previews to show beside the stage, e.g. ['square', 'circle'].
    */
-  function open({ src, crop, title = 'Adjust photo', shapes = ['square', 'circle'] }) {
+  function open({ src, crop, rect = null, title = 'Adjust photo', shapes = ['square', 'circle'] }) {
     return new Promise(resolve => {
       let state = normalize(crop)
+      const part = rect || FULL
       const STAGE = 300
       document.getElementById('photo-crop-overlay')?.remove()
       const overlay = document.createElement('div')
@@ -103,15 +111,15 @@ window.QuillPhoto = (() => {
 
       const render = () => {
         if (!stageImg.naturalWidth) return
-        state = layout(stageImg.naturalWidth, stageImg.naturalHeight, STAGE, state).crop
-        apply(stageImg, state)
-        previews.forEach(img => apply(img, state))
+        state = displayed().crop
+        apply(stageImg, state, rect)
+        previews.forEach(img => apply(img, state, rect))
         slider.value = String(state.zoom)
       }
       ;[stageImg, ...previews].forEach(img => { img.src = src })
       stageImg.addEventListener('load', render, { once: true })
 
-      const displayed = () => layout(stageImg.naturalWidth, stageImg.naturalHeight, STAGE, state)
+      const displayed = () => layout(stageImg.naturalWidth * part.w, stageImg.naturalHeight * part.h, STAGE, state)
       const pan = (dx, dy) => {
         const g = displayed()
         state = { ...state, x: state.x - dx / g.W, y: state.y - dy / g.H }
@@ -170,5 +178,128 @@ window.QuillPhoto = (() => {
     })
   }
 
-  return { open, apply, layout, normalize }
+  /** Show only `rect` of a loaded <img>, by standing a canvas of that part in for it. */
+  function drawRect(img, rect) {
+    const canvas = document.createElement('canvas')
+    const draw = () => {
+      if (!img.naturalWidth || !img.isConnected) return
+      const w = img.naturalWidth * rect.w, h = img.naturalHeight * rect.h
+      const scale = Math.min(1, 3000 / Math.max(w, h))   // iPadOS refuses very large canvases
+      canvas.width = Math.max(1, Math.round(w * scale))
+      canvas.height = Math.max(1, Math.round(h * scale))
+      canvas.className = img.className
+      canvas.setAttribute('role', 'img')
+      canvas.setAttribute('aria-label', img.alt || 'Cropped image')
+      canvas.getContext('2d').drawImage(img, img.naturalWidth * rect.x, img.naturalHeight * rect.y, w, h, 0, 0, canvas.width, canvas.height)
+      img.replaceWith(canvas)
+    }
+    if (img.complete && img.naturalWidth) draw()
+    else img.addEventListener('load', draw, { once: true })
+  }
+
+  // Moves or resizes a rect by (dx, dy). `edges` holds the sides being dragged ('n','e','s','w');
+  // empty moves the whole rect. Stays inside the image and no smaller than `min` on a side.
+  function dragRect(rect, edges, dx, dy, min = 0.05) {
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
+    if (!edges) return { ...rect, x: clamp(rect.x + dx, 0, 1 - rect.w), y: clamp(rect.y + dy, 0, 1 - rect.h) }
+    let left = rect.x, top = rect.y, right = rect.x + rect.w, bottom = rect.y + rect.h
+    if (edges.includes('w')) left = clamp(left + dx, 0, right - min)
+    if (edges.includes('e')) right = clamp(right + dx, left + min, 1)
+    if (edges.includes('n')) top = clamp(top + dy, 0, bottom - min)
+    if (edges.includes('s')) bottom = clamp(bottom + dy, top + min, 1)
+    return { x: left, y: top, w: right - left, h: bottom - top }
+  }
+
+  /**
+   * Crop an image to any rectangle. Resolves to { rect } (rect null = the whole image), or null
+   * when cancelled.
+   */
+  function openRect({ src, rect, title = 'Crop image' }) {
+    return new Promise(resolve => {
+      let state = { ...(rect || FULL) }
+      document.getElementById('photo-crop-overlay')?.remove()
+      const overlay = document.createElement('div')
+      overlay.id = 'photo-crop-overlay'
+      overlay.className = 'overlay show'
+      overlay.innerHTML = `
+        <div class="modal photo-crop-modal" role="dialog" aria-modal="true" aria-labelledby="photo-crop-title">
+          <h3 id="photo-crop-title">${escapeHtml(title)}</h3>
+          <p class="photo-crop-hint">Drag the corners or edges. Drag inside the frame to move it. Your original image is kept.</p>
+          <div class="rect-crop-stage">
+            <img alt="" draggable="false">
+            <div class="rect-crop-frame" tabindex="0" role="group" aria-label="Crop frame. Arrow keys move it, Shift and arrow keys resize it">
+              ${['n', 'e', 's', 'w', 'nw', 'ne', 'se', 'sw'].map(e => `<span class="rect-crop-handle at-${e}" data-edges="${e}"></span>`).join('')}
+            </div>
+          </div>
+          <div class="modal-btns">
+            <button class="btn" type="button" data-act="reset">Whole image</button>
+            <span style="flex:1"></span>
+            <button class="btn" type="button" data-act="cancel">Cancel</button>
+            <button class="btn primary" type="button" data-act="save">Crop</button>
+          </div>
+        </div>`
+      document.body.appendChild(overlay)
+      const stage = overlay.querySelector('.rect-crop-stage')
+      const frame = overlay.querySelector('.rect-crop-frame')
+      const previous = document.activeElement
+      stage.querySelector('img').src = src
+
+      const render = () => Object.assign(frame.style, {
+        left: state.x * 100 + '%', top: state.y * 100 + '%', width: state.w * 100 + '%', height: state.h * 100 + '%',
+      })
+      render()
+
+      let drag = null
+      frame.addEventListener('pointerdown', e => {
+        if (e.button) return
+        e.preventDefault()
+        frame.focus({ preventScroll: true })
+        drag = { x: e.clientX, y: e.clientY, from: state, edges: e.target.dataset.edges || '' }
+        try { frame.setPointerCapture(e.pointerId) } catch {}
+      })
+      frame.addEventListener('pointermove', e => {
+        if (!drag) return
+        const box = stage.getBoundingClientRect()
+        state = dragRect(drag.from, drag.edges, (e.clientX - drag.x) / box.width, (e.clientY - drag.y) / box.height)
+        render()
+      })
+      const endDrag = () => { drag = null }
+      frame.addEventListener('pointerup', endDrag)
+      frame.addEventListener('pointercancel', endDrag)
+
+      const finish = result => {
+        overlay.remove()
+        previous?.focus?.()
+        resolve(result)
+      }
+      overlay.addEventListener('click', e => {
+        const act = e.target.closest('[data-act]')?.dataset.act
+        if (act === 'reset') { state = { ...FULL }; render() }
+        if (act === 'cancel' || e.target === overlay) finish(null)
+        if (act === 'save') {
+          const whole = state.w > 0.995 && state.h > 0.995
+          finish({ rect: whole ? null : { ...state } })
+        }
+      })
+      overlay.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); return }
+        if (e.key === 'Tab') {
+          const items = [frame, ...overlay.querySelectorAll('button')]
+          const first = items[0], last = items[items.length - 1]
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+          return
+        }
+        if (document.activeElement !== frame) return
+        const by = { ArrowLeft: [-0.01, 0], ArrowRight: [0.01, 0], ArrowUp: [0, -0.01], ArrowDown: [0, 0.01] }[e.key]
+        if (!by) return
+        e.preventDefault()
+        state = dragRect(state, e.shiftKey ? 'se' : '', ...by)
+        render()
+      })
+      frame.focus()
+    })
+  }
+
+  return { open, openRect, dragRect, drawRect, apply, layout, normalize }
 })()

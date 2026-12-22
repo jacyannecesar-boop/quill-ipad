@@ -264,9 +264,8 @@ const Tree = (() => {
     }
   }
 
-  // The focused sidebar is three groups: write, plan and studio. Classic lists them one after
-  // another, Night desk pins plan and studio below the manuscript, and Commonplace shows one at
-  // a time behind tabs. That is all in looks.css; here they are only labelled.
+  // The focused sidebar is three groups: write, plan and studio. looks.css shows one at a time,
+  // behind the tabs in the project header.
   let _wsGroup = 'write'
   const STUDIO_SECTIONS = new Set(['freewrite', 'scraps', 'brainstorm', 'concept', 'styleguide'])
   const groupOf = section => section === 'manuscript' ? 'write' : STUDIO_SECTIONS.has(section) ? 'studio' : 'plan'
@@ -286,14 +285,14 @@ const Tree = (() => {
     return el
   }
 
-  // Places in Night desk's icon rail. The rest press the button that already does the job.
+  // Places in the icon rail. The rest press the button that already does the job.
   function initRail() {
     const go = {
       empty: () => App.loadDashboard(),
       search: () => App.openGlobalSearch(),
-      ideas: () => App.showView('ideas'),
+      ideas: () => { App.showView('ideas'); Ideas.showList() },
       stylelab: () => App.openFolder('Style Lab', 'stylelab'),
-      authorhq: () => App.openAuthorHQ(),
+      author: () => App.openAuthorHQ(),
     }
     const rail = document.querySelectorAll('[data-rail]')
     rail.forEach(btn => {
@@ -1805,6 +1804,55 @@ const Tree = (() => {
   }
 
 
+  // An idea is a row in the iPhone's list and a card on the Ideas page (ideas.js); both behave
+  // the same. `item` holds [data-idea-dot], [data-idea-name] and optional [data-action] buttons.
+  function wireIdeaItem(item, idea) {
+    const open = () => { App.showView('ideas'); Ideas.openIdea(idea.id) }
+    item.addEventListener('click', e => { if (!e.target.closest('[data-idea-dot],button,input')) open() })
+    item.addEventListener('keydown', e => {
+      if (e.target !== item || (e.key !== 'Enter' && e.key !== ' ')) return
+      e.preventDefault()
+      open()
+    })
+    const on = (selector, fn) => item.querySelector(selector)?.addEventListener('click', e => { e.stopPropagation(); fn(e) })
+    on('[data-action="rename"]', () => startInlineRename(idea, item))
+    on('[data-action="delete"]', () => confirmDeleteIdea(idea))
+    on('[data-action="menu"]', e => {
+      const box = e.currentTarget.getBoundingClientRect()
+      showIdeaContextMenu(box.left, box.bottom + 4, idea, item)
+    })
+    on('[data-idea-dot]', () => Ideas.setIdeaStatus(idea.id, STATUS_CYCLE[idea.status || 'hot']))
+    item.draggable = true
+    item.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('text/plain', idea.id)
+      e.dataTransfer.setData(Dnd.mime('idea'), idea.id)
+      item.classList.add('dragging')
+    })
+    item.addEventListener('dragend', () => item.classList.remove('dragging'))
+    item.addEventListener('contextmenu', e => {
+      e.preventDefault()
+      showIdeaContextMenu(e.clientX, e.clientY, idea, item)
+    })
+  }
+
+  // Dropping an idea on a group gives it that status.
+  function wireIdeaGroup(group, status) {
+    const isIdea = e => [...(e.dataTransfer?.types || [])].includes(Dnd.mime('idea'))
+    group.addEventListener('dragover', e => {
+      if (!isIdea(e)) return
+      e.preventDefault()
+      group.classList.add('drag-over')
+    })
+    group.addEventListener('dragleave', e => { if (!group.contains(e.relatedTarget)) group.classList.remove('drag-over') })
+    group.addEventListener('drop', async e => {
+      e.preventDefault()
+      group.classList.remove('drag-over')
+      if (!isIdea(e)) return
+      const id = e.dataTransfer.getData(Dnd.mime('idea'))
+      if (id) await Ideas.setIdeaStatus(id, status)
+    })
+  }
+
   async function renderIdeaSidebar() {
     const ideas = await window.quill.getIdeas().catch(() => [])
     const list  = document.getElementById('idea-list-sidebar')
@@ -1853,21 +1901,7 @@ const Tree = (() => {
       const groupBody = document.createElement('div')
       groupBody.className = 'idea-group-body' + (isCollapsed ? ' collapsed' : '')
       groupBody.dataset.status = status
-      const isIdea = e => [...(e.dataTransfer?.types || [])].includes(Dnd.mime('idea'))
-      groupBody.addEventListener('dragover', e => {
-        if (!isIdea(e)) return
-        e.preventDefault()
-        groupBody.classList.add('drag-over')
-      })
-      groupBody.addEventListener('dragleave', () => groupBody.classList.remove('drag-over'))
-      groupBody.addEventListener('drop', async e => {
-        e.preventDefault()
-        groupBody.classList.remove('drag-over')
-        if (!isIdea(e)) return
-        const id = e.dataTransfer.getData(Dnd.mime('idea'))
-        if (!id) return
-        await Ideas.setIdeaStatus(id, status)
-      })
+      wireIdeaGroup(groupBody, status)
 
       if (!bucket.length && !isCollapsed) {
         const empty = document.createElement('div')
@@ -1880,12 +1914,11 @@ const Tree = (() => {
         const el = document.createElement('div')
         el.className = 'idea-sidebar-item'
         el.dataset.id = idea.id
-        el.draggable = true
         const dotColor = STATUS_META[idea.status || 'hot']?.color || 'var(--accent)'
 
         el.innerHTML = `
-          <span class="idea-sidebar-dot" title="Cycle status" style="background:${dotColor};opacity:1;cursor:pointer;flex-shrink:0"></span>
-          <span class="idea-sidebar-name">${esc(idea.title || 'Untitled idea')}</span>
+          <span class="idea-sidebar-dot" data-idea-dot title="Cycle status" style="background:${dotColor};opacity:1;cursor:pointer;flex-shrink:0"></span>
+          <span class="idea-sidebar-name" data-idea-name>${esc(idea.title || 'Untitled idea')}</span>
           <span class="idea-sidebar-actions">
             <button class="idea-sidebar-action-btn" title="Rename" data-action="rename">
               <svg viewBox="0 0 24 24" width="11" height="11"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -1896,47 +1929,7 @@ const Tree = (() => {
           </span>
         `
 
-        // click → open idea
-        el.addEventListener('click', e => {
-          if (e.target.closest('.idea-sidebar-dot')) return
-          if (e.target.closest('.idea-sidebar-action-btn')) return
-          document.querySelectorAll('.idea-sidebar-item').forEach(i => i.classList.remove('active'))
-          el.classList.add('active')
-          App.showView('ideas')
-          Ideas.openIdea(idea.id)
-        })
-
-        // action buttons
-        el.querySelector('[data-action="rename"]').addEventListener('click', e => {
-          e.stopPropagation()
-          startInlineRename(idea)
-        })
-        el.querySelector('[data-action="delete"]').addEventListener('click', e => {
-          e.stopPropagation()
-          confirmDeleteIdea(idea)
-        })
-
-        // dot click → cycle status
-        el.querySelector('.idea-sidebar-dot').addEventListener('click', async e => {
-          e.stopPropagation()
-          const next = STATUS_CYCLE[idea.status || 'hot']
-          await Ideas.setIdeaStatus(idea.id, next)
-        })
-
-        // drag
-        el.addEventListener('dragstart', e => {
-          e.dataTransfer.setData('text/plain', idea.id)
-          e.dataTransfer.setData(Dnd.mime('idea'), idea.id)
-          el.classList.add('dragging')
-        })
-        el.addEventListener('dragend', () => el.classList.remove('dragging'))
-
-        // right-click context menu
-        el.addEventListener('contextmenu', e => {
-          e.preventDefault()
-          showIdeaContextMenu(e.clientX, e.clientY, idea)
-        })
-
+        wireIdeaItem(el, idea)
         groupBody.appendChild(el)
       })
 
@@ -1951,7 +1944,7 @@ const Tree = (() => {
     }
   }
 
-  function showIdeaContextMenu(x, y, idea) {
+  function showIdeaContextMenu(x, y, idea, item) {
     // remove any existing menu
     if (_ideaCtxMenu) _ideaCtxMenu.remove()
 
@@ -1961,7 +1954,7 @@ const Tree = (() => {
     _ideaCtxMenu = menu
 
     const items = [
-      { label: 'Rename',    icon: '✎', action: () => startInlineRename(idea) },
+      { label: 'Rename',    icon: '✎', action: () => startInlineRename(idea, item) },
       { label: 'Duplicate', icon: '⧉', action: () => duplicateIdea(idea) },
       { sep: true },
       { label: 'Mark Hot',        icon: '●', color: 'var(--accent)', action: () => Ideas.setIdeaStatus(idea.id, 'hot') },
@@ -2004,8 +1997,8 @@ const Tree = (() => {
     if (rect.bottom > window.innerHeight) menu.style.top  = (y - rect.height) + 'px'
   }
 
-  function startInlineRename(idea) {
-    const el = document.querySelector(`.idea-sidebar-item[data-id="${idea.id}"] .idea-sidebar-name`)
+  function startInlineRename(idea, item) {
+    const el = item.querySelector('[data-idea-name]')
     if (!el) return
     const nameSpan = el
     const orig = idea.title || 'Untitled idea'
@@ -2065,6 +2058,6 @@ const Tree = (() => {
   }
 
   return { init, refresh, noteSaved, setActive, setWorkspaceSection, focusForPath, exitProjectFocus,
-           expandToFile, showProjectModal, refreshIdeaSidebar: renderIdeaSidebar,
+           expandToFile, showProjectModal, refreshIdeaSidebar: renderIdeaSidebar, wireIdeaItem, wireIdeaGroup, IDEA_STATUS: STATUS_META,
            askName, askManuscriptName, createStructureFolder }
 })()

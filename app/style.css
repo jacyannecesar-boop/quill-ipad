@@ -2767,7 +2767,8 @@ body.project-workspace #toolbar[data-view="landing"] #read-btn{display:none!impo
 .act-chapter-wc   { font-size:12px; color:var(--muted); flex-shrink:0; min-width:92px; text-align:right; font-variant-numeric:tabular-nums; }
 
 /* ── Novel board act swimlanes ─────────────────────────────── */
-.novel-board-canvas { display:flex; flex-direction:column; gap:0; overflow:auto; padding:var(--sp-2) 0 var(--sp-6); align-items:stretch; }
+/* Not a scroller itself: the page scrolls, so each act's bar can stick to the bottom of the window. */
+.novel-board-canvas { display:flex; flex-direction:column; gap:0; overflow:visible; padding:var(--sp-2) 0 var(--sp-6); align-items:stretch; }
 .novel-board-lane   { margin-bottom:24px; }
 .novel-board-act-header {
   font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.07em;
@@ -2775,9 +2776,18 @@ body.project-workspace #toolbar[data-view="landing"] #read-btn{display:none!impo
   border-bottom:2px solid var(--accent); margin-bottom:12px;
 }
 .novel-board-act-header:hover { opacity:.75; }
-.novel-board-cols { display:flex; gap:var(--sp-3); overflow-x:auto; padding-bottom:8px; align-items:flex-start; }
-.novel-board-cols::-webkit-scrollbar { height:3px; }
-.novel-board-cols::-webkit-scrollbar-thumb { background:var(--faint); border-radius:2px; }
+.novel-board-lane   { min-width:0; }
+.novel-board-cols { display:flex; gap:var(--sp-3); overflow-x:auto; padding-bottom:8px; align-items:flex-start; scrollbar-width:none; }
+.novel-board-cols::-webkit-scrollbar { display:none; }   /* .novel-board-bar replaces it */
+.novel-board-bar {
+  position:sticky; bottom:0; z-index:3; height:28px; cursor:pointer; touch-action:none;
+  -webkit-user-select:none; user-select:none; background:var(--bg); outline:none;
+}
+.novel-board-bar[hidden] { display:none; }
+.novel-board-bar::before { content:''; position:absolute; inset:9px 0; border-radius:var(--r-pill); background:var(--surface2); }
+.novel-board-bar-thumb { position:absolute; inset:9px auto 9px 0; border-radius:var(--r-pill); background:var(--muted); }
+.novel-board-bar:is(:hover, .dragging) .novel-board-bar-thumb { background:var(--accent); }
+.novel-board-bar:focus-visible::before { outline:2px solid var(--accent); outline-offset:2px; }
 .novel-board-col { min-width:240px; width:240px; flex-shrink:0; gap:var(--sp-2); padding:var(--sp-2); background:var(--surface2); border-radius:var(--r); }
 .novel-board-col-header {
   padding:var(--sp-1); font-size:var(--fs-md); font-weight:600; color:var(--text);
@@ -2813,6 +2823,7 @@ body.project-workspace #toolbar[data-view="landing"] #read-btn{display:none!impo
 /* Components (.page-head, .section, .card, .btn, .chip, .field) come from ui.css. Only Style Lab layout here. */
 #view-stylelab { overflow-y:auto; }
 #stylelab-inner { max-width:var(--w-page); margin:0 auto; padding:var(--sp-6) var(--sp-5) var(--sp-7); }
+.sl-kept { margin-bottom:var(--sp-5); }
 .sl-head { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--sp-4); }
 .sl-drill-grid { grid-template-columns:repeat(2, 1fr); }
 .sl-drill-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--dot); margin-right:var(--sp-2); vertical-align:middle; }
@@ -4159,7 +4170,7 @@ body.project-workspace #toolbar[data-view="landing"] #read-btn{display:none!impo
 .ca-lb-tag-input::placeholder { color: var(--subtle); font-style: italic; }
 
 .ca-lb-actions {
-  display: flex; justify-content: flex-end;
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;
   margin-top: 22px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
@@ -4839,8 +4850,22 @@ button.month-bar:focus-visible { outline: 2px solid var(--accent); outline-offse
 #view-ideas {
   flex-direction: row; overflow: hidden; position: relative;
 }
-#view-ideas.no-idea #idea-page,
-#view-ideas.no-idea #idea-ai-drawer { visibility: hidden; }
+#idea-list-page { display: none; flex: 1; min-width: 0; overflow-y: auto; }
+#view-ideas.no-idea #idea-list-page { display: block; }
+#view-ideas.no-idea :is(#idea-page, #idea-ai-drawer) { display: none; }
+.idea-list-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-4); }
+.idea-list-head .btn { flex-shrink: 0; }
+.idea-card-group.drag-over { background: var(--adim); outline: var(--sp-2) solid var(--adim); border-radius: var(--r); }
+.idea-card { cursor: pointer; }
+.idea-card .card-meta { color: var(--muted); }
+.idea-card.dragging { opacity: .4; }
+.idea-card-head { display: flex; align-items: center; gap: var(--sp-2); }
+.idea-card-head .card-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.idea-card-head [data-action] { margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-2)) calc(-1 * var(--sp-1)) 0; }
+.idea-card-dot { flex-shrink: 0; width: 24px; height: 24px; margin: 0 calc(-1 * var(--sp-1)) 0 calc(-1 * var(--sp-2)); display: grid; place-items: center; }
+.idea-card-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+.idea-card .card-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#idea-back-btn { margin: 0 0 var(--sp-3) calc(-1 * var(--sp-2)); }
 #idea-page { flex: 1; min-width: 0; overflow-y: auto; }
 #idea-page-inner {
   max-width: var(--w-page); margin: 0 auto;
@@ -6217,6 +6242,24 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 .split-char-avatar{position:relative;width:28px;height:28px;border-radius:50%;overflow:hidden;flex-shrink:0;background:var(--surface2)}
 .sb-avatar{position:relative;display:inline-block;width:18px;height:18px;border-radius:50%;overflow:hidden;vertical-align:middle;margin-right:6px;background:var(--surface2)}
 #photo-crop-overlay{z-index:10000}
+/* Free crop (concept art): the image, with a frame whose outside is dimmed. */
+.rect-crop-stage{position:relative;width:fit-content;margin:0 auto var(--sp-3);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+.rect-crop-stage img{display:block;max-width:min(720px,calc(100vw - 96px));max-height:60vh;pointer-events:none}
+.rect-crop-frame{position:absolute;box-sizing:border-box;border:1px solid white;outline:9999px solid rgba(0,0,0,.55);cursor:move;touch-action:none}
+.rect-crop-frame:focus-visible{border-color:var(--accent)}
+/* Handles are fingertip-sized and sit inside the frame, so they stay reachable at the image's edge. */
+.rect-crop-handle{position:absolute;touch-action:none}
+.rect-crop-handle:is(.at-n,.at-s){left:0;right:0;height:16px;cursor:ns-resize}
+.rect-crop-handle:is(.at-e,.at-w){top:0;bottom:0;width:16px;cursor:ew-resize}
+.rect-crop-handle:is(.at-nw,.at-ne,.at-se,.at-sw){width:32px;height:32px;max-width:50%;max-height:50%;border:0 solid white}
+.rect-crop-handle:is(.at-n,.at-nw,.at-ne){top:0}
+.rect-crop-handle:is(.at-s,.at-sw,.at-se){bottom:0}
+.rect-crop-handle:is(.at-w,.at-nw,.at-sw){left:0}
+.rect-crop-handle:is(.at-e,.at-ne,.at-se){right:0}
+.rect-crop-handle.at-nw{border-width:4px 0 0 4px;cursor:nwse-resize}
+.rect-crop-handle.at-ne{border-width:4px 4px 0 0;cursor:nesw-resize}
+.rect-crop-handle.at-se{border-width:0 4px 4px 0;cursor:nwse-resize}
+.rect-crop-handle.at-sw{border-width:0 0 4px 4px;cursor:nesw-resize}
 
 /* ── Drag and drop (renderer/dnd.js) ───────────────────────── */
 /* One insertion line on the side the item will land; the dragged item fades. */
@@ -7104,7 +7147,7 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 :is(.section-caret,.sidebar-section-caret,.insp-caret){width:10px!important;height:10px}
 :is(.folder-caret,.section-caret,.sidebar-section-caret,.insp-caret)::before{content:'';width:5px;height:5px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
 #sidebar-rail,#workspace-tabs{display:none}
-#dash-last,#dash-projects,#dash-fortnight,#dash-heat-toggle{display:none}
+#dash-fortnight,#dash-heat-toggle{display:none}
 #landing-inner:has([data-nlpane="novelboard"].active){max-width:1240px}
 
 /* Journal page: the latest entries */

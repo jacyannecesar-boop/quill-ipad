@@ -22,13 +22,13 @@
 
 <!-- SIDEBAR -->
 <div id="sidebar">
-  <!-- Night desk only: one-click places. Other looks reach them from the header, lists and footer. -->
+  <!-- One-click places. The iPhone reaches them from the header, lists and footer instead. -->
   <nav id="sidebar-rail" aria-label="Places">
     <button type="button" class="rail-btn" data-rail="empty" title="Home"><img src="assets/quill-icon.png" alt=""></button>
     <button type="button" class="rail-btn" data-rail="search" title="Search all your writing (⌘⇧F)" data-icon="search"></button>
     <button type="button" class="rail-btn" data-rail="ideas" title="Ideas" data-icon="lightbulb"></button>
     <button type="button" class="rail-btn" data-rail="stylelab" title="Style Lab" data-icon="dumbbell"></button>
-    <button type="button" class="rail-btn" data-rail="authorhq" title="Author HQ" data-icon="store"></button>
+    <button type="button" class="rail-btn" data-rail="author" title="Author HQ" data-icon="store"></button>
     <span class="rail-gap"></span>
     <button type="button" class="rail-btn" data-rail="theme-btn" title="Light or dark" data-icon="moon"></button>
     <button type="button" class="rail-btn" data-rail="recovery-open-btn" title="Recovery Center" data-icon="history"></button>
@@ -58,7 +58,6 @@
       <span id="workspace-project-name">Project</span>
       <span id="workspace-project-kind">Novel</span>
     </button>
-    <!-- Commonplace only: the other looks show all three groups at once. -->
     <div class="seg" id="workspace-tabs" role="group" aria-label="Show in the sidebar">
       <button type="button" data-ws-tab="write">Write</button>
       <button type="button" data-ws-tab="plan">Plan</button>
@@ -260,19 +259,6 @@
             <span class="dash-backup-arrow">›</span>
           </button>
         </div>
-
-        <!-- PICK UP WHERE YOU LEFT OFF: the last sentence of the last page. Commonplace and Night
-             desk; Classic keeps the Continue row in the card below. -->
-        <section id="dash-last" hidden>
-          <blockquote id="dash-last-line"></blockquote>
-          <div class="dash-last-actions">
-            <button class="btn primary" type="button" id="dash-last-btn">Continue</button>
-            <span id="dash-last-where"></span>
-          </div>
-        </section>
-
-        <!-- PROJECTS: covers in Commonplace, rows in Night desk, hidden in Classic -->
-        <section id="dash-projects" hidden></section>
 
         <!-- ACTIVE MANUSCRIPT: progress + continue writing -->
         <section id="dash-manuscript-card" style="display:none"></section>
@@ -848,15 +834,24 @@
     <!-- ── IDEA WORKSHOP ──────────────────────────────────────── -->
     <div id="view-ideas" class="view no-idea">
 
-      <!-- EMPTY STATE when no idea selected -->
-      <div id="idea-empty-state" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;">
-        <div style="font-size:28px;opacity:.2;">✦</div>
-        <div style="font-size:13px;color:var(--muted);font-style:italic;text-align:center;max-width:240px;line-height:1.6;">Select an idea from the sidebar, or create a new one</div>
+      <!-- LIST: every idea as a card, while .no-idea is on the view -->
+      <div id="idea-list-page">
+        <div class="page-col">
+          <div class="page-head idea-list-head">
+            <div>
+              <div class="page-title">Ideas</div>
+              <div class="page-sub">Books you haven’t started yet. Drag a card to another group when it warms up or cools off.</div>
+            </div>
+            <button class="btn primary" type="button" id="idea-new-btn">New idea</button>
+          </div>
+          <div id="idea-cards"></div>
+        </div>
       </div>
 
       <!-- PAGE: the idea itself — title, notes, fragments -->
       <div id="idea-page">
         <div id="idea-page-inner">
+          <button class="btn ghost sm" type="button" id="idea-back-btn">‹ All ideas</button>
           <div class="idea-head">
             <input id="idea-title-input" class="idea-title-input" placeholder="Name this idea…" spellcheck="false">
             <div class="idea-header-actions">

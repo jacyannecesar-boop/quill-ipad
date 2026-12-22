@@ -33,13 +33,17 @@
 :root{
   --look-ui:'Poppins','LibSans',system-ui,sans-serif; --look-heading:'Lora',Georgia,serif; --hw:400;
   --pj-white:#ffffff;
+  /* The icon strip down the left edge, and the sidebar wide enough to hold it. */
+  --sw:316px; --rail-bg:var(--surface2); --rail-raise:var(--adim); --rail-ink:var(--muted); --rail-text:var(--text); --rail-on:var(--accent); --rail-logo:brightness(0) opacity(.7);
 }
+[data-theme=dark]{--rail-logo:brightness(0) invert(1)}
 
 /* Commonplace: a white page, and the project's colour through everything around it. */
 [data-look=common]{
   --look-ui:'Figtree','LibSans',system-ui,sans-serif; --look-heading:'Literata',Georgia,serif; --hw:600;
   --accent:var(--pj-ink); --on-accent:var(--pj-on); --adim:var(--pj-tint2);
-  --spine:inset 10px 0 0 color-mix(in srgb,black 18%,transparent),inset 11px 0 0 color-mix(in srgb,white 16%,transparent);
+  --rail-bg:color-mix(in srgb,var(--pj-deep) 74%,black); --rail-raise:color-mix(in srgb,var(--pj-white) 16%,transparent);
+  --rail-ink:color-mix(in srgb,var(--pj-white) 82%,var(--pj-deep)); --rail-text:var(--pj-white); --rail-on:var(--pj-white); --rail-logo:brightness(0) invert(1);
 }
 [data-look=common]:not([data-palette]){
   --bg:#ffffff; --surface:#ffffff; --surface2:#f3f1f4; --border:#e4e1e6; --border2:#c3bec8;
@@ -54,6 +58,7 @@
 [data-look=night]{
   --look-ui:'Schibsted Grotesk','LibSans',system-ui,sans-serif; --look-heading:'Schibsted Grotesk',system-ui,sans-serif; --hw:700; --prose:'Source Serif',Georgia,serif;
   --ch-bg:#12241f; --ch-deep:#0b1814; --ch-raise:#1d352e; --ch-line:#2b483e; --ch-text:#dfeae5; --ch-muted:#9ab0a7; --ch-accent:#a8f0d0; --ch-on:#0c2a20;
+  --rail-bg:var(--ch-deep); --rail-raise:var(--ch-raise); --rail-ink:var(--ch-muted); --rail-text:var(--ch-text); --rail-on:var(--ch-accent); --rail-logo:brightness(0) invert(1);
 }
 [data-look=night]:not([data-palette]){
   --bg:#ffffff; --surface:#ffffff; --surface2:#edf2f0; --border:#dde4e1; --border2:#b9c5c0;
@@ -112,8 +117,34 @@ html[data-look=night]:not(.web-phone) body:not(.focus) .view{margin:0 var(--sp-2
   --lk-night-page:#ffffff; --lk-night-side:#12241f; --lk-night-ink:#14211d;
 }
 
+/* ── Sidebar, every look ─────────────────────────────────────
+ * An icon strip for the places outside a project, and Write / Plan / Studio tabs inside a novel.
+ * The iPhone has no strip: its sidebar is a full-screen list with those places in it. */
+html:not(.web-phone) #sidebar:not(.hidden){position:relative;padding-left:54px}
+html:not(.web-phone) #drag-region{position:fixed}
+html:not(.web-phone) #sidebar-rail{position:absolute;inset:0 auto 0 0;width:54px;padding:var(--sp-7) 0 var(--sp-3);display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);background:var(--rail-bg);overflow-y:auto}
+.rail-btn{width:38px;height:38px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--r);background:none;color:var(--rail-ink);cursor:pointer}
+.rail-btn:hover{background:var(--rail-raise);color:var(--rail-text)}
+.rail-btn[aria-current]{background:var(--rail-raise);color:var(--rail-on)}
+.rail-btn .icon{width:18px;height:18px}
+.rail-btn img{width:26px;height:26px;object-fit:contain;filter:var(--rail-logo)}
+.rail-gap{flex:1}
+html:not(.web-phone) :is(#sidebar-footer,#author-sidebar-section,#practice-sidebar-section,#ideas-sidebar-section,#sidebar-header :is(#quill-logo,#theme-btn)){display:none}
+html:not(.web-phone) #sidebar.project-focused #sidebar-header{display:none}
+html:not(.web-phone) #project-workspace-header{padding:var(--sp-6) var(--sp-4) var(--sp-3)}
+#sidebar[data-ws-kind=novel] #workspace-tabs{display:flex;margin-top:var(--sp-3)}
+#workspace-tabs>button{flex:1;padding:0}
+#sidebar[data-ws-kind=novel]:not([data-ws-group=write]) .ws-group[data-ws-group=write],
+#sidebar[data-ws-kind=novel]:not([data-ws-group=plan]) .ws-group[data-ws-group=plan],
+#sidebar[data-ws-kind=novel]:not([data-ws-group=studio]) .ws-group[data-ws-group=studio]{display:none}
+/* The tab already says where you are. */
+#sidebar[data-ws-kind=novel] .ws-group:not(.ws-collections)>.workspace-section-label:first-child{display:none}
+.ws-group{padding-top:var(--sp-2)}
+
 /* ── Commonplace: sidebar ──────────────────────────────────── */
-[data-look=common] #project-workspace-header{padding:var(--sp-2) var(--sp-4) var(--sp-4);background:var(--pj-deep);border-bottom:0}
+[data-look=common] #project-workspace-header{background:var(--pj-deep);border-bottom:0}
+/* The header shows inside a project on the iPhone only. */
+html.web-phone[data-look=common] #project-workspace-header{padding:var(--sp-2) var(--sp-4) var(--sp-4)}
 [data-look=common] #sidebar.project-focused #sidebar-header{background:var(--pj-deep);border-bottom:0;color:var(--pj-white)}
 [data-look=common] #sidebar.project-focused :is(#sidebar-header .icon-btn,#all-projects-btn){color:color-mix(in srgb,var(--pj-white) 93%,var(--pj-deep))}
 [data-look=common] #sidebar.project-focused :is(#sidebar-header .icon-btn,#all-projects-btn):hover{color:var(--pj-white);background:color-mix(in srgb,var(--pj-white) 14%,transparent)}
@@ -123,16 +154,9 @@ html[data-look=night]:not(.web-phone) body:not(.focus) .view{margin:0 var(--sp-2
 [data-look=common] :is(#workspace-project-name,#workspace-project-title:hover #workspace-project-name){display:block;font-size:var(--fs-2xl);line-height:1.25;white-space:normal;text-wrap:balance;color:var(--pj-white)}
 [data-look=common] #workspace-project-kind{display:block;margin-top:var(--sp-1);font-size:var(--fs-sm);font-weight:400;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--pj-white) 93%,var(--pj-deep))}
 [data-look=common] #workspace-project-kind::first-letter{text-transform:uppercase}
-[data-look=common] #sidebar[data-ws-kind=novel] #workspace-tabs{display:flex;margin-top:var(--sp-4);background:color-mix(in srgb,var(--pj-deep) 74%,black)}
-[data-look=common] #workspace-tabs>button{flex:1;padding:0;color:var(--pj-white)}
+[data-look=common] #sidebar[data-ws-kind=novel] #workspace-tabs{margin-top:var(--sp-4);background:color-mix(in srgb,var(--pj-deep) 74%,black)}
+[data-look=common] #workspace-tabs>button{color:var(--pj-white)}
 [data-look=common] #workspace-tabs>button[aria-pressed=true]{background:var(--pj-white);color:var(--pj-deep);font-weight:600}
-[data-look=common] #sidebar[data-ws-kind=novel]:not([data-ws-group=write]) .ws-group[data-ws-group=write],
-[data-look=common] #sidebar[data-ws-kind=novel]:not([data-ws-group=plan]) .ws-group[data-ws-group=plan],
-[data-look=common] #sidebar[data-ws-kind=novel]:not([data-ws-group=studio]) .ws-group[data-ws-group=studio]{display:none}
-/* The tab already says where you are. */
-[data-look=common] #sidebar[data-ws-kind=novel] .ws-group>.workspace-section-label:first-child{display:none}
-[data-look=common] #sidebar .ws-collections>.workspace-section-label:first-child{display:block}
-[data-look=common] .ws-group{padding-top:var(--sp-2)}
 :is([data-look=common],[data-look=night]) :is(.workspace-section-label,.tree-type-header,.sidebar-flush-header){font-size:var(--fs-xs);font-weight:600;letter-spacing:0;text-transform:none}
 :is([data-look=common],[data-look=night]) .sidebar-flush-label{text-transform:none}
 :is([data-look=common],[data-look=night]) :is(.folder-row,.file-title,.workspace-nav-row){font-size:var(--fs-md)}
@@ -140,32 +164,10 @@ html[data-look=night]:not(.web-phone) body:not(.focus) .view{margin:0 var(--sp-2
 [data-look=common] .folder-name{color:var(--text)}
 
 /* ── Night desk: sidebar ───────────────────────────────────── */
-[data-look=night]{--sw:316px}
-html[data-look=night]:not(.web-phone) #sidebar:not(.hidden){position:relative;padding-left:54px}
-html[data-look=night]:not(.web-phone) #drag-region{position:fixed}
-html[data-look=night]:not(.web-phone) #sidebar-rail{position:absolute;inset:0 auto 0 0;width:54px;padding:var(--sp-7) 0 var(--sp-3);display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);background:var(--ch-deep);overflow-y:auto}
-.rail-btn{width:38px;height:38px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--r);background:none;color:var(--ch-muted);cursor:pointer}
-.rail-btn:hover{background:var(--ch-raise);color:var(--ch-text)}
-.rail-btn[aria-current]{background:var(--ch-raise);color:var(--ch-accent)}
-.rail-btn .icon{width:18px;height:18px}
-.rail-btn img{width:26px;height:26px;object-fit:contain;filter:brightness(0) invert(1)}
-.rail-gap{flex:1}
-html[data-look=night]:not(.web-phone) :is(#sidebar-footer,#author-sidebar-section,#sidebar-header :is(#quill-logo,#theme-btn)){display:none}
-html[data-look=night]:not(.web-phone) #sidebar.project-focused #sidebar-header{display:none}
 [data-look=night] #sidebar-header h1{font-weight:var(--hw)}
-html[data-look=night]:not(.web-phone) #project-workspace-header{padding:var(--sp-6) var(--sp-4) var(--sp-3)}
 [data-look=night] #workspace-project-name{font-size:var(--fs-xl)}
 [data-look=night] #workspace-project-title:hover #workspace-project-name{color:var(--ch-accent)}
 [data-look=night] :is(.folder-name,.workspace-nav-row){color:var(--text)}
-@media (min-height:640px){
-  /* The manuscript scrolls; every planning and studio page stays in reach below it. */
-  html[data-look=night]:not(.web-phone) #sidebar.project-focused[data-ws-kind=novel] #tree-wrap{display:flex;flex-direction:column;overflow:hidden;padding:0}
-  html[data-look=night]:not(.web-phone) #sidebar[data-ws-kind=novel] .ws-group[data-ws-group=write]{flex:1;min-height:0;overflow-y:auto}
-  html[data-look=night]:not(.web-phone) #sidebar[data-ws-kind=novel] .ws-group:not([data-ws-group=write],.ws-collections){flex-shrink:0;display:grid;grid-template-columns:1fr 1fr;padding:0 var(--sp-1) var(--sp-1);border-top:1px solid var(--ch-line)}
-  html[data-look=night]:not(.web-phone) .ws-group:not([data-ws-group=write])>.workspace-section-label{grid-column:1/-1;padding-top:var(--sp-2)}
-  html[data-look=night]:not(.web-phone) .ws-collections{flex-shrink:0;max-height:128px;overflow-y:auto;border-top:1px solid var(--ch-line)}
-  html[data-look=night]:not(.web-phone) #sidebar[data-ws-kind=novel] .nav-long{display:none}
-}
 
 /* ── The writing page ──────────────────────────────────────── */
 [data-look=common] #entry-daymark.on{display:flex;align-items:flex-end;gap:var(--sp-3);margin-bottom:var(--sp-3);color:var(--pj-ink)}
@@ -185,72 +187,24 @@ html[data-look=night]:not(.web-phone) #project-workspace-header{padding:var(--sp
 /* ── Dashboard ─────────────────────────────────────────────── */
 :is([data-look=common],[data-look=night]) #dashboard{width:min(100%,960px);max-width:none;padding:var(--sp-6) var(--sp-6) var(--sp-7);gap:var(--sp-6);
   --dash-fs-xs:var(--fs-xs);--dash-fs-sm:var(--fs-sm)}
-:is([data-look=common],[data-look=night]) #dashboard>:is(#dash-last,#dash-projects):not([hidden]){display:block}
-:is([data-look=common],[data-look=night]) #dash-writing{order:1}
-:is([data-look=common],[data-look=night]) #dashboard-glimpse{order:2}
-/* The greeting steps back for the last sentence written. */
-:is([data-look=common],[data-look=night]) #dashboard-greeting{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-3)}
-:is([data-look=common],[data-look=night]) .dash-greeting{font:600 var(--fs-lg)/1.4 var(--ui);margin:0}
-:is([data-look=common],[data-look=night]) .dash-subline{margin:0;font-style:normal}
-:is([data-look=common],[data-look=night]) #dash-name-row{flex-basis:100%}
+:is([data-look=common],[data-look=night]) .dash-subline{font-size:var(--fs-md);font-style:normal}
 :is([data-look=common],[data-look=night]) .dash-backup-health{width:auto;align-self:flex-start;margin-left:calc(-1*var(--sp-2))}
-#dash-last-line{margin:0;font:400 clamp(var(--fs-2xl),3.1vw,var(--fs-4xl))/1.35 var(--prose);color:var(--text);text-wrap:pretty}
-#dash-last-line.empty{color:var(--muted)}
-[data-look=common] #dash-last-line{font-weight:500}
-.dash-last-actions{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-4);color:var(--muted);font-size:var(--fs-md)}
-
-/* The manuscript card becomes one line about the chosen novel; the rest of it is above. */
-:is([data-look=common],[data-look=night]) #dash-manuscript-card{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-4);padding:0;border:0;background:none;margin-top:calc(-1*var(--sp-3))}
-:is([data-look=common],[data-look=night]) #dash-manuscript-card:is([style*="display: none"]){display:none}
-:is([data-look=common],[data-look=night]) :is(.dash-manuscript-word-total,.dash-manuscript-bar,.dash-continue){display:none}
-:is([data-look=common],[data-look=night]) .dash-manuscript-title-row{display:contents}
-:is([data-look=common],[data-look=night]) .dash-manuscript-title{font:600 var(--fs-md) var(--ui)}
-:is([data-look=common],[data-look=night]) .dash-manuscript-details{margin:0;flex:1}
-:is([data-look=common],[data-look=night]) .dash-manuscript-controls{order:3}
+:is([data-look=common],[data-look=night]) .dash-glimpse-text{max-width:68ch}
+:is([data-look=common],[data-look=night]) .dash-manuscript-title{font-size:var(--fs-2xl)}
+[data-look=night] .dash-manuscript-word-total strong{font-variant-numeric:normal}
 
 /* Stats and the last two weeks. */
 :is([data-look=common],[data-look=night]) .dash-stat b{font:var(--hw) var(--fs-2xl)/1.25 var(--heading)}
 :is([data-look=common],[data-look=night]) #dash-fortnight:not([hidden]){display:grid;grid-template-columns:repeat(14,1fr);gap:var(--sp-1);margin-top:var(--sp-5)}
 .fn-day{display:flex;flex-direction:column;gap:var(--sp-1);text-align:center}
 .fn-track{height:88px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--border2)}
-.fn-track i{width:100%;max-width:34px;background:var(--accent);border-radius:var(--r-sm) var(--r-sm) 0 0;flex-shrink:0;max-height:calc(100% - 18px)}
+.fn-track i{width:100%;max-width:34px;background:var(--accent);border-radius:var(--r-sm) var(--r-sm) 0 0;flex-shrink:0}
 .fn-day:hover .fn-track i{opacity:.75}
 .fn-track b{font:500 var(--fs-xs)/18px var(--ui);color:var(--text)}
 .fn-day small{font-size:var(--fs-xs);color:var(--muted)}
 .fn-day.today small{color:var(--text);font-weight:600}
 :is([data-look=common],[data-look=night]) #dash-heat-toggle{display:block;align-self:flex-start}
 :is([data-look=common],[data-look=night]) #dash-writing:not(.heat-open) #dash-heatmap{display:none}
-
-/* Projects: a shelf of covers. */
-.dash-project{border:0;background:none;padding:0;color:var(--text);font-family:var(--ui);text-align:left;cursor:pointer}
-.dash-project-bar i{display:block;height:100%;background:var(--pj-ink)}
-.dash-project-amount{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
-[data-look=common] .dash-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-5)}
-[data-look=common] .dash-cover{display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:3/4;padding:var(--sp-4) var(--sp-3) var(--sp-3) var(--sp-5);border-radius:var(--r-sm) var(--r) var(--r) var(--r-sm);
-  background-color:var(--pj-deep);color:var(--pj-white);box-shadow:var(--spine);transition:transform var(--ease)}
-[data-look=common] .dash-project:hover .dash-cover{transform:translateY(-3px)}
-[data-look=common] .dash-cover b{font:var(--hw) var(--fs-xl)/1.2 var(--heading);text-wrap:balance;overflow-wrap:anywhere}
-[data-look=common] .dash-cover small{font-size:var(--fs-sm)}
-[data-look=common] .dash-project.journal .dash-cover{background-color:var(--pj-tint2);color:var(--pj-ink);border-left:10px solid var(--pj-deep);padding-left:var(--sp-3);box-shadow:none}
-[data-look=common] .dash-project.inactive .dash-cover{background-color:color-mix(in srgb,var(--pj-deep) 72%,black)}
-[data-look=common] .dash-project-bar{display:block;height:3px;margin:var(--sp-2) 0 var(--sp-1);background:var(--surface2);border-radius:var(--r-pill);overflow:hidden}
-@media (prefers-reduced-motion:reduce){[data-look=common] .dash-project:hover .dash-cover{transform:none}}
-
-/* Projects: rows. */
-[data-look=night] .dash-shelf{display:flex;flex-direction:column}
-[data-look=night] .dash-project{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,220px) 190px;align-items:center;gap:var(--sp-5);padding:var(--sp-3) var(--sp-2);margin:0 calc(-1*var(--sp-2));border-top:1px solid var(--border)}
-[data-look=night] .dash-project:hover{background:var(--surface2)}
-[data-look=night] .dash-cover{display:flex;align-items:baseline;gap:var(--sp-3);min-width:0}
-[data-look=night] .dash-cover b{font:var(--hw) var(--fs-xl)/1.3 var(--heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-look=night] .dash-cover small{color:var(--muted);font-size:var(--fs-sm)}
-[data-look=night] .dash-project-bar{height:4px;border-radius:var(--r-pill);background:var(--surface2);overflow:hidden}
-[data-look=night] .dash-project:is(.journal) .dash-project-bar{background:none}
-[data-look=night] .dash-project-bar i{background:var(--accent)}
-[data-look=night] .dash-project-amount{text-align:right;font-variant-numeric:normal}
-@media (max-width:760px){
-  [data-look=night] .dash-project{grid-template-columns:minmax(0,1fr) auto}
-  [data-look=night] .dash-project-bar{display:none}
-}
 
 /* ── Journal home: entries first, calendar and prompt beside them ── */
 :is([data-look=common],[data-look=night]) #landing-inner:has(.journal-home){max-width:1060px}

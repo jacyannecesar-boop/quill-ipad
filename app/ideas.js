@@ -9,6 +9,7 @@ const Ideas = (() => {
   let _initialized  = false
   let _chatMode     = 'develop' // 'develop' | 'explore'
   let _ideaCtx      = null      // shared context drawer handle
+  let _unsaved      = false     // the open idea has edits waiting on a debounce
 
   // ── init ────────────────────────────────────────────────────
   async function init() {
@@ -17,6 +18,8 @@ const Ideas = (() => {
     _initialized = true
 
 
+    document.getElementById('idea-new-btn').addEventListener('click', createNewIdea)
+    document.getElementById('idea-back-btn').addEventListener('click', showList)
     document.getElementById('idea-mode-develop').addEventListener('click', () => setMode('develop'))
     document.getElementById('idea-mode-explore').addEventListener('click', () => setMode('explore'))
 
@@ -66,7 +69,8 @@ const Ideas = (() => {
     initPictureInput()
 
     // scratchpad autosave
-    document.getElementById('idea-scratchpad').addEventListener('input', debounce(saveCurrent, 800))
+    const saveNotesSoon = debounce(saveIfUnsaved, 800)
+    document.getElementById('idea-scratchpad').addEventListener('input', () => { _unsaved = true; saveNotesSoon() })
 
     updateModelIndicator()
     document.addEventListener('quill-models-changed', updateModelIndicator)
@@ -112,8 +116,65 @@ const Ideas = (() => {
     if (dot) dot.dataset.status = status || 'hot'
   }
 
+  // Both lists of ideas: the cards on this page and the iPhone's rows.
   function refreshSidebar() {
+    renderCards()
     if (typeof Tree !== 'undefined') Tree.refreshIdeaSidebar()
+  }
+
+  function isListShowing() {
+    return document.getElementById('view-ideas').classList.contains('no-idea')
+  }
+
+  /** The page of all ideas, in place of the one that was open. */
+  function showList() {
+    saveIfUnsaved()
+    document.getElementById('view-ideas').classList.add('no-idea')
+    renderCards()
+  }
+
+  function renderCards() {
+    const page = document.getElementById('idea-cards')
+    if (!page || !isListShowing()) return
+    page.innerHTML = ''
+    if (!_ideas.length) {
+      page.innerHTML = '<p class="hint">No ideas yet. Start one with New idea: a feeling, a scene, a “what if” is enough.</p>'
+      return
+    }
+    for (const [status, meta] of Object.entries(Tree.IDEA_STATUS)) {
+      const ideas = _ideas.filter(idea => (Tree.IDEA_STATUS[idea.status] ? idea.status : 'hot') === status)
+      const group = document.createElement('section')
+      group.className = 'section idea-card-group'
+      group.dataset.status = status
+      group.innerHTML = `<div class="section-label">${meta.label}<span class="section-actions hint">${ideas.length}</span></div>
+        <div class="card-grid">${ideas.length ? '' : '<p class="hint idea-card-empty">Drop an idea here</p>'}</div>`
+      Tree.wireIdeaGroup(group, status)
+      ideas.forEach(idea => group.lastElementChild.appendChild(ideaCard(idea, meta)))
+      page.appendChild(group)
+    }
+  }
+
+  function ideaCard(idea, meta) {
+    const card = document.createElement('div')
+    card.className = 'card idea-card'
+    card.dataset.id = idea.id
+    card.tabIndex = 0
+    card.setAttribute('role', 'button')
+    const title = idea.title || 'Untitled idea'
+    // A space for each break, so lines and paragraphs don't run together.
+    const notes = stripHtml(sanitizeRichHtml(idea.scratchpad).replace(/<(br|\/p|\/div|\/li)/gi, ' <$1')).replace(/\s+/g, ' ').trim()
+    const fragments = (idea.fragments || []).length
+    const about = [fragments ? `${fragments} fragment${fragments === 1 ? '' : 's'}` : '', ...(idea.tags || [])].filter(Boolean).join(' · ')
+    card.innerHTML = `
+      <div class="idea-card-head">
+        <span class="idea-card-dot" data-idea-dot title="Change status" style="--dot:${meta.color}"></span>
+        <span class="card-title" data-idea-name>${esc(title)}</span>
+        <button class="btn ghost icon sm" type="button" data-action="menu" title="Rename, duplicate, delete…" aria-label="Actions for ${esc(title)}">⋯</button>
+      </div>
+      ${notes ? `<div class="card-text">${esc(notes.slice(0, 220))}</div>` : ''}
+      ${about ? `<div class="card-meta">${esc(about)}</div>` : ''}`
+    Tree.wireIdeaItem(card, idea)
+    return card
   }
 
   function setMode(mode) {
@@ -144,6 +205,7 @@ const Ideas = (() => {
   async function openIdea(id) {
     const idea = _ideas.find(i => i.id === id)
     if (!idea) return
+    saveIfUnsaved()
     _currentIdea  = idea
     _convoHistory = idea.conversation || []
     // mark active in sidebar
@@ -165,6 +227,7 @@ const Ideas = (() => {
       conversation: [],
       created:     new Date().toISOString(),
     }
+    saveIfUnsaved()
     _ideas.unshift(idea)
     _currentIdea  = idea
     _convoHistory = []
@@ -201,6 +264,7 @@ const Ideas = (() => {
     const result = await window.quill.saveIdea(idea)
     if (!result?.ok) throw new Error(result?.error || 'Could not create the idea.')
     _ideas = _ideas.filter(existing => existing.id !== idea.id)
+    saveIfUnsaved()
     _ideas.unshift(idea)
     _currentIdea = idea
     _convoHistory = []
@@ -212,8 +276,6 @@ const Ideas = (() => {
   }
 
   function populateIdeaView(idea) {
-    const emptyEl = document.getElementById('idea-empty-state')
-    if (emptyEl) emptyEl.style.display = 'none'
     document.getElementById('view-ideas')?.classList.remove('no-idea')
     document.getElementById('idea-title-input').value = idea.title || ''
     showStatus(idea.status)
@@ -225,12 +287,8 @@ const Ideas = (() => {
     hideFragmentInput()
     hideHatchModal()
     // wire title rename
-    document.getElementById('idea-title-input').oninput = debounce(() => {
-      if (!_currentIdea) return
-      _currentIdea.title = document.getElementById('idea-title-input').value.trim() || 'Untitled idea'
-      saveCurrent()
-      renderIdeaList()
-    }, 500)
+    const saveTitleSoon = debounce(() => { saveIfUnsaved(); renderIdeaList() }, 500)
+    document.getElementById('idea-title-input').oninput = () => { _unsaved = true; saveTitleSoon() }
     // show welcome prompt if no conversation yet
     if (!idea.conversation?.length) {
       renderIdeaWelcome()
@@ -238,8 +296,16 @@ const Ideas = (() => {
   }
 
   // ── scratchpad / tags ────────────────────────────────────────
+  /** Save edits still waiting on a debounce. Called before the page shows anything else, so the
+   *  last second of typing goes to the idea it was typed into. */
+  function saveIfUnsaved() {
+    if (_unsaved) saveCurrent()
+  }
+
   function saveCurrent() {
     if (!_currentIdea) return
+    _unsaved = false
+    _currentIdea.title = document.getElementById('idea-title-input').value.trim() || 'Untitled idea'
     const sp = document.getElementById('idea-scratchpad')
     _currentIdea.scratchpad = sp ? sp.innerHTML : ''
     window.quill.saveIdea(_currentIdea)
@@ -445,7 +511,7 @@ const Ideas = (() => {
     })
     // Paste a picture anywhere on the page except inside the notes or a text field.
     document.addEventListener('paste', e => {
-      if (!document.getElementById('view-ideas')?.classList.contains('active') || !_currentIdea) return
+      if (!document.getElementById('view-ideas')?.classList.contains('active') || isListShowing() || !_currentIdea) return
       if (e.target.closest?.('#idea-scratchpad, input, textarea, #idea-ai-drawer')) return
       const file = [...(e.clipboardData?.items || [])].find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile()
       if (!file) return
@@ -1186,16 +1252,14 @@ Build on what's here. If it's sparse, give them something to react to. If it's r
     if (_currentIdea?.id === id) {
       _currentIdea  = null
       _convoHistory = []
+      _unsaved = false
       document.getElementById('idea-title-input').value = ''
       const sp = document.getElementById('idea-scratchpad')
       if (sp) sp.innerHTML = ''
       renderFragments([])
       renderTags([])
       document.getElementById('idea-messages').innerHTML = ''
-      const emptyEl = document.getElementById('idea-empty-state')
-      if (emptyEl) emptyEl.style.display = ''
-      document.getElementById('view-ideas')?.classList.add('no-idea')
-      if (_ideas.length) openIdea(_ideas[0].id)
+      document.getElementById('view-ideas').classList.add('no-idea')
     }
     refreshSidebar()
   }
@@ -1229,7 +1293,7 @@ Build on what's here. If it's sparse, give them something to react to. If it's r
   }
 
   return {
-    init, loadIdeas, openIdea, openNewIdea: createNewIdea, renderIdeaList,
+    init, loadIdeas, showList, openIdea, openNewIdea: createNewIdea, renderIdeaList,
     createFromInbox, setIdeaStatus, getCurrentIdeaId, updateIdeaTitle, duplicateIdea, deleteIdeaById,
   }
 

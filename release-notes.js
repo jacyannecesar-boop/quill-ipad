@@ -13,10 +13,23 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-22', title: 'Reach every chapter, crop your art, moods from AI', items: [
+      'On the Board, each act has a scroll bar you can drag to reach all its chapters. It stays at the bottom of the screen while you’re in that act.',
+      'Crop concept art: open an image and press Crop image. The original is kept, so you can change the crop or go back to the whole image.',
+      'Draft synopses with AI now suggests a mood for each scene too, and it colours the scene’s card on the Board. Change it before you save. A mood you already set is kept.',
+    ] },
+    { date: '2026-12-22', title: 'One sidebar for every look', items: [
+      'Every look now has the strip of icons down the left: Home, Search, Ideas, Style Lab and Author HQ at the top; light or dark, Recovery, Trash and Settings at the bottom. The rest of the sidebar is just your projects.',
+      'Inside a novel, Write, Plan and Studio are tabs in every look.',
+      'Ideas has its own page: a card for each idea, grouped Hot, Developing and Shelved. Drag a card to another group, or press ⋯ to rename, duplicate or delete it.',
+      'Recent reps, Saved lines and Saved passages are buttons at the top of Style Lab.',
+      'In Commonplace and Night desk the dashboard has its big greeting back, then the card for the one novel you’re on, with a line from your draft below it. The dots on the card switch novels.',
+      'The two-week chart now draws every day in proportion. Strong days used to look as tall as your best.',
+    ] },
     { date: '2026-12-22', title: 'Three looks for Quill', items: [
-      'Choose how Quill looks in Settings → Appearance. Commonplace gives every project its own colour and shows novels as book covers. Night desk puts dark green tools around a bright page. Classic is the look you know. ⌘⇧L moves to the next one, and the moon button still switches light and dark.',
+      'Choose how Quill looks in Settings → Appearance. Commonplace gives every project its own colour and runs it through the sidebar and pages. Night desk puts dark green tools around a bright page. Classic is the look you know. ⌘⇧L moves to the next one, and the moon button still switches light and dark.',
       'Scenes in Commonplace open with a large first letter in the project’s colour. It’s only decoration, so your text, copies and exports are unchanged. Turn it off in Settings → Appearance; each device has its own setting.',
-      'In Commonplace and Night desk the dashboard opens with the last sentence you wrote, then all your projects and your last two weeks. The six-month map is one click below.',
+      'In Commonplace and Night desk the dashboard shows your last two weeks as bars. The six-month map is one click below.',
       'The journal page lists your latest entries, with the day, the mood and how each one begins.',
       'Mood is now one button that opens the choices. Tab from a title goes straight to the page, and Shift+Tab goes back through tags and mood.',
       'Wider Board columns, one matching set of icons, and titles no longer cut off the tails of letters like y and g.',

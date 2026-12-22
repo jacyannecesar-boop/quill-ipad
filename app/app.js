@@ -3847,84 +3847,14 @@ ${fileContext}`
         <span class="fn-track">${index === peak && max ? `<b>${max.toLocaleString()}</b>` : ''}<i data-height="${max ? Math.max(day.words ? 4 : 0, Math.round(day.words / max * 100)) : 0}"></i></span>
         <small>${date.toLocaleDateString('en-US', { weekday:'narrow' })}</small></span>`
     }).join('')
-    el.querySelectorAll('i').forEach(bar => { bar.style.height = bar.dataset.height + '%' })
+    // The best day leaves room above it for its label; every other bar is in proportion to that.
+    el.querySelectorAll('i').forEach(bar => { bar.style.height = `calc((100% - 18px) * ${bar.dataset.height / 100})` })
     const heat = document.getElementById('dash-writing'), toggle = document.getElementById('dash-heat-toggle')
     toggle.onclick = () => {
       const open = heat.classList.toggle('heat-open')
       toggle.setAttribute('aria-expanded', String(open))
       toggle.textContent = open ? 'Hide the last six months' : 'Show the last six months'
     }
-  }
-
-  // The end of the page last worked on, in the writer's own words.
-  function lastSentence(markdown) {
-    const plain = String(markdown || '').replace(/<[^>]+>/g, ' ').split('\n')
-      .map(line => line.replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/, '').replace(/[*_~`]+/g, '').trim())
-      .filter(line => /[\p{L}\p{N}]/u.test(line))
-    const last = plain[plain.length - 1] || ''
-    const sentences = last.match(/[^.!?…]+[.!?…]*["”’')\]]*\s*/g) || []
-    let text = ''
-    // A very short closing sentence ("Nobody came.") reads better with the one before it.
-    while (sentences.length && text.length < 40) text = sentences.pop() + text
-    text = text.trim()
-    return text.length > 220 ? '…' + text.slice(-220).replace(/^\S*\s/, '') : text
-  }
-
-  async function renderLastLine(stats) {
-    const section = document.getElementById('dash-last')
-    const edited = (stats?.projectProgress || []).map(project => project.lastEdited).filter(Boolean)
-      .sort((a, b) => b.mtimeMs - a.mtimeMs)[0]
-    const saved = localStorage.getItem('quill_last')
-    let target = null, file = null
-    for (const path of [saved, edited?.path]) {
-      if (!path || path.startsWith('Style Lab/')) continue
-      file = await window.quill.getFile(path).catch(() => null)
-      if (file) { target = path; break }
-    }
-    section.hidden = !file
-    if (!file) return
-    const line = lastSentence(file.body)
-    const title = file.meta?.title || target.split('/').pop().replace(/\.md$/, '')
-    const quote = document.getElementById('dash-last-line')
-    quote.textContent = line || `${title} is waiting for its first line.`
-    quote.classList.toggle('empty', !line)
-    document.getElementById('dash-last-where').textContent = `${title}, in ${target.split('/')[0]}`
-    document.getElementById('dash-last-btn').onclick = () => { Tree.expandToFile(target); openFile(target) }
-  }
-
-  // Every novel and journal. Clicking one opens it.
-  async function renderDashProjects(stats) {
-    const section = document.getElementById('dash-projects')
-    const tree = await window.quill.getTree().catch(() => null)
-    const count = node => (node.files || []).length + (node.children || []).reduce((sum, child) => sum + count(child), 0)
-    const projects = (tree?.children || []).filter(child => child.folder_type === 'novel' || child.folder_type === 'journal')
-    const progress = path => (stats?.projectProgress || []).find(item => item.path === path)
-    // Most recently written first; paused novels and then journals after.
-    const rank = child => child.folder_type === 'journal' ? 1 : child.project_status === 'inactive' ? 2 : 0
-    projects.sort((a, b) => rank(a) - rank(b) || (progress(b.path)?.lastEdited?.mtimeMs || 0) - (progress(a.path)?.lastEdited?.mtimeMs || 0))
-    section.hidden = !projects.length
-    section.innerHTML = `
-      <div class="section-label"><span>Projects</span><span class="section-actions"><button type="button" class="dash-text-btn" data-new-project>New project</button></span></div>
-      <div class="dash-shelf">${projects.map(child => {
-        const item = progress(child.path)
-        const words = Number(item?.totalWords) || 0, goal = Number(item?.goal) || 0
-        const pct = goal ? Math.min(100, Math.round(words / goal * 100)) : 0
-        const entries = count(child)
-        const amount = child.folder_type === 'journal' ? `${entries.toLocaleString()} ${entries === 1 ? 'entry' : 'entries'}`
-          : goal ? `${words.toLocaleString()} of ${goal.toLocaleString()} words` : `${words.toLocaleString()} words`
-        return `<button type="button" class="dash-project ${child.folder_type}${child.project_status === 'inactive' ? ' inactive' : ''}" data-project="${esc(child.path)}">
-          <span class="dash-cover"><b>${esc(item?.title || child.name)}</b><small>${child.folder_type === 'journal' ? 'Journal' : child.project_status === 'inactive' ? 'Paused' : 'Novel'}</small></span>
-          <span class="dash-project-bar">${goal ? `<i data-width="${pct}"></i>` : ''}</span>
-          <span class="dash-project-amount">${amount}</span></button>`
-      }).join('')}</div>`
-    section.querySelectorAll('[data-width]').forEach(bar => { bar.style.width = bar.dataset.width + '%' })
-    section.querySelector('[data-new-project]').onclick = () => Tree.showProjectModal()
-    section.querySelectorAll('.dash-project').forEach(button => {
-      const child = projects.find(item => item.path === button.dataset.project)
-      Settings.tint(button, QuillLooks.projectColor({ ...child, project_color: progress(child.path)?.color || child.project_color }))
-      button.onclick = () => child.folder_type === 'novel'
-        ? openNovelWorkspace(child.path, 'overview') : openFolder(child.path, child.folder_type)
-    })
   }
 
   // Scratch pages and ideas that mention this novel. Shown for orientation only; they never
@@ -3945,7 +3875,7 @@ ${fileContext}`
       Tree.expandToFile(target)
       openFile(target)
     })
-    el.querySelector('[data-loose-idea]')?.addEventListener('click', event => Ideas.openIdea(event.currentTarget.dataset.looseIdea))
+    el.querySelector('[data-loose-idea]')?.addEventListener('click', event => { const id = event.currentTarget.dataset.looseIdea; showView('ideas'); Ideas.openIdea(id) })
   }
 
   // Continue row inside the manuscript card: the last-opened scene when it belongs to this
@@ -4050,8 +3980,7 @@ ${fileContext}`
       await window.quill.saveFolderMeta({ rel:project.path, data:{ project_color:event.target.value } })
       project.color = event.target.value
       Tree.refresh()
-      renderDashProjects(stats)
-      await selectDashboardProject(stats, project.path)
+        await selectDashboardProject(stats, project.path)
     }
   }
 
@@ -4359,8 +4288,6 @@ ${fileContext}`
     }
 
     if (stats) { renderWritingSection(stats); renderFortnight(stats) }
-    renderLastLine(stats)
-    renderDashProjects(stats)
     // A damaged stats file is left untouched rather than reset, so say why the numbers are empty.
     const statsError = document.getElementById('dash-stats-error')
     if (statsError) {
