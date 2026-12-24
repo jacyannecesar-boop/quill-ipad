@@ -341,6 +341,7 @@ const App = (() => {
     await Board.flushPending?.()
     await Scraps.flushPending?.()
     await AuthorHQ.flushPending?.()
+    await Ideas.flushPending?.()
     if (typeof FreeWrite !== 'undefined') await FreeWrite.flush?.()
     if (typeof StyleStudy !== 'undefined') await StyleStudy.flushPending?.()
     await flushOutline()

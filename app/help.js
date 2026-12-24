@@ -27,7 +27,9 @@ window.QuillHelp = (() => {
       ['Scene notes', 'Free notes about one scene, in the Inspector.'],
       ['Synopsis', 'One paragraph on what happens in a scene. The same text shows on the Board and in the Outliner.'],
       ['Scraps', 'Loose lines and ideas for this novel. Drag one into a scene, or press Insert.'],
-      ['Ideas', 'Ideas for books you haven’t started yet, as cards you can sort into Hot, Developing and Shelved. The lightbulb in the strip at the left opens them; on iPhone they’re in the list.'],
+      ['Ideas', 'Books you haven’t started yet, and loose bits that might belong to one. Type a line, a name or a what if and press Enter to catch it, then drag it onto a book. The lightbulb in the strip at the left opens Ideas; on iPhone they’re in the list.'],
+      ['An idea’s Board', 'A column for each part of the story: People, Relationship, Conflict, World, Scenes & lines and Ending, with Mood across the top and your notes below. Drag cards between them, or press ⋯ on a card. Select words in the notes to file a copy.'],
+      ['Start this novel', 'Turns an idea into a novel. You tick what comes along; AI suggestions are optional. The idea stays in Ideas, linked to the novel.'],
     ]],
     ['Planning', [
       ['Board', 'Scene cards for the whole novel, one column per chapter. Drag cards to reorder or move scenes, and drag the bar under an act to reach its other chapters.'],

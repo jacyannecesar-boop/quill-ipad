@@ -105,9 +105,17 @@ html.web-phone .web-sheet-buttons{flex-direction:column-reverse}
 html.web-phone .web-sheet-buttons .btn{width:100%;min-height:44px}
 html.web-phone .btn{min-height:40px}
 
-/* ── Ideas: the name gets the full width, its buttons a row of their own ─ */
-html.web-phone .idea-head{flex-wrap:wrap;row-gap:var(--sp-2)}
-html.web-phone .idea-title-input{flex:1 0 100%;min-width:0}
+/* ── Ideas: the catch box and cards at fingertip size ─ */
+html.web-phone #view-ideas :is(input:not([type=checkbox],#idea-start-name),select,.idea-text,.idea-name,.idea-scratchpad){font-size:16px}
+html.web-phone .idea-tag-input{width:124px;min-height:40px}
+html.web-phone .idea-tag-remove{min-width:36px;min-height:36px}
+html.web-phone #view-ideas :is(.chip,.idea-lanes button,.idea-add,.idea-catch select,.idea-filters select){min-height:40px}
+html.web-phone #view-ideas .btn.icon{min-width:44px;min-height:44px}
+html.web-phone #view-ideas :is(.idea-book h3 button,.idea-fold-title){min-height:40px}
+html.web-phone .idea-menu .idea-ctx-item{min-height:44px;font-size:16px}
+html.web-phone #idea-file-pill button{height:40px}
+html.web-phone .idea-sidebar-item,html.web-phone .idea-group-header{min-height:44px;font-size:16px}
+html.web-phone .idea-sidebar-action-btn{min-width:44px;min-height:40px;font-size:18px}
 
 /* Author HQ on the phone: Goals only, to look at. Pen names, the shelf and the numbers are
    edited on the iPad and the Mac. */

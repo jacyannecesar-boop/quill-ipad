@@ -75,7 +75,7 @@
     <div class="sidebar-flush-header">
       <span class="sidebar-section-caret" id="ideas-section-caret">▸</span>
       <span class="sidebar-flush-label">Ideas</span>
-      <button class="icon-btn sidebar-flush-btn" id="idea-new-btn-sidebar" title="New idea">
+      <button class="icon-btn sidebar-flush-btn" id="idea-new-btn-sidebar" title="New book idea" aria-label="New book idea">
         <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
     </div>
@@ -841,77 +841,60 @@
     <!-- ── IDEA WORKSHOP ──────────────────────────────────────── -->
     <div id="view-ideas" class="view no-idea">
 
-      <!-- LIST: every idea as a card, while .no-idea is on the view -->
+      <!-- HOME: the catch box, loose bits and book ideas, while .no-idea is on the view -->
       <div id="idea-list-page">
-        <div class="page-col">
-          <div class="page-head idea-list-head">
-            <div>
-              <div class="page-title">Ideas</div>
-              <div class="page-sub">Books you haven’t started yet. Drag a card to another group when it warms up or cools off.</div>
-            </div>
-            <button class="btn primary" type="button" id="idea-new-btn">New idea</button>
+        <div class="page-col wide">
+          <div class="idea-home-head">
+            <h1 class="page-title">Ideas</h1>
+            <input class="field" id="idea-search" type="search" placeholder="Search ideas" aria-label="Search ideas">
           </div>
-          <div id="idea-cards"></div>
+          <form class="idea-catch" id="idea-catch">
+            <input id="idea-catch-input" autocomplete="off" placeholder="Catch a line, a name, a what if…" aria-label="Catch an idea" enterkeyhint="done">
+            <select id="idea-catch-kind" aria-label="What it is"></select>
+            <button class="btn icon" type="button" id="idea-catch-picture" title="Add a picture" aria-label="Add a picture"><span data-icon="image"></span></button>
+            <button class="btn primary">Catch</button>
+          </form>
+          <div class="idea-filters">
+            <div class="idea-tag-filter" id="idea-tag-filter"></div>
+            <label>Sort <select id="idea-sort"><option value="recent">Recent</option><option value="far">Furthest along</option><option value="title">Title</option></select></label>
+          </div>
+          <div class="seg idea-lanes" id="idea-lanes" role="group" aria-label="Show">
+            <button type="button" data-lane="books" aria-pressed="true">Book ideas</button>
+            <button type="button" data-lane="bits" aria-pressed="false" id="idea-bits-tab">Loose bits</button>
+          </div>
+          <div class="idea-home" id="idea-home-lanes" data-lane="books">
+            <section class="idea-lane" data-for="bits" aria-labelledby="idea-bits-title">
+              <header><h2 id="idea-bits-title">Loose bits</h2><span class="hint" id="idea-bits-count"></span></header>
+              <div class="idea-tray" id="idea-bits"></div>
+            </section>
+            <section class="idea-lane" data-for="books" id="idea-books-lane" aria-labelledby="idea-books-title">
+              <header><h2 id="idea-books-title">Book ideas</h2><span class="hint" id="idea-books-count"></span><button class="btn" type="button" id="idea-new-btn">New book idea</button></header>
+              <div class="idea-books" id="idea-cards"></div>
+              <div id="idea-folds"></div>
+            </section>
+          </div>
         </div>
       </div>
 
-      <!-- PAGE: the idea itself — title, notes, fragments -->
+      <!-- BOARD: one idea. ideas.js draws everything in #idea-board. -->
       <div id="idea-page">
         <div id="idea-page-inner">
-          <button class="btn ghost sm" type="button" id="idea-back-btn">‹ All ideas</button>
-          <div class="idea-head">
-            <input id="idea-title-input" class="idea-title-input" placeholder="Name this idea…" spellcheck="false">
-            <div class="idea-header-actions">
-              <button class="btn sm" id="idea-ai-toggle" aria-pressed="false">✦ Ask AI</button>
-              <button class="btn sm" id="idea-hatch-btn">🥚 Hatch novel</button>
-              <button class="icon-btn idea-icon-sm" id="idea-delete-btn" title="Delete idea" aria-label="Delete idea">
-                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-              </button>
-            </div>
+          <div class="idea-bar">
+            <button class="btn ghost" type="button" id="idea-back-btn"><span data-icon="chevron-left"></span>All ideas</button>
+            <span class="idea-bar-gap"></span>
+            <button class="btn" type="button" id="idea-ai-toggle" aria-pressed="false">Ask AI</button>
+            <button class="btn primary" type="button" id="idea-start-btn">Start this novel</button>
+            <button class="btn ghost icon" type="button" id="idea-more-btn" title="More" aria-label="More">⋯</button>
           </div>
-          <div class="idea-meta-row">
-            <label class="chip idea-status-chip" title="Status">
-              <span class="idea-status-dot" id="idea-status-dot"></span>
-              <select id="idea-status" aria-label="Status">
-                <option value="hot">Hot</option>
-                <option value="developing">Developing</option>
-                <option value="shelved">Shelved</option>
-              </select>
-            </label>
-            <div id="idea-tags-wrap" class="idea-tags-wrap"></div>
-          </div>
-
-          <div id="idea-scratchpad" class="idea-scratchpad" contenteditable="true" spellcheck="true"
-            data-placeholder="Dump everything here. A feeling, a scene, a question, a 'what if.' No pressure, no structure.&#10;&#10;This is just for you."></div>
-
-          <section class="section idea-fragments-section">
-            <div class="section-label">Fragments<span class="section-actions"><button class="btn sm" id="idea-add-fragment-btn">+ Fragment</button></span></div>
-            <!-- fragment add form (hidden by default) -->
-            <div id="idea-fragment-form" style="display:none">
-              <select id="idea-fragment-type" class="bs-input idea-frag-type-sel">
-                <option value="vibe">Vibe</option>
-                <option value="scene">Scene fragment</option>
-                <option value="image">Image / aesthetic</option>
-                <option value="tone ref">Tone ref</option>
-                <option value="character">Character note</option>
-                <option value="dialogue">Dialogue</option>
-                <option value="location">Location</option>
-                <option value="conflict">Conflict</option>
-                <option value="symbol">Symbol / motif</option>
-                <option value="worldbuilding">Worldbuilding</option>
-                <option value="theme">Theme</option>
-                <option value="note">Note</option>
-              </select>
-              <textarea id="idea-fragment-body" class="bs-input idea-frag-ta"
-                placeholder="Write the fragment…" rows="3"></textarea>
-              <div class="idea-frag-form-btns">
-                <button class="btn primary" id="idea-fragment-save">Save</button>
-                <button class="btn" id="idea-fragment-pick" hidden>Choose picture…</button>
-                <button class="btn sm" id="idea-fragment-cancel">Cancel</button>
-              </div>
-            </div>
-
-            <div id="idea-fragments-grid" class="idea-fragments-grid"></div>
+          <div class="idea-novel-link" id="idea-novel-link" hidden></div>
+          <textarea id="idea-title-input" class="idea-title-input" rows="1" placeholder="Name this idea" aria-label="Title" spellcheck="false"></textarea>
+          <div id="idea-tags-wrap" class="idea-tags-wrap"></div>
+          <textarea id="idea-premise" class="idea-premise" rows="1" placeholder="The story in a sentence or two. It can be wrong for now." aria-label="Premise"></textarea>
+          <div id="idea-board"></div>
+          <section class="idea-notes">
+            <h2>Notes</h2>
+            <div id="idea-scratchpad" class="idea-scratchpad" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Notes"
+              data-placeholder="Write anything here. Later, select a sentence to file a copy of it under People, World and so on."></div>
           </section>
         </div>
       </div>
@@ -963,49 +946,37 @@
         <button type="button" class="ai-model-link idea-model-foot" data-open-settings="ai" title="Change the model in Settings → AI">Model: <span id="idea-model-name" class="idea-model-name"></span></button>
       </aside>
 
-      <!-- HATCH MODAL — panes: configure → loading → preview -->
-      <div id="idea-hatch-modal" style="display:none">
-        <div class="idea-hatch-backdrop" id="idea-hatch-backdrop"></div>
-        <div class="idea-hatch-dialog">
+      <dialog class="idea-dialog" id="idea-cover-dialog" aria-labelledby="idea-cover-title">
+        <h2 id="idea-cover-title">Change cover</h2>
+        <div class="btn-row">
+          <button class="btn" type="button" data-cover="own">Choose a picture…</button>
+          <button class="btn" type="button" data-cover="auto">Use my first Mood picture</button>
+          <button class="btn" type="button" data-cover="none">No cover</button>
+        </div>
+        <div id="idea-cover-list"></div>
+        <footer><button class="btn" type="button" data-close>Cancel</button></footer>
+      </dialog>
 
-          <!-- PANE 1: name + section toggles -->
-          <div id="idea-hatch-pane-name">
-            <h3 class="idea-hatch-title">🥚 Hatch this novel</h3>
-            <p class="idea-hatch-hint">The AI will read your entire idea and generate a structured preview. Choose what to include below.</p>
-            <label class="idea-hatch-label">Project name <span class="idea-hatch-req">*</span></label>
-            <input id="idea-hatch-name" class="bs-input" placeholder="My Vampire Romance" style="margin-bottom:14px">
-            <label class="idea-hatch-label">Generate these sections</label>
-            <div class="hatch-toggles" id="hatch-toggles">
-              <button class="chip hatch-toggle-pill active" data-section="novel">Novel fields</button>
-              <button class="chip hatch-toggle-pill active" data-section="beats">Story beats</button>
-              <button class="chip hatch-toggle-pill active" data-section="characters">Characters</button>
-              <button class="chip hatch-toggle-pill active" data-section="worldbible">World Bible</button>
-            </div>
-            <div id="idea-hatch-error" class="idea-hatch-error" style="margin-top:8px"></div>
-            <div class="idea-hatch-btns" style="margin-top:14px">
-              <button class="btn primary" id="idea-hatch-next">Generate preview →</button>
-              <button class="btn sm" id="idea-hatch-cancel">Cancel</button>
-            </div>
-          </div>
-
-          <!-- PANE 2: loading -->
-          <div id="idea-hatch-pane-loading" style="display:none">
-            <div class="idea-hatch-loading">
-              <div class="idea-hatch-spinner"></div>
-              <div id="idea-hatch-loading-msg" class="idea-hatch-loading-msg">Reading your idea…</div>
-            </div>
-          </div>
-
-          <!-- PANE 3: preview — name lives here too -->
-          <div id="idea-hatch-pane-preview" style="display:none">
-            <div class="idea-hatch-preview-header">
-              <h3 class="idea-hatch-title" style="margin:0">Preview your novel</h3>
-              <p class="idea-hatch-hint" style="margin:4px 0 8px">All fields are editable — this is a strong first draft, not gospel.</p>
-              <label class="idea-hatch-label">Project name <span class="idea-hatch-req">*</span></label>
-              <input id="idea-hatch-name-preview" class="bs-input" placeholder="My Vampire Romance" style="margin-bottom:4px">
-            </div>
-            <div class="idea-hatch-preview-scroll">
-
+      <!-- START THIS NOVEL: choose → (loading → preview, only with AI suggestions) -->
+      <dialog class="idea-dialog" id="idea-start-dialog" aria-labelledby="idea-start-title">
+        <form id="idea-start-choose">
+          <h2 id="idea-start-title">Start this novel</h2>
+          <p class="hint">Choose what comes with you. The idea stays here, linked to the novel.</p>
+          <input class="field idea-start-name" id="idea-start-name" aria-label="Novel name" placeholder="Name the novel" autocomplete="off">
+          <ul id="idea-start-rows"></ul>
+          <label class="idea-start-ai"><input type="checkbox" id="idea-start-ai"><span>Suggest something for the empty parts with AI<small>Optional. You review every suggestion before it’s added.</small></span></label>
+          <p class="idea-start-error" role="alert"></p>
+          <footer><button class="btn" type="button" id="idea-hatch-cancel">Cancel</button><button class="btn primary">Start novel</button></footer>
+        </form>
+        <div id="idea-start-loading" hidden>
+          <div class="idea-hatch-spinner"></div>
+          <p class="hint" id="idea-start-message" role="status">Reading your idea…</p>
+          <footer><button class="btn" type="button" id="idea-start-stop">Cancel</button></footer>
+        </div>
+        <div id="idea-start-preview" hidden>
+          <h2>Suggestions for the empty parts</h2>
+          <p class="hint">Change or clear anything. What’s left blank or left out isn’t added.</p>
+          <div class="idea-hatch-preview-scroll">
               <div class="hp-section" id="hp-section-novel">
                 <div class="hp-section-label">Novel</div>
                 <div class="hp-field-row"><span class="hp-label">Genre</span><input id="hp-genre" class="hp-field"></div>
@@ -1029,17 +1000,11 @@
                 <div class="hp-section-label">World Bible cards</div>
                 <div id="hp-wb-cards"></div>
               </div>
-
-            </div>
-            <div class="idea-hatch-btns" style="padding:12px 0 0;border-top:1px solid var(--border);margin-top:4px">
-              <button class="btn primary" id="idea-hatch-confirm">Hatch novel →</button>
-              <button class="btn sm" id="idea-hatch-cancel2" data-toolbar-action="hatch-cancel">Cancel</button>
-            </div>
-            <div id="idea-hatch-error2" class="idea-hatch-error" style="margin-top:6px"></div>
           </div>
-
+          <p class="idea-start-error" role="alert"></p>
+          <footer><button class="btn" type="button" id="idea-start-back">Back</button><button class="btn primary" type="button" id="idea-start-confirm">Start novel</button></footer>
         </div>
-      </div>
+      </dialog>
 
     </div><!-- /view-ideas -->
 
@@ -2003,6 +1968,7 @@
 <script src="../bridge.js"></script>
 <script src="../threads.js"></script>
 <script src="../author.js"></script>
+<script src="../idea-board.js"></script>
 <script src="../author-sales.js"></script>
 <script src="../agendas.js"></script>
 <script src="../story-ai.js"></script>
@@ -2031,6 +1997,8 @@
 <script src="board.js"></script>
 <script src="scraps.js"></script>
 <script src="freewrite.js"></script>
+<script src="idea-art.js"></script>
+<script src="idea-ai.js"></script>
 <script src="ideas.js"></script>
 <script src="stylelab.js"></script>
 <script src="stylelab-reader.js"></script>

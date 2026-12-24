@@ -1,245 +1,138 @@
-/* ideas.js — Idea Workshop */
-
+/* ideas.js — Ideas: catch it, sort it, grow it.
+ *
+ * The home page has the catch box, the tray of loose bits, and a card for each book idea. An idea
+ * opens as a Board: premise, mood strip, a column of cards for each part of the story, and notes.
+ * How cards are sorted is in ../idea-board.js; the drawings are idea-art.js; AI is idea-ai.js.
+ *
+ * A card's text is plain until it is clicked, so the whole card can be dragged. Every move and
+ * delete offers Undo; a deleted picture's file goes only after that chance has passed.
+ */
 const Ideas = (() => {
+  const B = QuillIdeaBoard
+  const PAPER = ['yellow', 'peach', 'coral', 'pink', 'lavender', 'blue', 'aqua', 'mint', 'green', 'sand']
+  const LOOSE = '_loose'          // where main.js keeps the loose bits' pictures
+  const UNDO_MS = 10000           // a little longer than the toast stays up
+  const MIME = Dnd.mime('idea-card')
 
-  let _ideas        = []   // all ideas
-  let _currentIdea  = null // active idea object
-  let _convoHistory = []   // chat messages for current idea session
-  let _settingsOpen = false
-  let _initialized  = false
-  let _chatMode     = 'develop' // 'develop' | 'explore'
-  let _ideaCtx      = null      // shared context drawer handle
-  let _unsaved      = false     // the open idea has edits waiting on a debounce
+  let _ideas       = []
+  let _bits        = []
+  let _currentIdea = null
+  let _unsaved     = false        // the open idea has edits waiting on a debounce
+  let _initialized = false
+  let _drag        = null         // { idea: id or null, id }
+  let _menu        = null
+  const _home = { q: '', tag: '', sort: 'recent', lane: 'books' }
+
+  const $ = id => document.getElementById(id)
+  const esc = s => escapeHtml(s)
+  const view = () => $('view-ideas')
+  const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+  const titleOf = idea => String(idea?.title || '').trim() || 'Untitled idea'
+  const ideaById = id => _ideas.find(idea => idea.id === id)
+  const icon = name => QuillIcons.svg(name)
+
+  function debounce(fn, ms) {
+    let t
+    return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms) }
+  }
+  const toast = (message, undo) => Dnd.undoToast(message, undo)
+  const failed = error => toast(error?.message || error || 'That could not be saved.')
 
   // ── init ────────────────────────────────────────────────────
   async function init() {
     await loadIdeas()
     if (_initialized) return
     _initialized = true
+    try { _home.sort = localStorage.getItem('quill_idea_sort') || 'recent' } catch {}
 
-
-    document.getElementById('idea-new-btn').addEventListener('click', createNewIdea)
-    document.getElementById('idea-back-btn').addEventListener('click', showList)
-    document.getElementById('idea-mode-develop').addEventListener('click', () => setMode('develop'))
-    document.getElementById('idea-mode-explore').addEventListener('click', () => setMode('explore'))
-
-    document.getElementById('idea-new-convo-btn').addEventListener('click', () => {
-      const hasChat = _currentIdea && (_currentIdea.conversation || []).length > 0
-      if (hasChat) {
-        document.getElementById('idea-new-convo-confirm').style.display = 'flex'
-      } else {
-        clearIdeaConvo()
-      }
-    })
-    document.getElementById('idea-new-convo-yes').addEventListener('click', () => {
-      document.getElementById('idea-new-convo-confirm').style.display = 'none'
-      clearIdeaConvo()
-    })
-    document.getElementById('idea-new-convo-no').addEventListener('click', () => {
-      document.getElementById('idea-new-convo-confirm').style.display = 'none'
-    })
-    document.getElementById('idea-send').addEventListener('click', () => sendIdeaMsg())
-    document.getElementById('idea-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendIdeaMsg()
-    })
-    document.getElementById('idea-gear-btn').addEventListener('click', toggleIdeaSettings)
-    document.getElementById('idea-save-instr').addEventListener('click', saveIdeaInstructions)
-    document.getElementById('idea-reset-instr').addEventListener('click', resetIdeaInstructions)
-    document.getElementById('idea-ai-toggle').addEventListener('click', () => setDrawerOpen(!isDrawerOpen()))
-    document.getElementById('idea-ai-close').addEventListener('click', () => setDrawerOpen(false))
-    document.getElementById('idea-status').addEventListener('change', e => {
-      if (_currentIdea) setIdeaStatus(_currentIdea.id, e.target.value)
-    })
-    document.getElementById('idea-add-fragment-btn').addEventListener('click', () => showFragmentInput())
-    document.getElementById('idea-fragment-save').addEventListener('click', saveFragment)
-    document.getElementById('idea-fragment-cancel').addEventListener('click', hideFragmentInput)
-    document.getElementById('idea-hatch-btn').addEventListener('click', showHatchModal)
-    document.getElementById('idea-hatch-next').addEventListener('click', startHatchAI)
-    document.getElementById('idea-hatch-confirm').addEventListener('click', doHatch)
-    document.getElementById('idea-hatch-cancel').addEventListener('click', hideHatchModal)
-    document.getElementById('idea-hatch-backdrop')?.addEventListener('click', hideHatchModal)
-    document.getElementById('idea-delete-btn').addEventListener('click', deleteCurrentIdea)
-
-    // section toggle pills
-    document.getElementById('hatch-toggles')?.addEventListener('click', e => {
-      const pill = e.target.closest('.hatch-toggle-pill')
-      if (pill) pill.classList.toggle('active')
-    })
-
-    initPictureInput()
-
-    // scratchpad autosave
-    const saveNotesSoon = debounce(saveIfUnsaved, 800)
-    document.getElementById('idea-scratchpad').addEventListener('input', () => { _unsaved = true; saveNotesSoon() })
-
-    updateModelIndicator()
-    document.addEventListener('quill-models-changed', updateModelIndicator)
-    setDrawerOpen(isDrawerOpen())
-
-    // Ideas aren't inside a novel: the drawer picks which novel's material to attach.
-    _ideaCtx = QuillContext.attach(document.getElementById('idea-ctx-btn'), {
-      scope: 'ideas', voiceDefault: false,
-      buildPreview: async () => [
-        ...(await ideaSystemMessages()),
-        ...(_currentIdea?.conversation || []).slice(-13),
-        { role: 'user', content: document.getElementById('idea-input')?.value.trim() || '(your next message)' },
-      ],
-    })
+    initHome()
+    initBoard()
+    initDrag()
+    initPictures()
+    initStartDialog()
+    initCoverDialog()
+    IdeaAI.init()
   }
 
-  async function ideaSystemMessages() {
-    const msgs = [{ role: 'system', content: buildIdeaSystemPrompt() }]
-    if (_ideaCtx) {
-      const b = await _ideaCtx.blocks()
-      if (b.story) msgs.push({ role: 'system', content: b.story })
-      if (b.voice) msgs.push({ role: 'system', content: b.voice })
+  async function loadIdeas() {
+    const [ideas, bits] = await Promise.all([window.quill.getIdeas().catch(() => []), window.quill.getIdeaBits().catch(() => [])])
+    _ideas = (Array.isArray(ideas) ? ideas : []).filter(idea => idea?.id)
+    _bits = bits
+    _bits.forEach(ensureId)
+    // The open idea may have been changed on disk (Bring In Changes): show what's there now.
+    if (_currentIdea && !_unsaved) {
+      const fresh = ideaById(_currentIdea.id)
+      if (fresh && !isListShowing()) showIdea(fresh)
+      else _currentIdea = fresh || null
     }
-    return msgs
+    refreshLists()
   }
 
-  // The AI chat lives in a drawer; whether it's open is remembered across launches.
-  function isDrawerOpen() {
-    try { return localStorage.getItem('quill_idea_ai_open') === '1' } catch { return false }
-  }
-  function setDrawerOpen(open) {
-    try { localStorage.setItem('quill_idea_ai_open', open ? '1' : '0') } catch {}
-    document.getElementById('view-ideas')?.classList.toggle('ai-open', open)
-    const btn = document.getElementById('idea-ai-toggle')
-    if (btn) { btn.setAttribute('aria-pressed', String(open)); btn.classList.toggle('active', open) }
-    if (open) setTimeout(() => document.getElementById('idea-input')?.focus(), 40)
+  function ensureId(card, i, all) {
+    if (card.id === undefined || card.id === '' || all.findIndex(c => String(c.id) === String(card.id)) !== i) card.id = newId()
   }
 
-  function showStatus(status) {
-    const sel = document.getElementById('idea-status')
-    if (sel) sel.value = status || 'hot'
-    const dot = document.getElementById('idea-status-dot')
-    if (dot) dot.dataset.status = status || 'hot'
+  function persist(idea, { touch = true } = {}) {
+    if (touch) idea.updated = new Date().toISOString()
+    return window.quill.saveIdea(idea).then(result => { if (result && !result.ok) throw new Error(result.error) }).catch(failed)
   }
 
-  // Both lists of ideas: the cards on this page and the iPhone's rows.
-  function refreshSidebar() {
-    renderCards()
+  /** The home page and the iPhone's rows. */
+  function refreshLists() {
+    renderHome()
     if (typeof Tree !== 'undefined') Tree.refreshIdeaSidebar()
   }
 
-  function isListShowing() {
-    return document.getElementById('view-ideas').classList.contains('no-idea')
-  }
+  const isListShowing = () => view().classList.contains('no-idea')
 
-  /** The page of all ideas, in place of the one that was open. */
+  // ── opening and creating ────────────────────────────────────
   function showList() {
+    leaveIdea()
+    view().classList.add('no-idea')
+    refreshLists()
+  }
+
+  /** Before the page shows anything else: the last second of typing goes to the idea it was typed
+   *  into, and a new idea nothing was put in is forgotten. */
+  function leaveIdea() {
+    closeMenu()
+    hidePill()
     saveIfUnsaved()
-    document.getElementById('view-ideas').classList.add('no-idea')
-    renderCards()
-  }
-
-  function renderCards() {
-    const page = document.getElementById('idea-cards')
-    if (!page || !isListShowing()) return
-    page.innerHTML = ''
-    if (!_ideas.length) {
-      page.innerHTML = '<p class="hint">No ideas yet. Start one with New idea: a feeling, a scene, a “what if” is enough.</p>'
-      return
+    const idea = _currentIdea
+    if (idea && !isListShowing() && idea.isNew && isBlank(idea)) {
+      _ideas = _ideas.filter(other => other !== idea)
+      window.quill.deleteIdea(idea.id)
     }
-    for (const [status, meta] of Object.entries(Tree.IDEA_STATUS)) {
-      const ideas = _ideas.filter(idea => (Tree.IDEA_STATUS[idea.status] ? idea.status : 'hot') === status)
-      const group = document.createElement('section')
-      group.className = 'section idea-card-group'
-      group.dataset.status = status
-      group.innerHTML = `<div class="section-label">${meta.label}<span class="section-actions hint">${ideas.length}</span></div>
-        <div class="card-grid">${ideas.length ? '' : '<p class="hint idea-card-empty">Drop an idea here</p>'}</div>`
-      Tree.wireIdeaGroup(group, status)
-      ideas.forEach(idea => group.lastElementChild.appendChild(ideaCard(idea, meta)))
-      page.appendChild(group)
-    }
+    if (idea) delete idea.isNew
+    _currentIdea = null
+    IdeaAI.show(null)
   }
+  const isBlank = idea => !String(idea.title || '').trim() && !String(idea.premise || '').trim() && !B.plainText(idea.scratchpad)
+    && !B.cardsOf(idea).some(card => !B.isEmpty(card)) && !idea.tags?.length && !idea.conversation?.length
 
-  function ideaCard(idea, meta) {
-    const card = document.createElement('div')
-    card.className = 'card idea-card'
-    card.dataset.id = idea.id
-    card.tabIndex = 0
-    card.setAttribute('role', 'button')
-    const title = idea.title || 'Untitled idea'
-    // A space for each break, so lines and paragraphs don't run together.
-    const notes = stripHtml(sanitizeRichHtml(idea.scratchpad).replace(/<(br|\/p|\/div|\/li)/gi, ' <$1')).replace(/\s+/g, ' ').trim()
-    const fragments = (idea.fragments || []).length
-    const about = [fragments ? `${fragments} fragment${fragments === 1 ? '' : 's'}` : '', ...(idea.tags || [])].filter(Boolean).join(' · ')
-    card.innerHTML = `
-      <div class="idea-card-head">
-        <span class="idea-card-dot" data-idea-dot title="Change status" style="--dot:${meta.color}"></span>
-        <span class="card-title" data-idea-name>${esc(title)}</span>
-        <button class="btn ghost icon sm" type="button" data-action="menu" title="Rename, duplicate, delete…" aria-label="Actions for ${esc(title)}">⋯</button>
-      </div>
-      ${notes ? `<div class="card-text">${esc(notes.slice(0, 220))}</div>` : ''}
-      ${about ? `<div class="card-meta">${esc(about)}</div>` : ''}`
-    Tree.wireIdeaItem(card, idea)
-    return card
-  }
-
-  function setMode(mode) {
-    _chatMode = mode
-    document.getElementById('idea-mode-develop').classList.toggle('active', mode === 'develop')
-    document.getElementById('idea-mode-explore').classList.toggle('active', mode === 'explore')
-    const inp = document.getElementById('idea-input')
-    if (inp) {
-      inp.placeholder = mode === 'explore'
-        ? 'Throw something at me — a feeling, an image, a "what if"… ⌘↵ to send'
-        : 'Tell me about the idea… ⌘↵ to send'
-    }
-    // show welcome for current mode if no conversation
-    if (!_currentIdea?.conversation?.length) renderIdeaWelcome()
-  }
-
-  // ── load & render idea list ──────────────────────────────────
-  async function loadIdeas() {
-    _ideas = await window.quill.getIdeas().catch(() => [])
-    renderIdeaList()
-  }
-
-  function renderIdeaList() {
-    refreshSidebar()
-  }
-
-  // ── open / create idea ───────────────────────────────────────
   async function openIdea(id) {
-    const idea = _ideas.find(i => i.id === id)
+    const idea = ideaById(id)
     if (!idea) return
-    saveIfUnsaved()
-    _currentIdea  = idea
-    _convoHistory = idea.conversation || []
-    // mark active in sidebar
-    document.querySelectorAll('.idea-sidebar-item').forEach(el => {
-      el.classList.toggle('active', el.dataset.id === id)
-    })
-    populateIdeaView(idea)
+    if (_currentIdea !== idea) leaveIdea()
+    else saveIfUnsaved()
+    showIdea(idea)
+    refreshLists()
+  }
+
+  function newIdea(fields = {}) {
+    return {
+      id: newId(), title: '', status: 'hot', premise: '', scratchpad: '', tags: [], fragments: [], conversation: [],
+      cover: { art: unusedArt(), auto: true }, created: new Date().toISOString(), ...fields,
+    }
   }
 
   function createNewIdea() {
-    const id    = Math.random().toString(36).slice(2, 10)
-    const idea  = {
-      id,
-      title:       'New idea',
-      status:      'hot',
-      scratchpad:  '',
-      tags:        [],
-      fragments:   [],
-      conversation: [],
-      created:     new Date().toISOString(),
-    }
-    saveIfUnsaved()
+    leaveIdea()
+    const idea = newIdea()
+    Object.defineProperty(idea, 'isNew', { value: true, configurable: true, enumerable: false })   // not saved
     _ideas.unshift(idea)
-    _currentIdea  = idea
-    _convoHistory = []
-    window.quill.saveIdea(idea)
-    renderIdeaList()
-    refreshSidebar()
-    populateIdeaView(idea)
-    // focus title for immediate rename
-    setTimeout(() => {
-      const t = document.getElementById('idea-title-input')
-      if (t) { t.select(); t.focus() }
-    }, 60)
+    showIdea(idea)
+    setTimeout(() => $('idea-title-input').focus(), 60)
   }
 
   async function createFromInbox(note) {
@@ -248,1053 +141,1062 @@ const Ideas = (() => {
     const firstLine = text.split(/\n/)[0].trim()
     const title = firstLine.length > 80 ? firstLine.slice(0, 79).trimEnd() + '…' : firstLine
     const detail = String(note?.note || '').trim()
-    const scratchpad = [text, detail].filter(Boolean)
-      .map(value => `<p>${escapeHtml(value).replace(/\n/g, '<br>')}</p>`).join('')
-    const idea = {
-      id: Math.random().toString(36).slice(2, 10),
+    const idea = newIdea({
       title: title || 'Untitled idea',
-      status: 'hot',
-      scratchpad,
-      tags: [],
-      fragments: [],
-      conversation: [],
-      created: new Date().toISOString(),
+      scratchpad: [text, detail].filter(Boolean).map(value => `<p>${esc(value).replace(/\n/g, '<br>')}</p>`).join(''),
       source: { type: 'scratch-inbox', note_id: String(note.id || '') },
-    }
+    })
     const result = await window.quill.saveIdea(idea)
     if (!result?.ok) throw new Error(result?.error || 'Could not create the idea.')
-    _ideas = _ideas.filter(existing => existing.id !== idea.id)
-    saveIfUnsaved()
+    leaveIdea()
     _ideas.unshift(idea)
-    _currentIdea = idea
-    _convoHistory = []
-    renderIdeaList()
-    refreshSidebar()
     App.showView('ideas')
-    populateIdeaView(idea)
+    showIdea(idea)
+    refreshLists()
     return idea
   }
 
-  function populateIdeaView(idea) {
-    document.getElementById('view-ideas')?.classList.remove('no-idea')
-    document.getElementById('idea-title-input').value = idea.title || ''
-    showStatus(idea.status)
-    const sp = document.getElementById('idea-scratchpad')
-    if (sp) sp.innerHTML = sanitizeRichHtml(idea.scratchpad)
-    renderTags(idea.tags || [])
-    renderFragments(idea.fragments || [])
-    renderIdeaChat(idea.conversation || [])
-    hideFragmentInput()
-    hideHatchModal()
-    // wire title rename
-    const saveTitleSoon = debounce(() => { saveIfUnsaved(); renderIdeaList() }, 500)
-    document.getElementById('idea-title-input').oninput = () => { _unsaved = true; saveTitleSoon() }
-    // show welcome prompt if no conversation yet
-    if (!idea.conversation?.length) {
-      renderIdeaWelcome()
-    }
+  function showIdea(idea) {
+    _currentIdea = idea
+    if (!Array.isArray(idea.fragments)) idea.fragments = []
+    idea.fragments = B.cardsOf(idea)
+    idea.fragments.forEach(ensureId)
+    view().classList.remove('no-idea')
+    $('idea-title-input').value = idea.title || ''
+    $('idea-premise').value = idea.premise || ''
+    $('idea-scratchpad').innerHTML = sanitizeRichHtml(idea.scratchpad)
+    fitText()
+    renderTags()
+    renderBoard()
+    renderNovelLink()
+    IdeaAI.show(idea)
+    $('idea-page').scrollTop = 0
   }
 
-  // ── scratchpad / tags ────────────────────────────────────────
-  /** Save edits still waiting on a debounce. Called before the page shows anything else, so the
-   *  last second of typing goes to the idea it was typed into. */
-  function saveIfUnsaved() {
-    if (_unsaved) saveCurrent()
-  }
+  /** Save edits still waiting on a debounce. */
+  function saveIfUnsaved() { if (_unsaved) return saveCurrent() }
 
   function saveCurrent() {
-    if (!_currentIdea) return
     _unsaved = false
-    _currentIdea.title = document.getElementById('idea-title-input').value.trim() || 'Untitled idea'
-    const sp = document.getElementById('idea-scratchpad')
-    _currentIdea.scratchpad = sp ? sp.innerHTML : ''
-    window.quill.saveIdea(_currentIdea)
-  }
-
-  function renderTags(tags) {
-    const wrap = document.getElementById('idea-tags-wrap')
-    wrap.innerHTML = ''
-    tags.forEach((tag, i) => {
-      const pill = document.createElement('span')
-      pill.className = 'idea-tag-pill'
-      pill.innerHTML = `${esc(tag)}<button class="idea-tag-remove" data-i="${i}" title="Remove tag" aria-label="Remove tag ${esc(tag)}">×</button>`
-      pill.querySelector('.idea-tag-remove').addEventListener('click', () => removeTag(i))
-      wrap.appendChild(pill)
-    })
-    const input = document.createElement('input')
-    input.id          = 'idea-tag-input'
-    input.className   = 'idea-tag-input'
-    input.placeholder = tags.length ? '+ tag' : 'add tags…'
-    input.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ',') {
-        e.preventDefault()
-        addTag(e.target.value.trim().replace(/,+$/, ''))
-        e.target.value = ''
-      }
-    })
-    wrap.appendChild(input)
-  }
-
-  function addTag(tag) {
-    if (!tag || !_currentIdea) return
-    if (!_currentIdea.tags) _currentIdea.tags = []
-    if (_currentIdea.tags.includes(tag)) return
-    _currentIdea.tags.push(tag)
-    renderTags(_currentIdea.tags)
-    saveCurrent()
-  }
-
-  function removeTag(i) {
     if (!_currentIdea) return
-    _currentIdea.tags.splice(i, 1)
-    renderTags(_currentIdea.tags)
-    saveCurrent()
+    _currentIdea.title = $('idea-title-input').value.replace(/\s*\n\s*/g, ' ').trim()
+    _currentIdea.premise = $('idea-premise').value.trim()
+    _currentIdea.scratchpad = sanitizeRichHtml($('idea-scratchpad').innerHTML)
+    return persist(_currentIdea)
   }
+  const saveSoon = debounce(saveIfUnsaved, 800)
+  const edited = () => { _unsaved = true; saveSoon() }
+  const flushPending = async () => { await saveIfUnsaved(); await Promise.all(_bits.map(flushBit)) }
 
-  // ── fragments ────────────────────────────────────────────────
-
-  // Each fragment type gets its own paper on the mood board.
-  const FRAG_FORM = {
-    dialogue: 'quote', image: 'polaroid', vibe: 'swatch', 'tone ref': 'swatch', theme: 'swatch',
-    character: 'index', location: 'postcard',
-  }
-  const PAPER = ['yellow', 'peach', 'coral', 'pink', 'lavender', 'blue', 'aqua', 'mint']
-  const PAPER_DEFAULT = {
-    vibe: 'lavender', 'tone ref': 'blue', theme: 'pink', scene: 'peach', conflict: 'coral',
-    symbol: 'yellow', worldbuilding: 'aqua', note: 'yellow',
-  }
-  const formOf  = frag => FRAG_FORM[frag.type] || 'sticky'
-  const paperOf = frag => PAPER.includes(frag.color) ? frag.color : (PAPER_DEFAULT[frag.type] || 'yellow')
-
-  function renderFragments(fragments) {
-    const grid = document.getElementById('idea-fragments-grid')
-    grid.innerHTML = ''
-    fragments.forEach((frag, i) => {
-      const form = formOf(frag)
-      const card = document.createElement('div')
-      card.className = `idea-fragment-card frag-${form}` + (form === 'swatch' || form === 'sticky' ? ` scrap-${paperOf(frag)}` : '')
-      card.dataset.idx = i
-      card.dataset.type = frag.type || 'note'
-
-      // drag handle
-      const handle = document.createElement('div')
-      handle.className = 'idea-frag-handle'
-      handle.title = 'Drag to reorder'
-      handle.innerHTML = '⠿'
-
-      const label = document.createElement('div')
-      label.className = 'idea-frag-label'
-      label.textContent = frag.type || 'note'
-
-      // Rich contenteditable body
-      const body = document.createElement('div')
-      body.className = 'idea-frag-rich'
-      body.contentEditable = 'true'
-      body.spellcheck = true
-      body.innerHTML = sanitizeRichHtml(frag.body)
-      body.setAttribute('data-placeholder', form === 'polaroid' ? 'Caption…' : 'Write fragment…')
-      body.addEventListener('focus', () => card.classList.add('editing'))
-      body.addEventListener('blur', () => {
-        card.classList.remove('editing')
-        const val = body.innerHTML
-        if (val !== frag.body) {
-          frag.body = val
-          if (_currentIdea) saveCurrent()
-        }
-      })
-      body.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { body.blur() }
-      })
-
-      const del = document.createElement('button')
-      del.className = 'idea-frag-delete'
-      del.title = 'Remove'
-      del.textContent = '×'
-      del.addEventListener('click', e => { e.stopPropagation(); removeFragment(i) })
-
-      card.appendChild(handle)
-      if (form === 'swatch') {
-        // The colour block is the swatch; clicking it tries the next paint chip.
-        const chip = document.createElement('button')
-        chip.type = 'button'
-        chip.className = 'idea-frag-chip'
-        chip.title = 'Change colour'
-        chip.setAttribute('aria-label', 'Change colour')
-        chip.addEventListener('click', () => {
-          frag.color = PAPER[(PAPER.indexOf(paperOf(frag)) + 1) % PAPER.length]
-          renderFragments(_currentIdea.fragments)
-          saveCurrent()
-        })
-        card.appendChild(chip)
-      }
-      if (form === 'polaroid') card.appendChild(polaroidPhoto(frag))
-      card.appendChild(body)
-      card.appendChild(label)
-      card.appendChild(del)
-
-      grid.appendChild(card)
-    })
-    Dnd.sortable(grid, {
-      items: '.idea-fragment-card', type: 'fragment', handle: '.idea-frag-handle', axis: 'x',
-      onMove: (from, to) => { Dnd.move(_currentIdea.fragments, from, to); renderFragments(_currentIdea.fragments); saveCurrent() },
-    })
-  }
-
-  // ── pictures ─────────────────────────────────────────────────
-  function polaroidPhoto(frag) {
-    const photo = document.createElement('div')
-    photo.className = 'idea-frag-photo'
-    if (!frag.image || !_currentIdea) {
-      photo.innerHTML = '<button type="button" class="idea-frag-photo-empty">Drop or choose a picture</button>'
-      photo.querySelector('button').addEventListener('click', () => choosePicture(frag))
-      return photo
+  // ── covers ──────────────────────────────────────────────────
+  // `cover` is { art } or { image } when the writer chose it, { none } for no cover, and
+  // { art, auto } for the drawing a new idea starts with, which gives way to its first picture.
+  function coverOf(idea) {
+    const cover = idea.cover || {}
+    const pictures = B.cardsOf(idea).filter(card => card.image)
+    if (!cover.auto) {
+      if (cover.none) return null
+      if (cover.image && (cover.own || pictures.some(card => card.image === cover.image))) return { image: cover.image }
+      if (QuillIdeaArt.has(cover.art)) return { art: cover.art }
     }
-    const img = document.createElement('img')
-    img.alt = stripHtml(frag.body || '')
-    photo.appendChild(img)
-    window.quill.ideaImagePath({ ideaId: _currentIdea.id, file: frag.image }).then(res => {
-      if (res?.fullPath) img.src = '../__vfs' + res.fullPath
-      else photo.classList.add('missing')
+    const first = pictures.find(card => B.sectionOf(card) === 'mood') || pictures[0]
+    if (first) return { image: first.image }
+    return { art: QuillIdeaArt.has(cover.art) ? cover.art : artFor(idea.id) }
+  }
+  // Ideas from before covers: always the same drawing for the same idea, without saving anything.
+  function artFor(id) {
+    let hash = 7
+    for (const char of String(id)) hash = (hash * 31 + char.codePointAt(0)) >>> 0
+    return QuillIdeaArt.LIST[hash % QuillIdeaArt.LIST.length].name
+  }
+  function unusedArt() {
+    const uses = Object.fromEntries(QuillIdeaArt.LIST.map(art => [art.name, 0]))
+    _ideas.forEach(idea => { const art = coverOf(idea)?.art || idea.cover?.art; if (art) uses[art]++ })
+    const least = Math.min(...Object.values(uses))
+    const free = Object.keys(uses).filter(name => uses[name] === least)
+    return free[Math.floor(Math.random() * free.length)]
+  }
+  function coverHtml(idea) {
+    const cover = coverOf(idea)
+    if (!cover) return ''
+    return `<div class="idea-pic">${cover.art ? QuillIdeaArt.svg(cover.art) : pictureHtml(idea.id, cover.image)}</div>`
+  }
+
+  // ── pictures ────────────────────────────────────────────────
+  const pictureHtml = (owner, file, alt = '') => `<img alt="${esc(alt)}" data-owner="${esc(owner)}" data-file="${esc(file)}">`
+  /** Fill in the picture files for whatever was just drawn. */
+  function loadPictures(root) {
+    root.querySelectorAll('img[data-file]:not([src])').forEach(async img => {
+      const found = await window.quill.ideaImagePath({ ideaId: img.dataset.owner, file: img.dataset.file }).catch(() => null)
+      if (found?.fullPath) img.src = '../__vfs' + found.fullPath
+      else img.closest('.idea-pic, .idea-slip-pic')?.classList.add('missing')
     })
-    return photo
   }
 
-  async function storePicture(result, frag, caption = '') {
-    if (!result?.ok) { if (result?.error) alert(result.error); return }
-    if (frag) {
-      if (frag.image) window.quill.deleteIdeaImage({ ideaId: _currentIdea.id, file: frag.image })
-      frag.image = result.file
-    } else {
-      _currentIdea.fragments ||= []
-      _currentIdea.fragments.unshift({ type: 'image', body: caption, image: result.file, id: Date.now() })
-    }
-    renderFragments(_currentIdea.fragments)
-    saveCurrent()
-  }
-
-  // `frag` set: put the picture on that polaroid; otherwise make a new one.
-  async function choosePicture(frag = null, caption = '') {
-    if (!_currentIdea) return
-    const res = await window.quill.openFilesDialog({ filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] })
-    const src = res?.filePaths?.[0]
-    if (!src) return
-    await storePicture(await window.quill.addIdeaImage({ ideaId: _currentIdea.id, srcPath: src }), frag, caption)
-  }
-
-  async function addPictureFile(file, frag = null) {
-    if (!_currentIdea || !file?.type?.startsWith('image/')) return
+  async function storeFile(owner, file) {
     const allowed = await window.quill.allowDroppedImage(file).catch(() => null)
     const result = allowed?.filePath
-      ? await window.quill.addIdeaImage({ ideaId: _currentIdea.id, srcPath: allowed.filePath })
-      : await window.quill.addIdeaImageData({ ideaId: _currentIdea.id, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) })
-    await storePicture(result, frag)
+      ? await window.quill.addIdeaImage({ ideaId: owner, srcPath: allowed.filePath })
+      : await window.quill.addIdeaImageData({ ideaId: owner, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) })
+    if (!result?.ok) throw new Error(result?.error || 'That picture could not be added.')
+    return result.file
+  }
+  async function pickFile(owner) {
+    const res = await window.quill.openFilesDialog({ filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }] })
+    if (!res?.filePaths?.[0]) return null
+    const result = await window.quill.addIdeaImage({ ideaId: owner, srcPath: res.filePaths[0] })
+    if (!result?.ok) throw new Error(result?.error || 'That picture could not be added.')
+    return result.file
+  }
+  /** Delete a picture's file once Undo has passed. main.js refuses while anything still uses it. */
+  const dropLater = (ideaId, file) => setTimeout(() => window.quill.dropIdeaPictures({ ideaId, file }), UNDO_MS)
+
+  const pictureCard = (image, section) => ({ id: newId(), type: 'image', body: '', image, ...(section === undefined ? {} : { section }), created: new Date().toISOString() })
+
+  async function addPictures(files, { idea = null, section = 'mood' } = {}) {
+    let added = 0
+    for (const file of files) {
+      try {
+        const name = await storeFile(idea ? idea.id : LOOSE, file)
+        await placePicture(name, idea, section)
+        added++
+      } catch (error) { failed(error) }
+    }
+    if (added) toast(idea ? `Added to ${titleOf(idea)}, ${B.partLabel(section)}` : 'Caught. It’s in your loose bits.')
+  }
+  async function placePicture(image, idea, section = 'mood') {
+    if (!idea) return addBit(pictureCard(image))
+    if (idea === _currentIdea) syncFields()
+    idea.fragments = [...B.cardsOf(idea), pictureCard(image, section)]
+    await persist(idea)
+    redraw(idea)
+  }
+  async function choosePicture(idea, section) {
+    try {
+      const image = await pickFile(idea ? idea.id : LOOSE)
+      if (image) await placePicture(image, idea, section)
+    } catch (error) { failed(error) }
   }
 
-  function initPictureInput() {
-    const section = document.querySelector('.idea-fragments-section')
-    const hasImage = e => [...(e.dataTransfer?.items || [])].some(item => item.kind === 'file' && item.type.startsWith('image/'))
-    section.addEventListener('dragover', e => {
-      if (!hasImage(e)) return
-      e.preventDefault()
-      section.classList.add('picture-over')
-    })
-    section.addEventListener('dragleave', e => { if (!section.contains(e.relatedTarget)) section.classList.remove('picture-over') })
-    section.addEventListener('drop', async e => {
-      section.classList.remove('picture-over')
-      if (!hasImage(e)) return
-      e.preventDefault()
-      const card = e.target.closest?.('.idea-fragment-card.frag-polaroid')
-      const target = card ? _currentIdea?.fragments?.[Number(card.dataset.idx)] : null
-      for (const file of [...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))) {
-        await addPictureFile(file, target && !target.image ? target : null)
-      }
-    })
-    // Paste a picture anywhere on the page except inside the notes or a text field.
+  const imagesIn = data => [...(data?.items || [])].filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+  function initPictures() {
+    // Paste a picture anywhere on either page. In a text field, text on the clipboard wins (a
+    // copied paragraph can carry a picture of itself).
     document.addEventListener('paste', e => {
-      if (!document.getElementById('view-ideas')?.classList.contains('active') || isListShowing() || !_currentIdea) return
-      if (e.target.closest?.('#idea-scratchpad, input, textarea, #idea-ai-drawer')) return
-      const file = [...(e.clipboardData?.items || [])].find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile()
-      if (!file) return
+      if (!view().classList.contains('active') || e.target.closest?.('dialog, #idea-ai-drawer')) return
+      const images = imagesIn(e.clipboardData)
+      if (!images.length) return
+      if (e.target.closest?.('input, textarea, [contenteditable=true]') && [...e.clipboardData.types].includes('text/plain')) return
       e.preventDefault()
-      addPictureFile(file)
-    })
-    document.getElementById('idea-fragment-type').addEventListener('change', syncFragmentForm)
-    document.getElementById('idea-fragment-pick').addEventListener('click', async () => {
-      const caption = document.getElementById('idea-fragment-body').value.trim()
-      await choosePicture(null, caption)
-      hideFragmentInput()
-    })
+      e.stopImmediatePropagation()
+      addPictures(images.map(item => item.getAsFile()).filter(Boolean), { idea: isListShowing() ? null : _currentIdea })
+    }, true)
   }
 
-  function syncFragmentForm() {
-    const isImage = document.getElementById('idea-fragment-type').value === 'image'
-    document.getElementById('idea-fragment-pick').hidden = !isImage
-    document.getElementById('idea-fragment-body').placeholder = isImage ? 'Caption (optional)…' : 'Write the fragment…'
+  // ── cards ───────────────────────────────────────────────────
+  const colorOf = card => (PAPER.includes(card.color) ? card.color : B.kindOf(card).color)
+  const hasName = card => ['people', 'world'].includes(B.sectionOf(card))
+
+  function slip(card, owner) {
+    const kind = B.kindOf(card).label
+    const picture = card.type === 'image' || card.image
+    const about = B.plainText(card.name || card.body).slice(0, 60) || kind
+    return `<article class="idea-slip scrap-${picture ? 'sand' : colorOf(card)}${picture ? ' picture' : ''}${card.type === 'dialogue' ? ' line' : ''}" data-card="${esc(card.id)}" draggable="true" tabindex="0" aria-label="${esc(`${kind}: ${about}`)}">
+      ${picture ? `<div class="idea-slip-pic">${card.image ? pictureHtml(owner, card.image, B.plainText(card.body)) : '<button type="button" data-fill-picture>Choose a picture</button>'}</div>` : ''}
+      ${card.name || hasName(card) ? `<div class="idea-name" data-field="name" data-placeholder="Name">${esc(card.name || '')}</div>` : ''}
+      <div class="idea-text" data-field="body" data-placeholder="${picture ? 'Caption' : 'Write…'}">${sanitizeRichHtml(card.body)}</div>
+      <footer><span class="idea-kind">${esc(kind)}</span><button class="btn ghost icon sm" type="button" data-card-menu title="Move, change or delete" aria-label="Actions for ${esc(about)}">⋯</button></footer>
+    </article>`
   }
 
-  function showFragmentInput() {
-    document.getElementById('idea-fragment-form').style.display = 'flex'
-    document.getElementById('idea-fragment-body').value = ''
-    document.getElementById('idea-fragment-type').value = 'vibe'
-    syncFragmentForm()
-    setTimeout(() => document.getElementById('idea-fragment-body').focus(), 40)
+  /** The card an element belongs to, and the list it lives in. */
+  function find(el) {
+    const id = el.closest('[data-card]')?.dataset.card
+    const idea = isListShowing() ? null : _currentIdea
+    const list = idea ? idea.fragments : _bits
+    const card = list.find(c => String(c.id) === id)
+    return card ? { card, idea, list } : null
   }
+  const cardEl = id => view().querySelector(`[data-card="${CSS.escape(String(id))}"]`)
 
-  function hideFragmentInput() {
-    document.getElementById('idea-fragment-form').style.display = 'none'
-  }
-
-  function saveFragment() {
-    if (!_currentIdea) return
-    const body = document.getElementById('idea-fragment-body').value.trim()
-    const type = document.getElementById('idea-fragment-type').value
-    if (!body && type !== 'image') return
-    if (!_currentIdea.fragments) _currentIdea.fragments = []
-    // Store plain text; it will render in the contenteditable body as-is
-    _currentIdea.fragments.unshift({ type, body, id: Date.now() })
-    renderFragments(_currentIdea.fragments)
-    hideFragmentInput()
-    saveCurrent()
-  }
-
-  function removeFragment(i) {
-    if (!_currentIdea) return
-    const [gone] = _currentIdea.fragments.splice(i, 1)
-    if (gone?.image) window.quill.deleteIdeaImage({ ideaId: _currentIdea.id, file: gone.image })
-    renderFragments(_currentIdea.fragments)
-    saveCurrent()
-  }
-
-  // ── AI chat ──────────────────────────────────────────────────
-  function clearIdeaConvo() {
-    if (!_currentIdea) return
-    _currentIdea.conversation = []
-    _convoHistory = []
-    window.quill.saveIdea(_currentIdea)
-    renderIdeaWelcome()
-  }
-
-  function renderIdeaChat(messages) {
-    const msgs = document.getElementById('idea-messages')
-    msgs.innerHTML = ''
-    messages.forEach(m => appendIdeaChatMsg(m.role, m.content, false))
-    msgs.scrollTop = msgs.scrollHeight
-  }
-
-  function renderIdeaWelcome() {
-    const msgs = document.getElementById('idea-messages')
-    const exploreText = `Start anywhere — a feeling, an image, a character who won't leave you alone. I'll ask one question at a time. Nothing gets written down until you've said it first.`
-    const developText = `Throw something at me — a concept, a dynamic, a "what if," a vibe. I'll help you make it concrete.`
-    msgs.innerHTML = `
-      <div class="idea-welcome">
-        <div class="idea-welcome-icon">✦</div>
-        <div class="idea-welcome-text">${_chatMode === 'explore' ? exploreText : developText}</div>
-      </div>
-    `
-  }
-
-  function appendIdeaChatMsg(role, content, scroll = true) {
-    const msgs = document.getElementById('idea-messages')
-    // remove welcome if present
-    const welcome = msgs.querySelector('.idea-welcome')
-    if (welcome) welcome.remove()
-    const div = document.createElement('div')
-    div.className = `idea-msg idea-msg-${role}`
-    div.innerHTML = renderMd(content)
-    msgs.appendChild(div)
-    if (scroll) msgs.scrollTop = msgs.scrollHeight
-    return div
-  }
-
-  function appendTyping() {
-    const msgs = document.getElementById('idea-messages')
-    const div  = document.createElement('div')
-    div.className = 'idea-msg idea-msg-assistant'
-    div.id = 'idea-typing-' + Date.now()
-    div.innerHTML = '<span class="bs-typing">●●●</span>'
-    msgs.appendChild(div)
-    msgs.scrollTop = msgs.scrollHeight
-    return div.id
-  }
-
-  function updateTyping(id, content) {
-    const el = document.getElementById(id)
-    if (el) {
-      el.innerHTML = renderMd(content)
-      document.getElementById('idea-messages').scrollTop = 99999
-    }
-  }
-
-  async function sendIdeaMsg() {
-    if (!_currentIdea) return
-    const inp    = document.getElementById('idea-input')
-    const text   = inp.value.trim()
-    if (!text) return
-    inp.value = ''
-
-    const hasKey = await QuillAI.hasKey()
-    const model  = QuillModels.current()
-    if (!hasKey) {
-      appendIdeaChatMsg('assistant', 'Add your OpenRouter API key in Settings → AI (⌘,) to chat.')
-      return
-    }
-
-    if (!_currentIdea.conversation) _currentIdea.conversation = []
-    appendIdeaChatMsg('user', text)
-    _currentIdea.conversation.push({ role: 'user', content: text })
-
-    const typingId = appendTyping()
-
-    try {
-      const resp = await QuillAI.fetch({
-        method: 'POST',
-        body: JSON.stringify({
-          model,
-          max_tokens: 800,
-          stream: true,
-          messages: [
-            ...(await ideaSystemMessages()),
-            ..._currentIdea.conversation.slice(-14),
-          ]
-        })
+  /** Turn a card's text into a field, with the caret where it was clicked. */
+  function startEditing(field, point) {
+    if (field.isContentEditable) return
+    const found = find(field)
+    const el = field.closest('[data-card]')
+    if (!found) return
+    const { card, idea, list } = found
+    const key = field.dataset.field
+    if (!el.classList.contains('editing')) el._before = { name: card.name, body: card.body, at: list.indexOf(card) }
+    el.classList.add('editing')
+    el.draggable = false
+    el.querySelectorAll('[data-field]').forEach(part => {
+      part.contentEditable = 'true'
+      part.setAttribute('role', 'textbox')
+      part.setAttribute('aria-label', part.dataset.placeholder)
+      part.spellcheck = true
+      if (part._wired) return
+      part._wired = true
+      part.addEventListener('input', () => {
+        card[part.dataset.field] = part.dataset.field === 'name' ? part.textContent : sanitizeRichHtml(part.innerHTML)
+        if (idea) edited()
+        else saveBitSoon(card)
       })
-
-      if (!resp.ok) {
-        const errData = await resp.json().catch(() => ({}))
-        throw new Error(errData.error?.message || `HTTP ${resp.status}`)
-      }
-
-      let reply = ''
-      const el = document.getElementById(typingId)
-      const reader = resp.body.getReader()
-      const decoder = new TextDecoder()
-      let buf = ''
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buf += decoder.decode(value, { stream: true })
-        const lines = buf.split('\n')
-        buf = lines.pop()
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue
-          const raw = line.slice(6).trim()
-          if (raw === '[DONE]') continue
-          try {
-            const delta = JSON.parse(raw).choices?.[0]?.delta?.content || ''
-            if (delta) {
-              reply += delta
-              if (el) {
-                el.innerHTML = renderMd(reply)
-                document.getElementById('idea-messages').scrollTop = 99999
-              }
-            }
-          } catch {}
-        }
-      }
-      if (buf.startsWith('data: ')) {
-        const raw = buf.slice(6).trim()
-        if (raw && raw !== '[DONE]') {
-          try {
-            const delta = JSON.parse(raw).choices?.[0]?.delta?.content || ''
-            if (delta) { reply += delta; if (el) el.innerHTML = renderMd(reply) }
-          } catch {}
-        }
-      }
-
-      if (!reply) reply = '(no response)'
-      if (el) el.innerHTML = renderMd(reply)
-      _currentIdea.conversation.push({ role: 'assistant', content: reply })
-      if (reply !== '(no response)') _ideaCtx?.consumed()
-      window.quill.saveIdea(_currentIdea)
-    } catch (err) {
-      updateTyping(typingId, `Error: ${err.message}`)
-    }
-  }
-
-  function buildIdeaSystemPrompt() {
-    const override = localStorage.getItem('quill_idea_sys_override')
-    if (override) return override
-
-    const idea = _currentIdea || {}
-    const tags  = (idea.tags || []).join(', ')
-    const frags = (idea.fragments || []).map(f => `[${f.type}] ${f.body}`).join('\n')
-    const scratch = stripHtml((idea.scratchpad || '')).slice(0, 1200)
-
-    if (_chatMode === 'explore') {
-      return `You are a thinking partner for a fiction writer in early-stage story development. Your job is to help them discover what they're actually trying to write — not to generate it for them.
-
-HOW YOU WORK:
-- Ask one narrow, specific question per response. Never more than one.
-- The question should target the single most unresolved or interesting thing in what they just said.
-- Never fill in the blank for them. If something is vague, ask about it — don't invent an answer.
-- When they land on something — a character truth, a scene that feels right, a structural decision — briefly name what that decision means for the story (the "so what"), then ask the next question.
-- Offer options only as friction, not as answers. If you do offer options, keep it to 2-3 and expect them to combine, reject, or redirect — not choose cleanly.
-- Never summarize what they've told you back to them unprompted. You're not a mirror, you're a question.
-- Match their register. If they're elliptical, stay with the ellipsis. If they're concrete, go concrete.
-- Genre: dark romance and romantasy. You understand the conventions — earned intimacy, morally complicated people, want vs. need, the cost of desire. You don't sanitize.
-- Keep responses short: 2-4 sentences maximum. Question last.
-
-WHAT YOU'RE TRACKING (mentally, not out loud):
-- What has been established so far
-- What feels unresolved or undecided
-- What decision, if made, would unlock the most
-
-CURRENT IDEA: "${idea.title || 'Untitled'}"
-
-SCRATCHPAD NOTES:
-${scratch || '(nothing yet)'}
-
-TAGS / GENRE SIGNALS: ${tags || '(none yet)'}
-
-FRAGMENTS & VIBES:
-${frags || '(none yet)'}
-
-Start from what's here. If it's sparse, ask about the one thing that would make it real.`
-    }
-
-    // develop mode (original)
-    return `You are a story development partner for a fiction writer. Your job is to help turn a vague spark into something concrete and usable — a premise with real shape, characters with personality, scenes that could actually exist on the page.
-
-You are generative, not analytical. Your instinct is to build, not interrogate. When someone gives you a concept, you help make it more specific, more vivid, more interesting — you don't hold it at arm's length and ask them to "sit with it."
-
-Your approach:
-- Take the idea seriously and run with it. Offer a concrete direction, a specific scenario, a "what if this means..." that pushes toward something real.
-- Make it tactile. Instead of "explore the power dynamic," give them: "What if the first time he lets her see him afraid, it's not a moment she earned — he just slips, and she has to decide what to do with it."
-- Generate options when the idea is early. Give 2–3 concrete takes, not open-ended questions.
-- Ask one sharp follow-up only when you genuinely need it to go further — not as a default move.
-- Match the energy of dark romance and romantasy: tension, want, danger, earned intimacy, morally complicated people.
-- If something is clichéd, say so fast and pivot to what would be more interesting. Be specific about why.
-- Keep responses under 250 words. Dense and useful beats long and vague.
-
-CURRENT IDEA: "${idea.title || 'Untitled'}"
-
-SCRATCHPAD NOTES:
-${scratch || '(nothing yet)'}
-
-TAGS / GENRE SIGNALS: ${tags || '(none yet)'}
-
-FRAGMENTS & VIBES:
-${frags || '(none yet)'}
-
-Build on what's here. If it's sparse, give them something to react to. If it's rich, go specific.`
-  }
-
-  // ── instructions (the model itself is set in Settings → AI) ──
-  function toggleIdeaSettings() {
-    _settingsOpen = !_settingsOpen
-    document.getElementById('idea-api-settings').style.display = _settingsOpen ? 'block' : 'none'
-    if (_settingsOpen) {
-      document.getElementById('idea-instructions-ta').value =
-        localStorage.getItem('quill_idea_sys_override') || buildIdeaSystemPrompt()
-    }
-  }
-
-  function saveIdeaInstructions() {
-    const ta  = document.getElementById('idea-instructions-ta')
-    const val = ta.value.trim()
-    if (val) localStorage.setItem('quill_idea_sys_override', val)
-    else     localStorage.removeItem('quill_idea_sys_override')
-    document.getElementById('idea-api-settings').style.display = 'none'
-    _settingsOpen = false
-  }
-
-  function resetIdeaInstructions() {
-    localStorage.removeItem('quill_idea_sys_override')
-    document.getElementById('idea-instructions-ta').value = buildIdeaSystemPrompt()
-  }
-
-  function updateModelIndicator() {
-    const m   = QuillModels.current()
-    const el = document.getElementById('idea-model-name')
-    if (el) el.textContent = QuillModels.label(m)
-  }
-
-  // ── hatch modal — AI preview flow ────────────────────────────
-  let _hatchPreview = null
-
-  function showHatchModal() {
-    if (!_currentIdea) return
-    _hatchPreview = null
-    document.getElementById('idea-hatch-modal').style.display = 'flex'
-    document.getElementById('idea-hatch-name').value = _currentIdea.title || ''
-    document.getElementById('idea-hatch-error').textContent = ''
-    showHatchPane('name')
-    setTimeout(() => document.getElementById('idea-hatch-name').focus(), 60)
-  }
-
-  function hideHatchModal() {
-    document.getElementById('idea-hatch-modal').style.display = 'none'
-    _hatchPreview = null
-  }
-
-  function showHatchPane(pane) {
-    document.getElementById('idea-hatch-pane-name').style.display    = pane === 'name'    ? '' : 'none'
-    document.getElementById('idea-hatch-pane-loading').style.display = pane === 'loading' ? '' : 'none'
-    document.getElementById('idea-hatch-pane-preview').style.display = pane === 'preview' ? '' : 'none'
-    const dialog = document.querySelector('.idea-hatch-dialog')
-    if (dialog) dialog.classList.toggle('preview-mode', pane === 'preview')
-    // sync name into preview pane
-    if (pane === 'preview') {
-      const nameEl = document.getElementById('idea-hatch-name-preview')
-      const srcEl  = document.getElementById('idea-hatch-name')
-      if (nameEl && srcEl) nameEl.value = srcEl.value
-    }
-  }
-
-  async function startHatchAI() {
-    const name = document.getElementById('idea-hatch-name').value.trim()
-    if (!name) { document.getElementById('idea-hatch-name').focus(); return }
-    const hasKey = await QuillAI.hasKey()
-    if (!hasKey) {
-      document.getElementById('idea-hatch-error').textContent = 'Add your OpenRouter API key in Settings → AI (⌘,) first.'
-      return
-    }
-
-    const activeSections = new Set()
-    document.querySelectorAll('.hatch-toggle-pill.active').forEach(p => activeSections.add(p.dataset.section))
-
-    showHatchPane('loading')
-    const idea  = _currentIdea
-    const model = QuillModels.current()
-    const loadingEl = document.getElementById('idea-hatch-loading-msg')
-    const setMsg = msg => { if (loadingEl) loadingEl.textContent = msg }
-
-    const clean = s => (s || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500)
-    const scratchpad = clean(stripHtml(idea.scratchpad))
-    const frags = (idea.fragments || []).map(f => '[' + f.type + '] ' + clean(f.body)).join(' | ')
-    const tags  = (idea.tags || []).join(', ')
-    const ideaContext = [
-      'IDEA TITLE: ' + (clean(idea.title) || 'Untitled'),
-      'SCRATCHPAD: ' + scratchpad,
-      'TAGS: ' + tags,
-      'FRAGMENTS: ' + (frags || '(none)'),
-    ].join('\n')
-
-    const wantNovel  = activeSections.has('novel')
-    const wantBeats  = activeSections.has('beats')
-    const wantChars  = activeSections.has('characters')
-    const wantWb     = activeSections.has('worldbible')
-
-    const parsed = { novel: null, beats: null, characters: null, wbCards: null, beatTemplate: 'generic' }
-
-    // ── detect beat template from idea content ─────────────────
-    function detectBeatTemplate() {
-      const haystack = [
-        idea.title || '',
-        stripHtml(idea.scratchpad || ''),
-        (idea.tags || []).join(' '),
-        (idea.fragments || []).map(f => stripHtml(f.body || '')).join(' '),
-      ].join(' ').toLowerCase()
-      const romanceWords = ['romance','romantic','love interest','slow burn','enemies to lovers',
-        'forced proximity','love story','happily ever after','hea','heat','kiss','swoony']
-      const fantasyWords = ['fantasy','magic','dragon','witch','fae','fey','fairy','realm',
-        'kingdom','quest','curse','enchant','sorcerer','wizard','elf','dwarf','mythical',
-        'supernatural','immortal','vampire','shifter','wolf','pirate','ship','island','lore']
-      const isRomance = romanceWords.some(w => haystack.includes(w))
-      const isFantasy = fantasyWords.some(w => haystack.includes(w))
-      if (isRomance && isFantasy) return 'fantasy_romance'
-      if (isRomance) return 'romance'
-      return 'generic'
-    }
-
-    // ── beat schema per template ───────────────────────────────
-    // One BEATn line per beat, in structure.js order, so hatched beats land on the same ids
-    // the Structure tab shows.
-    const BEAT_SCHEMAS = Object.fromEntries(Object.keys(QuillStructure.TEMPLATES).map(key => [key,
-      QuillStructure.beatsOf(key).map((b, i) => ({ id: b.id, kv: `BEAT${i + 1}`, label: b.track ? `${b.label} (${b.track})` : b.label }))]))
-
-    // helper: parse flat KEY: value lines into a map
-    function parseKV(raw) {
-      const kv = {}
-      for (const line of raw.split('\n')) {
-        const colon = line.indexOf(':')
-        if (colon === -1) continue
-        const key = line.slice(0, colon).trim().toUpperCase()
-          .replace(/\s+/g, '_')
-          .replace(/^CHAR_(\d)/, 'CHAR$1')
-          .replace(/^WB_(\d)/, 'WB$1')
-        // strip inline comments like  # label text
-        const val = line.slice(colon + 1).replace(/#.*$/, '').trim()
-        if (key && val && val !== '...' && val.toLowerCase() !== 'n/a') kv[key] = val
-      }
-      return kv
-    }
-
-    try {
-      // ── CALL 1: novel fields + beats + characters ──────────────
-      const needsCall1 = wantNovel || wantBeats || wantChars
-      if (needsCall1) {
-        setMsg('Reading your idea\u2026')
-
-        // detect template before building prompt
-        const beatTmplKey = detectBeatTemplate()
-        parsed.beatTemplate = beatTmplKey
-        const beatSchema = BEAT_SCHEMAS[beatTmplKey]
-
-        const tmplLabels = {
-          generic:         '3-act structure',
-          romance:         'romance arc',
-          fantasy_romance: 'fantasy romance dual-track (quest + romance)',
-        }
-
-        let template1 = ''
-        if (wantNovel) template1 += 'LOGLINE: ...\nGENRE: ...\nTHEMES: ...\nPOV: ...\nSYNOPSIS: ...\n'
-        if (wantBeats) {
-          template1 += beatSchema.map(b => b.kv + ': ...  # ' + b.label).join('\n') + '\n'
-        }
-        if (wantChars) {
-          for (let ci = 1; ci <= 2; ci++) {
-            template1 += 'CHAR' + ci + '_NAME: ...\n'
-              + 'CHAR' + ci + '_ROLE: ...\n'
-              + 'CHAR' + ci + '_DESC: ...\n'
-              + 'CHAR' + ci + '_WANT: ...\n'
-              + 'CHAR' + ci + '_NEED: ...\n'
-              + 'CHAR' + ci + '_FEAR: ...\n'
-              + 'CHAR' + ci + '_ARC: ...\n'
-              + 'CHAR' + ci + '_WOUND: ...\n'
-          }
-        }
-
-        const beatInstructions = wantBeats
-          ? 'Use the ' + tmplLabels[beatTmplKey] + ' for story beats. Fill EVERY BEAT# line — replace ... with your answer, keep the # comment as-is. Each beat: under 20 words.'
-          : ''
-
-        const prompt1 = [
-          'You are a developmental editor helping a writer hatch a story idea into a structured novel project.',
-          '',
-          ideaContext,
-          '',
-          'Fill in every line of this template. Replace ... with your answer. One line per field. Do NOT change the key names (LOGLINE, BEAT1, CHAR1_NAME etc). Novel/synopsis: under 40 words. ' + beatInstructions + ' Character fields: under 15 words each. Skip truly inapplicable fields with: n/a',
-          '',
-          template1,
-        ].join('\n')
-
-        const ctrl1 = new AbortController()
-        const t1 = setTimeout(() => ctrl1.abort(), 35000)
-
-        if (wantBeats && wantChars) setMsg('Mapping story structure\u2026')
-        else if (wantChars) setMsg('Building your characters\u2026')
-        else setMsg('Mapping story structure\u2026')
-
-        const resp1 = await QuillAI.fetch({
-          method: 'POST', signal: ctrl1.signal,
-          body: JSON.stringify({ model, max_tokens: 1500, messages: [{ role: 'user', content: prompt1 }] })
-        })
-        clearTimeout(t1)
-        const data1 = await resp1.json()
-        if (data1.error) throw new Error(data1.error.message || 'API error')
-        const kv1 = parseKV(data1.choices?.[0]?.message?.content || '')
-
-        if (wantNovel) {
-          parsed.novel = {
-            logline:  kv1['LOGLINE']  || '',
-            genre:    kv1['GENRE']    || '',
-            themes:   kv1['THEMES']   || '',
-            pov:      kv1['POV']      || '',
-            synopsis: kv1['SYNOPSIS'] || '',
-          }
-        }
-        if (wantBeats) {
-          parsed.beats = beatSchema.map(b => ({ id: b.id, label: b.label, text: kv1[b.kv] || '' }))
-        }
-        if (wantChars) {
-          parsed.characters = []
-          for (let ci = 1; ci <= 2; ci++) {
-            const n = kv1['CHAR' + ci + '_NAME']
-            if (n) {
-              parsed.characters.push({
-                name:  n,
-                role:  kv1['CHAR' + ci + '_ROLE']  || '',
-                desc:  kv1['CHAR' + ci + '_DESC']  || '',
-                want:  kv1['CHAR' + ci + '_WANT']  || '',
-                need:  kv1['CHAR' + ci + '_NEED']  || '',
-                fear:  kv1['CHAR' + ci + '_FEAR']  || '',
-                arc:   kv1['CHAR' + ci + '_ARC']   || '',
-                wound: kv1['CHAR' + ci + '_WOUND'] || '',
-              })
-            }
-          }
-        }
-      }
-
-      // ── CALL 2: world bible (separate, focused call) ───────────
-      if (wantWb) {
-        setMsg('Building your world\u2026')
-
-        const WB_SECTIONS = 'Locations, Magic & Rules, Factions, Terminology, History & Lore, Creatures & Races, Politics & Power, Religion & Mythology'
-
-        const prompt2 = [
-          'You are a developmental editor helping a writer build a World Bible for their novel.',
-          '',
-          ideaContext,
-          '',
-          'Based on the idea above, identify 4-6 specific world-building elements that are clearly implied or would be most useful to document. Prioritize variety — use different sections where the idea warrants it. For each one, choose the best section from: ' + WB_SECTIONS,
-          '',
-          'Fill in this template. Replace ... with your answer. One line per field.',
-          'Name: under 6 words. Body: 1-2 sentences, specific and usable. Section must exactly match one from the list above.',
-          'Fields: populate the most relevant fields for that section type:',
-          '  Locations → type, atmosphere, significance, inhabitants',
-          '  Magic & Rules → how_it_works, limitations, who_can_use',
-          '  Factions → goal, leadership, relationship_to_protagonist',
-          '  Terminology → definition, used_by',
-          '  History & Lore → when, what_happened, impact',
-          '  Creatures & Races → appearance, abilities, culture',
-          '  Politics & Power → type, influence, key_figures',
-          '  Religion & Mythology → beliefs, practices, role_in_story',
-          '',
-          'WB1_SECTION: ...\nWB1_NAME: ...\nWB1_BODY: ...\nWB1_FIELDS: field1=value1; field2=value2\nWB2_SECTION: ...\nWB2_NAME: ...\nWB2_BODY: ...\nWB2_FIELDS: field1=value1; field2=value2\nWB3_SECTION: ...\nWB3_NAME: ...\nWB3_BODY: ...\nWB3_FIELDS: field1=value1; field2=value2\nWB4_SECTION: ...\nWB4_NAME: ...\nWB4_BODY: ...\nWB4_FIELDS: field1=value1; field2=value2\nWB5_SECTION: ...\nWB5_NAME: ...\nWB5_BODY: ...\nWB5_FIELDS: field1=value1; field2=value2\nWB6_SECTION: ...\nWB6_NAME: ...\nWB6_BODY: ...\nWB6_FIELDS: field1=value1; field2=value2',
-        ].join('\n')
-
-        const ctrl2 = new AbortController()
-        const t2 = setTimeout(() => ctrl2.abort(), 30000)
-
-        const resp2 = await QuillAI.fetch({
-          method: 'POST', signal: ctrl2.signal,
-          body: JSON.stringify({ model, max_tokens: 900, messages: [{ role: 'user', content: prompt2 }] })
-        })
-        clearTimeout(t2)
-        const data2 = await resp2.json()
-        if (data2.error) throw new Error(data2.error.message || 'API error')
-        const kv2 = parseKV(data2.choices?.[0]?.message?.content || '')
-
-        parsed.wbCards = []
-        for (let wi = 1; wi <= 6; wi++) {
-          const sec = kv2['WB' + wi + '_SECTION']
-          const wbn = kv2['WB' + wi + '_NAME']
-          if (sec && wbn) {
-            // parse WBn_FIELDS: "field1=value1; field2=value2" into an object
-            const fields = {}
-            const fieldsRaw = kv2['WB' + wi + '_FIELDS'] || ''
-            fieldsRaw.split(';').forEach(pair => {
-              const eqIdx = pair.indexOf('=')
-              if (eqIdx > 0) {
-                const k = pair.slice(0, eqIdx).trim().toLowerCase().replace(/\s+/g, '_')
-                const v = pair.slice(eqIdx + 1).trim()
-                if (k && v && v !== '...') fields[k] = v
-              }
-            })
-            parsed.wbCards.push({ section: sec, name: wbn, body: kv2['WB' + wi + '_BODY'] || '', fields })
-          }
-        }
-      }
-
-      setMsg('Done!')
-      parsed._name     = name
-      parsed._sections = activeSections
-      _hatchPreview    = parsed
-      renderHatchPreview(_hatchPreview)
-      showHatchPane('preview')
-
-    } catch (err) {
-      showHatchPane('name')
-      const msg = err.name === 'AbortError'
-        ? 'Request timed out \u2014 try again.'
-        : 'AI error: ' + err.message
-      document.getElementById('idea-hatch-error').textContent = msg
-    }
-  }
-
-      function renderHatchPreview(data) {
-    const sections = data._sections || new Set(['novel','beats','characters','worldbible'])
-    const showSec = (id, key) => { const el = document.getElementById(id); if (el) el.style.display = sections.has(key) ? '' : 'none' }
-    showSec('hp-section-novel',     'novel')
-    showSec('hp-section-beats',     'beats')
-    showSec('hp-section-characters','characters')
-    showSec('hp-section-worldbible','worldbible')
-    const n = data.novel || {}
-    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || '' }
-    set('hp-logline', n.logline); set('hp-genre', n.genre)
-    set('hp-themes', n.themes);   set('hp-pov', n.pov)
-    set('hp-synopsis', n.synopsis)
-    const beatsEl = document.getElementById('hp-beats')
-    beatsEl.innerHTML = ''
-    ;(data.beats || []).forEach(b => {
-      const row = document.createElement('div')
-      row.className = 'hp-beat-row'
-      row.innerHTML = '<span class="hp-beat-label">' + esc(b.label) + '</span><textarea class="hp-field" data-beat-id="' + esc(b.id) + '" rows="2">' + esc(b.text || '') + '</textarea>'
-      beatsEl.appendChild(row)
-    })
-    const charsEl = document.getElementById('hp-characters')
-    charsEl.innerHTML = ''
-    ;(data.characters || []).forEach((c, i) => {
-      const card = document.createElement('div')
-      card.className = 'hp-char-card'
-      const fields = ['desc','want','need','fear','arc','wound'].map(f =>
-        '<div class="hp-char-field"><div class="hp-char-field-label">' + f + '</div><input class="hp-char-field-val" data-char="' + i + '" data-field="' + f + '" value="' + esc(c[f]||'') + '" placeholder="' + f + '\u2026"></div>'
-      ).join('')
-      card.innerHTML = '<div class="hp-char-header"><input class="hp-char-name" data-char="' + i + '" data-field="name" value="' + esc(c.name||'') + '" placeholder="Name\u2026"><input class="hp-char-role" data-char="' + i + '" data-field="role" value="' + esc(c.role||'') + '" placeholder="Role\u2026"></div><div class="hp-char-fields">' + fields + '</div>'
-      charsEl.appendChild(card)
-    })
-    const wbEl = document.getElementById('hp-wb-cards')
-    wbEl.innerHTML = ''
-    if (!data.wbCards?.length) {
-      wbEl.innerHTML = '<div class="hp-empty">No world bible cards detected from this idea.</div>'
-    } else {
-      data.wbCards.forEach((card, i) => {
-        const el = document.createElement('div')
-        el.className = 'hp-wb-card'
-        el.innerHTML = '<div class="hp-wb-section-pill">' + esc(card.section) + '</div><div class="hp-wb-card-body"><input class="hp-wb-name" data-wb="' + i + '" data-field="name" value="' + esc(card.name||'') + '" placeholder="Card name…"><textarea class="hp-wb-body" data-wb="' + i + '" data-field="body" rows="2">' + esc(card.body||'') + '</textarea></div>'
-        wbEl.appendChild(el)
+      part.addEventListener('paste', e => {
+        const text = e.clipboardData?.getData('text/plain')
+        if (!text) return
+        e.preventDefault()
+        document.execCommand('insertText', false, part.dataset.field === 'name' ? text.replace(/\s+/g, ' ') : text)
       })
-    }
+      part.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.stopPropagation(); part.blur(); el.focus() }
+        if (e.key === 'Enter' && part.dataset.field === 'name') { e.preventDefault(); el.querySelector('[data-field=body]').focus() }
+      })
+      part.addEventListener('blur', e => { if (!el.contains(e.relatedTarget) || e.relatedTarget === el) setTimeout(() => stopEditing(el, card, idea), 0) })
+    })
+    field.focus()
+    const range = point && document.caretRangeFromPoint?.(point.x, point.y)
+    const selection = getSelection()
+    if (range && field.contains(range.startContainer)) { selection.removeAllRanges(); selection.addRange(range) }
+    else if (key === 'body') { selection.selectAllChildren(field); selection.collapseToEnd() }
   }
 
-  function readHatchPreviewEdits() {
-    if (!_hatchPreview) return _hatchPreview
-    const get = id => { const el = document.getElementById(id); return el ? el.value.trim() : '' }
-
-    // only overwrite novel if it was generated
-    if (_hatchPreview.novel !== null) {
-      _hatchPreview.novel = { logline: get('hp-logline'), genre: get('hp-genre'), themes: get('hp-themes'), pov: get('hp-pov'), synopsis: get('hp-synopsis') }
-    }
-
-    document.querySelectorAll('[data-beat-id]').forEach(el => {
-      const beat = (_hatchPreview.beats || []).find(b => b.id === el.dataset.beatId)
-      if (beat) beat.text = el.value.trim()
-    })
-    document.querySelectorAll('[data-char]').forEach(el => {
-      const i = parseInt(el.dataset.char)
-      if (_hatchPreview.characters?.[i]) _hatchPreview.characters[i][el.dataset.field] = el.value.trim()
-    })
-
-    // wb: read name+body from inputs but preserve section from _hatchPreview (it's a pill div, not an input)
-    document.querySelectorAll('[data-wb]').forEach(el => {
-      const i = parseInt(el.dataset.wb)
-      if (_hatchPreview.wbCards?.[i] && el.dataset.field !== 'section') {
-        _hatchPreview.wbCards[i][el.dataset.field] = el.value.trim()
-      }
-    })
-
-    return _hatchPreview
-  }
-
-  async function doHatch() {
-    const preview = readHatchPreviewEdits()
-    const name    = document.getElementById('idea-hatch-name-preview')?.value.trim() || preview?._name || document.getElementById('idea-hatch-name').value.trim()
-    if (!name) return
-    const btn = document.getElementById('idea-hatch-confirm')
-    btn.textContent = 'Hatching…'; btn.disabled = true
-    const result = await window.quill.hatchIdeaCommit({
-      name,
-      novel:        preview?.novel        || null,
-      characters:   preview?.characters   || [],
-      wbCards:      preview?.wbCards      || [],
-      beats:        preview?.beats        || [],
-      beatTemplate: preview?.beatTemplate || 'generic',
-    })
-    btn.textContent = 'Hatch novel →'; btn.disabled = false
-    if (!result.ok) {
-      const errEl = document.getElementById('idea-hatch-error2') || document.getElementById('idea-hatch-error')
-      if (errEl) errEl.textContent = result.error || 'Something went wrong.'
+  function stopEditing(el, card, idea) {
+    if (!el.classList.contains('editing') || el.querySelector('[data-field]:focus')) return
+    el.classList.remove('editing')
+    el.draggable = true
+    el.querySelectorAll('[data-field]').forEach(part => { part.contentEditable = 'false'; part.removeAttribute('role') })
+    const list = idea ? idea.fragments : _bits
+    if (!list.includes(card)) return
+    if (card.type !== 'image' && B.isEmpty(card)) {
+      // Emptied out: a new card is forgotten, an old one is a delete that can be undone.
+      const { at, ...text } = el._before || {}
+      if (!B.isEmpty({ ...card, ...text })) { Object.assign(card, text); if (card.name === undefined) delete card.name; removeCard(card, idea); return }
+      list.splice(list.indexOf(card), 1)
+      if (idea) { _unsaved = true; saveIfUnsaved(); renderBoard() } else { window.quill.deleteIdeaBit(card.id); refreshLists() }
       return
     }
-    hideHatchModal()
-    if (typeof Tree !== 'undefined') await Tree.refresh()
-    if (typeof App  !== 'undefined') App.loadDashboard()
+    if (idea) saveIfUnsaved()
+    else flushBit(card)
+    // Text can change what the page around it says (cover alt text, the checklist).
+    el.setAttribute('aria-label', `${B.kindOf(card).label}: ${B.plainText(card.name || card.body).slice(0, 60)}`)
   }
 
-  function extractField(field) {
-    const scratch = stripHtml(_currentIdea?.scratchpad || '').toLowerCase()
-    const lines = scratch.split('\n')
-    for (const line of lines) {
-      if (line.startsWith(field + ':')) return line.slice(field.length + 1).trim()
+  // Clicks and keys shared by the tray and the Board.
+  function onCardClick(e) {
+    const el = e.target.closest('[data-card]')
+    if (!el) return
+    if (e.target.closest('[data-card-menu]')) { const f = find(el); if (f) cardMenu(e.target.closest('button'), f); return }
+    if (e.target.closest('[data-fill-picture]')) { const f = find(el); if (f) fillPicture(f); return }
+    const field = e.target.closest('[data-field]') || (e.target.closest('footer, .idea-slip-pic') ? null : el.querySelector('[data-field=body]'))
+    if (field) startEditing(field, { x: e.clientX, y: e.clientY })
+  }
+  function onCardKey(e) {
+    const el = e.target
+    if (!el.matches?.('[data-card]')) return
+    const f = find(el)
+    if (!f) return
+    if (e.key === 'Enter') { e.preventDefault(); startEditing(el.querySelector('[data-field=body]')) }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeCard(f.card, f.idea) }
+    else if (e.altKey && e.key.startsWith('Arrow') && f.idea) { e.preventDefault(); nudge(f.card, e.key) }
+  }
+  async function fillPicture({ card, idea }) {
+    try {
+      const image = await pickFile(idea ? idea.id : LOOSE)
+      if (!image) return
+      card.image = image
+      if (idea) { syncFields(); await persist(idea); redraw(idea) } else { await window.quill.saveIdeaBit({ bit: card }); refreshLists() }
+    } catch (error) { failed(error) }
+  }
+
+  // ── loose bits ──────────────────────────────────────────────
+  async function addBit(bit, index = 0) {
+    _bits.splice(index, 0, bit)
+    const result = await window.quill.saveIdeaBit({ bit, index }).catch(error => ({ error: error.message }))
+    if (!result?.ok) { _bits.splice(_bits.indexOf(bit), 1); failed(result?.error) }
+    refreshLists()
+    return Boolean(result?.ok)
+  }
+  const _bitTimers = new Map()
+  function saveBitSoon(bit) {
+    clearTimeout(_bitTimers.get(bit.id))
+    _bitTimers.set(bit.id, setTimeout(() => flushBit(bit), 800))
+  }
+  function flushBit(bit) {
+    if (!_bitTimers.has(bit.id)) return
+    clearTimeout(_bitTimers.get(bit.id))
+    _bitTimers.delete(bit.id)
+    if (_bits.includes(bit)) return window.quill.saveIdeaBit({ bit }).catch(failed)
+  }
+
+  async function catchText(text, type) {
+    const kind = type || B.guessKind(text)
+    const bit = { id: newId(), type: kind, body: esc(text).replace(/\n/g, '<br>'), created: new Date().toISOString() }
+    if (!await addBit(bit)) return false
+    const label = B.KINDS[kind].label.toLowerCase()
+    toast(`Caught${kind === 'note' ? '' : ` as a ${label}`}. It’s in your loose bits.`, () => removeCard(bit, null, { quiet: true }))
+    return true
+  }
+
+  // ── moving and deleting ─────────────────────────────────────
+  /** Keep what's typed in the open idea before something else saves or redraws it. */
+  function syncFields() {
+    if (!_currentIdea || isListShowing()) return
+    _currentIdea.title = $('idea-title-input').value.replace(/\s*\n\s*/g, ' ').trim()
+    _currentIdea.premise = $('idea-premise').value.trim()
+    _currentIdea.scratchpad = sanitizeRichHtml($('idea-scratchpad').innerHTML)
+    _unsaved = false
+  }
+  function redraw(idea) {
+    if (idea === _currentIdea && !isListShowing()) renderBoard()
+    refreshLists()
+  }
+
+  /** Put a card in `section`, before `next` (or last). Within one idea. */
+  function place(card, idea, section, next = null) {
+    const list = idea.fragments
+    list.splice(list.indexOf(card), 1)
+    card.section = section
+    const at = next && list.includes(next) ? list.indexOf(next) : 1 + list.findLastIndex(c => B.sectionOf(c) === section)
+    list.splice(at || list.length, 0, card)
+  }
+  function moveWithin(card, idea, section, next = null, { quiet = false } = {}) {
+    if (next === card) return
+    const from = B.sectionOf(card), was = card.section, at = idea.fragments.indexOf(card)
+    if (from === section && !next && idea.fragments.filter(c => B.sectionOf(c) === section).at(-1) === card) return
+    syncFields()
+    place(card, idea, section, next)
+    persist(idea)
+    redraw(idea)
+    if (quiet || from === section) return
+    toast(`Moved to ${B.partLabel(section)}`, () => {
+      const list = idea.fragments
+      if (!list.includes(card)) return
+      if (idea === _currentIdea) syncFields()
+      list.splice(list.indexOf(card), 1)
+      if (was === undefined) delete card.section; else card.section = was
+      list.splice(Math.min(at, list.length), 0, card)
+      persist(idea)
+      redraw(idea)
+    })
+  }
+  /** Alt+arrows: up and down in the column, left and right between columns. */
+  function nudge(card, key) {
+    const idea = _currentIdea, section = B.sectionOf(card)
+    const cards = B.cardsIn(idea, section), at = cards.indexOf(card)
+    const strip = section === 'mood' || section === ''
+    const back = key === (strip ? 'ArrowLeft' : 'ArrowUp'), on = key === (strip ? 'ArrowRight' : 'ArrowDown')
+    if (back && at > 0) moveWithin(card, idea, section, cards[at - 1], { quiet: true })
+    else if (on && at < cards.length - 1) moveWithin(card, idea, section, cards[at + 2] || null, { quiet: true })
+    else if (!strip && !back && !on) {
+      const parts = B.partsFor(idea).filter(part => part.id !== 'mood').map(part => part.id)
+      const to = parts[parts.indexOf(section) + (key === 'ArrowLeft' ? -1 : 1)]
+      if (to) moveWithin(card, idea, to)
     }
-    return ''
+    cardEl(card.id)?.focus()
   }
 
-  // ── idea status & management ─────────────────────────────────
+  /** Between the tray and a book, or two books. main.js moves the card and its picture safely. */
+  async function moveAcross(card, from, to, { changes, index, next = null, quiet = false } = {}) {
+    if (from === _currentIdea) syncFields()
+    if (from) await persist(from, { touch: false })
+    else await flushBit(card)
+    const source = from ? from.fragments : _bits, at = source.indexOf(card), section = card.section
+    if (next) index = B.cardsOf(to).indexOf(next)
+    const result = await window.quill.moveIdeaBit({ from: from?.id ?? null, to: to?.id ?? null, id: card.id, changes, index })
+      .catch(error => ({ error: error.message }))
+    if (!result?.ok) { failed(result?.error); await loadIdeas(); return null }
+    if (source.includes(card)) source.splice(source.indexOf(card), 1)
+    if (to && !Array.isArray(to.fragments)) to.fragments = []
+    const target = to ? to.fragments : _bits
+    target.splice(index ?? (to ? target.length : 0), 0, result.card)
+    if (to) await persist(to)
+    redraw(from || to)
+    if (!quiet) {
+      const where = !to ? 'loose bits' : `${titleOf(to)}, ${B.partLabel(B.sectionOf(result.card)).replace('To sort', 'to sort')}`
+      toast(`Moved to ${where}`, () => moveAcross(result.card, to, from, { changes: { section: section ?? null }, index: at, quiet: true }))
+    }
+    return result.card
+  }
 
-  async function setIdeaStatus(id, status) {
-    const idea = _ideas.find(i => i.id === id)
+  function removeCard(card, idea, { quiet = false } = {}) {
+    const list = idea ? idea.fragments : _bits
+    const at = list.indexOf(card)
+    if (at < 0) return
+    if (idea === _currentIdea) syncFields()
+    list.splice(at, 1)
+    if (idea) persist(idea)
+    else { _bitTimers.delete(card.id); window.quill.deleteIdeaBit(card.id).catch(failed) }
+    if (card.image) dropLater(idea ? idea.id : LOOSE, card.image)
+    redraw(idea)
+    if (quiet) return
+    toast('Deleted', () => {
+      if (!idea) return addBit(card, Math.min(at, _bits.length))
+      if (!_ideas.includes(idea)) return
+      if (idea === _currentIdea) syncFields()
+      idea.fragments.splice(Math.min(at, idea.fragments.length), 0, card)
+      persist(idea)
+      redraw(idea)
+    })
+  }
+
+  /** A bit big enough to be a book. A title becomes the title; anything else is its first card. */
+  async function growBit(card, from) {
+    const text = B.plainText(card.body)
+    const isTitle = card.type === 'title' && text
+    const idea = newIdea({ title: card.type === 'image' && !text ? '' : isTitle ? text : B.nameFrom(card.name || text, '') })
+    const result = await window.quill.saveIdea(idea).catch(error => ({ error: error.message }))
+    if (!result?.ok) return failed(result?.error)
+    _ideas.unshift(idea)
+    const section = card.section
+    const moved = await moveAcross(card, from, idea, { quiet: true, changes: from ? { section: null } : undefined })
+    if (!moved) return deleteIdeaById(idea.id, { quiet: true })
+    if (isTitle) { idea.fragments = []; await persist(idea) }
+    leaveIdea()
+    showIdea(idea)
+    refreshLists()
+    toast('It’s a book idea now', async () => {
+      if (isTitle) { idea.fragments = [moved]; await persist(idea) }
+      await moveAcross(moved, idea, from, { quiet: true, changes: { section: section ?? null } })
+      const blank = !B.cardsOf(idea).length && !idea.premise && !B.plainText(idea.scratchpad)
+      if (blank) await deleteIdeaById(idea.id, { quiet: true })
+      if (from) openIdea(from.id)
+    })
+  }
+
+  function setKind(card, idea, type) {
+    if (idea) { syncFields(); card.section = B.sectionOf(card) }   // changing what it is never moves it
+    card.type = type
+    delete card.color
+    if (idea) persist(idea)
+    else window.quill.saveIdeaBit({ bit: card }).catch(failed)
+    redraw(idea)
+  }
+
+  // ── menus ───────────────────────────────────────────────────
+  function closeMenu() {
+    if (!_menu) return
+    const { el, anchor, off } = _menu
+    _menu = null
+    off.abort()
+    if (el.contains(document.activeElement)) anchor?.focus?.({ preventScroll: true })
+    el.remove()
+  }
+  /** `at` is the button it opens from, or { x, y }. Items: { label, action, danger }, { head } or { sep }. */
+  function openMenu(at, items) {
+    closeMenu()
+    const el = document.createElement('div')
+    el.className = 'idea-ctx-menu idea-menu'
+    el.setAttribute('role', 'menu')
+    for (const item of items.filter(Boolean)) {
+      const row = document.createElement(item.label ? 'button' : 'div')
+      if (item.label) {
+        row.type = 'button'
+        row.className = 'idea-ctx-item' + (item.danger ? ' danger' : '')
+        row.setAttribute('role', 'menuitem')
+        row.textContent = item.label
+        row.addEventListener('click', () => { closeMenu(); item.action() })
+      } else {
+        row.className = item.head ? 'idea-menu-head' : 'idea-ctx-sep'
+        row.textContent = item.head || ''
+      }
+      el.appendChild(row)
+    }
+    document.body.appendChild(el)
+    const anchor = at instanceof Element ? at : null
+    const box = anchor ? anchor.getBoundingClientRect() : { left: at.x, right: at.x, top: at.y, bottom: at.y }
+    const { offsetWidth: w, offsetHeight: h } = el
+    el.style.left = Math.max(8, Math.min(anchor ? box.right - w : box.left, innerWidth - w - 8)) + 'px'
+    el.style.top = (box.bottom + 4 + h > innerHeight - 8 ? Math.max(8, box.top - h - 4) : Math.max(8, box.bottom + 4)) + 'px'
+    const off = new AbortController()
+    _menu = { el, anchor, off }
+    const rows = [...el.querySelectorAll('button')]
+    rows[0]?.focus({ preventScroll: true })
+    document.addEventListener('pointerdown', e => { if (!el.contains(e.target)) closeMenu() }, { signal: off.signal, capture: true })
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu() }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+      e.preventDefault()
+      rows[(rows.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length].focus()
+    }, { signal: off.signal, capture: true })
+  }
+
+  const activeIdeas = except => _ideas.filter(idea => idea !== except && B.groupOf(idea) === 'active').sort(SORTS.recent)
+
+  function cardMenu(at, { card, idea }) {
+    const here = idea && B.sectionOf(card)
+    openMenu(at, [
+      ...(idea ? [{ head: 'Move to' }, ...B.partsFor(idea).filter(part => part.id !== here).map(part => ({ label: part.label, action: () => moveWithin(card, idea, part.id) })),
+        here !== '' && { label: 'Back to To sort', action: () => moveWithin(card, idea, '') }, { sep: true },
+        { label: 'Back to loose bits', action: () => moveAcross(card, idea, null, { changes: { section: null } }) },
+        activeIdeas(idea).length && { label: 'Move to another book…', action: () => bookMenu(at, card, idea) }]
+        : [...(activeIdeas().length ? [{ label: 'Add to a book…', action: () => bookMenu(at, card, null) }] : [])]),
+      { label: 'Make it a book idea', action: () => growBit(card, idea) },
+      { sep: true },
+      idea && card.image && { label: 'Use as the cover', action: () => setCover(idea, { image: card.image }) },
+      card.type !== 'image' && { label: 'Change what it is…', action: () => openMenu(at, [{ head: 'It’s a…' },
+        ...B.CATCH_KINDS.filter(type => type !== card.type).map(type => ({ label: B.KINDS[type].label, action: () => setKind(card, idea, type) }))]) },
+      { label: 'Delete', danger: true, action: () => removeCard(card, idea) },
+    ])
+  }
+  function bookMenu(at, card, from) {
+    openMenu(at, [{ head: from ? 'Move to' : 'Add to' }, ...activeIdeas(from).map(idea => ({ label: titleOf(idea), action: () => moveAcross(card, from, idea) }))])
+  }
+
+  /** Everything you can do to a book idea, from its card, its page or its row on the iPhone. */
+  function ideaMenu(at, id) {
+    const idea = ideaById(id)
     if (!idea) return
-    idea.status = status
-    await window.quill.saveIdea(idea)
-    if (_currentIdea?.id === id) { _currentIdea.status = status; showStatus(status) }
-    refreshSidebar()
+    const group = B.groupOf(idea), open = idea === _currentIdea && !isListShowing()
+    openMenu(at, [
+      !open && { label: 'Open', action: () => { App.showView('ideas'); openIdea(id) } },
+      group === 'novel' && { label: 'Open the novel', action: () => openNovel(idea) },
+      group === 'active' && { label: 'Start this novel', action: () => { App.showView('ideas'); openIdea(id); showStart() } },
+      { label: 'Change cover…', action: () => { App.showView('ideas'); showCovers(idea) } },
+      open && idea.hideRelationship && { label: 'Show Relationship', action: () => { syncFields(); delete idea.hideRelationship; persist(idea); renderBoard() } },
+      { label: 'Duplicate', action: () => duplicateIdea(id) },
+      { sep: true },
+      group === 'active' && { label: 'Let it rest', action: () => setIdeaStatus(id, 'shelved') },
+      group === 'resting' && { label: 'Pick it back up', action: () => setIdeaStatus(id, 'hot') },
+      group === 'novel' && { label: 'Make it a book idea again', action: () => unlinkNovel(idea) },
+      { label: 'Delete', danger: true, action: () => deleteIdeaById(id) },
+    ])
   }
 
-  function getCurrentIdeaId() {
-    return _currentIdea?.id || null
+  // ── book ideas ──────────────────────────────────────────────
+  async function setIdeaStatus(id, status, { quiet = false } = {}) {
+    const idea = ideaById(id)
+    if (!idea) return
+    if (idea === _currentIdea) syncFields()
+    const was = idea.status
+    idea.status = status
+    await persist(idea)
+    if (status === 'shelved' && idea === _currentIdea) showList()
+    else refreshLists()
+    if (!quiet) toast(status === 'shelved' ? 'Resting. It’s at the bottom of Ideas.' : 'Back with your book ideas', () => setIdeaStatus(id, was, { quiet: true }))
   }
 
   async function updateIdeaTitle(id, title) {
-    const idea = _ideas.find(i => i.id === id)
+    const idea = ideaById(id)
     if (!idea) return
+    if (idea === _currentIdea) { syncFields(); $('idea-title-input').value = title }
     idea.title = title
-    await window.quill.saveIdea(idea)
-    if (_currentIdea?.id === id) {
-      _currentIdea.title = title
-      const inp = document.getElementById('idea-title-input')
-      if (inp && inp.value !== title) inp.value = title
-    }
-    refreshSidebar()
+    await persist(idea)
+    refreshLists()
   }
 
   async function duplicateIdea(id) {
-    const idea = _ideas.find(i => i.id === id)
+    const idea = ideaById(id)
     if (!idea) return
-    const newIdea = JSON.parse(JSON.stringify(idea))
-    newIdea.id      = Math.random().toString(36).slice(2, 10)
-    newIdea.title   = (idea.title || 'Untitled idea') + ' (copy)'
-    newIdea.created = new Date().toISOString()
-    newIdea.conversation = []
-    await window.quill.copyIdeaImages({ fromId: idea.id, toId: newIdea.id })
-    _ideas.unshift(newIdea)
-    await window.quill.saveIdea(newIdea)
-    refreshSidebar()
-    openIdea(newIdea.id)
+    if (idea === _currentIdea) await saveIfUnsaved()
+    const { novel, source, ...rest } = structuredClone(idea)
+    const copy = { ...rest, id: newId(), title: `${titleOf(idea)} (copy)`, created: new Date().toISOString(), conversation: [] }
+    await window.quill.copyIdeaImages({ fromId: idea.id, toId: copy.id })
+    _ideas.unshift(copy)
+    await persist(copy)
+    App.showView('ideas')
+    openIdea(copy.id)
   }
 
-  async function deleteIdeaById(id) {
-    await window.quill.deleteIdea(id)
-    _ideas = _ideas.filter(i => i.id !== id)
-    if (_currentIdea?.id === id) {
-      _currentIdea  = null
-      _convoHistory = []
-      _unsaved = false
-      document.getElementById('idea-title-input').value = ''
-      const sp = document.getElementById('idea-scratchpad')
-      if (sp) sp.innerHTML = ''
-      renderFragments([])
-      renderTags([])
-      document.getElementById('idea-messages').innerHTML = ''
-      document.getElementById('view-ideas').classList.add('no-idea')
+  async function deleteIdeaById(id, { quiet = false } = {}) {
+    const idea = ideaById(id)
+    if (!idea) return
+    if (idea === _currentIdea) syncFields()
+    const at = _ideas.indexOf(idea)
+    _ideas.splice(at, 1)
+    if (idea === _currentIdea) {
+      _currentIdea = null
+      IdeaAI.show(null)
+      view().classList.add('no-idea')
     }
-    refreshSidebar()
+    await window.quill.deleteIdea({ id, keepPictures: true }).catch(failed)
+    setTimeout(() => window.quill.dropIdeaPictures({ ideaId: id }), UNDO_MS)
+    refreshLists()
+    if (!quiet) toast(`Deleted ${titleOf(idea)}`, async () => {
+      _ideas.splice(Math.min(at, _ideas.length), 0, idea)
+      await persist(idea, { touch: false })
+      refreshLists()
+    })
   }
 
-  // ── delete idea (toolbar button inside view) ──────────────────
-  async function deleteCurrentIdea() {
-    if (!_currentIdea) return
-    await deleteIdeaById(_currentIdea.id)
+  function setCover(idea, cover) {
+    const was = idea.cover
+    if (idea === _currentIdea) syncFields()
+    if (cover) idea.cover = cover; else delete idea.cover
+    persist(idea)
+    if (was?.own && was.image) dropLater(idea.id, was.image)
+    redraw(idea)
+    toast('Cover changed', () => { if (idea === _currentIdea) syncFields(); idea.cover = was; if (!was) delete idea.cover; persist(idea); redraw(idea) })
   }
 
-  // ── helpers ──────────────────────────────────────────────────
-  function stripHtml(html) {
-    const tmp = document.createElement('div')
-    tmp.innerHTML = html || ''
-    return tmp.textContent || tmp.innerText || ''
+  // ── home ────────────────────────────────────────────────────
+  const touched = idea => String(idea.updated || idea.created || '')
+  const SORTS = {
+    recent: (a, b) => touched(b).localeCompare(touched(a)),
+    far: (a, b) => B.progress(b) - B.progress(a) || SORTS.recent(a, b),
+    title: (a, b) => titleOf(a).localeCompare(titleOf(b)),
   }
 
-  function esc(s) { return escapeHtml(s) }
-
-  function renderMd(text) {
-    return String(text || '')
-      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-      .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
-      .replace(/\*(.+?)\*/g,'<em>$1</em>')
-      .replace(/\n/g,'<br>')
+  function initHome() {
+    $('idea-catch-kind').innerHTML = '<option value="">Any kind</option>' + B.CATCH_KINDS.map(type => `<option value="${type}">${B.KINDS[type].label}</option>`).join('')
+    $('idea-catch').addEventListener('submit', async e => {
+      e.preventDefault()
+      const input = $('idea-catch-input'), text = input.value.trim()
+      input.focus()
+      if (!text) return
+      const kind = $('idea-catch-kind').value
+      input.value = ''
+      _home.q = $('idea-search').value = ''
+      if (await catchText(text, kind)) $('idea-catch-kind').value = ''
+      else if (!input.value) input.value = text
+    })
+    $('idea-catch-picture').addEventListener('click', () => choosePicture(null))
+    $('idea-new-btn').addEventListener('click', createNewIdea)
+    $('idea-search').addEventListener('input', e => { _home.q = e.target.value; renderHome() })
+    $('idea-sort').addEventListener('change', e => {
+      _home.sort = e.target.value
+      try { localStorage.setItem('quill_idea_sort', _home.sort) } catch {}
+      renderHome()
+    })
+    $('idea-lanes').addEventListener('click', e => { const lane = e.target.closest('[data-lane]')?.dataset.lane; if (lane) { _home.lane = lane; renderHome() } })
+    $('idea-tag-filter').addEventListener('click', e => { const chip = e.target.closest('[data-tag]'); if (chip) { _home.tag = chip.dataset.tag; renderHome() } })
+    const bits = $('idea-bits')
+    bits.addEventListener('click', onCardClick)
+    bits.addEventListener('keydown', onCardKey)
+    bits.addEventListener('contextmenu', e => { const f = e.target.closest('[data-card]') && find(e.target); if (f && !e.target.isContentEditable) { e.preventDefault(); cardMenu({ x: e.clientX, y: e.clientY }, f) } })
+    $('idea-books-lane').addEventListener('click', e => {
+      const id = e.target.closest('[data-id]')?.dataset.id
+      if (!id) return
+      const button = e.target.closest('[data-do]')
+      if (button?.dataset.do === 'menu') ideaMenu(button, id)
+      else if (button?.dataset.do === 'wake') setIdeaStatus(id, 'hot')
+      else if (button?.dataset.do === 'novel') openNovel(ideaById(id))
+      else openIdea(id)
+    })
+    $('idea-books-lane').addEventListener('contextmenu', e => {
+      const id = e.target.closest('[data-id]')?.dataset.id
+      if (id) { e.preventDefault(); ideaMenu({ x: e.clientX, y: e.clientY }, id) }
+    })
   }
 
-  function debounce(fn, ms) {
-    let t
-    return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms) }
+  const matches = (...texts) => {
+    const text = texts.join(' ').toLowerCase()
+    return _home.q.toLowerCase().split(/\s+/).every(word => text.includes(word))
+  }
+
+  function bookCard(idea) {
+    const about = String(idea.premise || '').trim() || B.plainText(idea.scratchpad).replace(/\s+/g, ' ').slice(0, 180)
+    const next = B.nextQuestion(idea)
+    return `<article class="idea-book" data-id="${esc(idea.id)}">${coverHtml(idea)}<div class="idea-book-body">
+      <div class="idea-book-head"><h3><button type="button" data-do="open">${esc(titleOf(idea))}</button></h3>
+        <button class="btn ghost icon sm" type="button" data-do="menu" title="Actions" aria-label="Actions for ${esc(titleOf(idea))}">⋯</button></div>
+      ${about ? `<p class="idea-book-premise">${esc(about)}</p>` : ''}
+      <ul class="idea-parts">${B.checklist(idea).map(part => `<li class="${part.done ? 'has' : ''}" aria-label="${esc(part.label)}: ${part.done ? 'started' : 'empty'}">${esc(part.label)}</li>`).join('')}</ul>
+      ${next ? `<p class="idea-next">Next: ${esc(next)}</p>` : ''}</div></article>`
+  }
+
+  function renderHome() {
+    if (!_initialized || !isListShowing()) return
+    // A redraw in the middle of typing in a bit would take the caret with it.
+    if ($('idea-bits').querySelector('.editing')) return
+    const tags = [...new Set(_ideas.filter(idea => B.groupOf(idea) !== 'novel').flatMap(idea => idea.tags || []))].sort((a, b) => a.localeCompare(b))
+    if (_home.tag && !tags.includes(_home.tag)) _home.tag = ''
+    $('idea-tag-filter').innerHTML = tags.length ? ['', ...tags].map(tag => `<button class="chip" type="button" data-tag="${esc(tag)}" aria-pressed="${_home.tag === tag}">${esc(tag) || 'All'}</button>`).join('') : ''
+    $('idea-sort').value = _home.sort
+
+    const shown = _ideas.filter(idea => (!_home.tag || idea.tags?.includes(_home.tag))
+      && matches(titleOf(idea), idea.premise || '', B.plainText(idea.scratchpad), ...(idea.tags || []), ...B.cardsOf(idea).map(card => `${card.name || ''} ${B.plainText(card.body)}`)))
+      .sort(SORTS[_home.sort] || SORTS.recent)
+    const group = name => shown.filter(idea => B.groupOf(idea) === name)
+    const bits = _bits.filter(bit => matches(bit.name || '', B.plainText(bit.body), B.kindOf(bit).label))
+    const active = group('active'), filtering = _home.q.trim() || _home.tag
+
+    $('idea-home-lanes').dataset.lane = _home.lane
+    $('idea-lanes').querySelectorAll('[data-lane]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lane === _home.lane)))
+    $('idea-bits-tab').textContent = `Loose bits (${bits.length})`
+    $('idea-bits-count').textContent = bits.length
+    $('idea-books-count').textContent = active.length
+    $('idea-bits').innerHTML = bits.map(bit => slip(bit, LOOSE)).join('')
+      || `<p class="hint">${_home.q.trim() ? 'No loose bits match.' : _bits.length ? '' : 'Nothing loose. A line, a name or a picture you catch waits here until you know which book it’s for.'}</p>`
+    $('idea-cards').innerHTML = active.map(bookCard).join('')
+      || `<p class="hint">${filtering ? 'No book ideas match.' : 'No book ideas yet. Start one here, or catch something above and make it a book later.'}</p>`
+
+    const wasOpen = new Set([...$('idea-folds').querySelectorAll('details[open]')].map(fold => fold.dataset.group))
+    const fold = (name, label, button) => {
+      const list = group(name)
+      return list.length ? `<details class="idea-fold" data-group="${name}"${_home.q.trim() || wasOpen.has(name) ? ' open' : ''}><summary>${label} (${list.length})</summary><ul>${list.map(idea => `
+        <li data-id="${esc(idea.id)}"><button type="button" class="idea-fold-title" data-do="open">${esc(titleOf(idea))}</button><span>${esc(idea.premise || '')}</span>${button}
+        <button class="btn ghost icon sm" type="button" data-do="menu" title="Actions" aria-label="Actions for ${esc(titleOf(idea))}">⋯</button></li>`).join('')}</ul></details>` : ''
+    }
+    $('idea-folds').innerHTML = fold('resting', 'Resting', '<button class="btn sm" type="button" data-do="wake">Pick it back up</button>')
+      + fold('novel', 'Became novels', '<button class="btn sm" type="button" data-do="novel">Open the novel</button>')
+    loadPictures($('idea-list-page'))
+  }
+
+  // ── the Board ───────────────────────────────────────────────
+  function initBoard() {
+    $('idea-back-btn').addEventListener('click', showList)
+    $('idea-start-btn').addEventListener('click', showStart)
+    $('idea-more-btn').addEventListener('click', e => { if (_currentIdea) ideaMenu(e.currentTarget, _currentIdea.id) })
+    for (const id of ['idea-title-input', 'idea-premise']) {
+      $(id).addEventListener('input', () => { fitText(); edited() })
+      $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && (id === 'idea-title-input' || e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.blur() } })
+    }
+    new ResizeObserver(debounce(fitText, 50)).observe($('idea-page'))
+    const notes = $('idea-scratchpad')
+    notes.addEventListener('input', edited)
+    notes.addEventListener('paste', e => {
+      const html = e.clipboardData?.getData('text/html')
+      if (!html) return
+      e.preventDefault()
+      document.execCommand('insertHTML', false, sanitizeRichHtml(html))
+    })
+    document.addEventListener('selectionchange', debounce(showPill, 180))
+    $('idea-page').addEventListener('scroll', hidePill)
+
+    const board = $('idea-board')
+    board.addEventListener('click', e => {
+      const add = e.target.closest('[data-add]')
+      if (add) return addCard(add.dataset.add)
+      const file = e.target.closest('[data-file]')
+      if (file) { const f = find(file); if (f) moveWithin(f.card, f.idea, file.dataset.file); return }
+      if (e.target.closest('[data-hide-relationship]')) return hideRelationship()
+      if (e.target.closest('[data-add-picture]')) return choosePicture(_currentIdea, 'mood')
+      onCardClick(e)
+    })
+    board.addEventListener('keydown', onCardKey)
+    board.addEventListener('contextmenu', e => { const f = e.target.closest('[data-card]') && find(e.target); if (f && !e.target.isContentEditable) { e.preventDefault(); cardMenu({ x: e.clientX, y: e.clientY }, f) } })
+  }
+
+  /** The title and premise grow with their text. */
+  function fitText() {
+    if (isListShowing()) return
+    for (const id of ['idea-title-input', 'idea-premise']) {
+      const field = $(id)
+      field.style.height = 'auto'
+      if (field.scrollHeight) field.style.height = field.scrollHeight + 'px'
+    }
+  }
+
+  function renderBoard() {
+    const idea = _currentIdea
+    if (!idea) return
+    const cols = $('idea-board').querySelector('.idea-cols')
+    const [left, stripLeft] = [cols?.scrollLeft || 0, $('idea-board').querySelector('.idea-strip')?.scrollLeft || 0]
+    const slips = section => B.cardsIn(idea, section).map(card => slip(card, idea.id)).join('')
+    const unsorted = B.cardsIn(idea, '')
+    const mood = slips('mood')
+    const add = part => `<button class="idea-add" type="button" data-add="${part.id}" aria-label="Add to ${part.label}">${icon('plus')}Add</button>`
+    const ask = part => `<button class="idea-ask" type="button" data-add="${part.id}">${esc(part.ask)}</button>`
+    $('idea-board').innerHTML = `
+      ${unsorted.length ? `<section class="idea-sort" data-drop=""><h2>To sort</h2>${unsorted.map(card => `<div class="idea-sort-row">${slip(card, idea.id)}
+        <div class="idea-sort-to" data-card="${esc(card.id)}">${B.partsFor(idea).map(part => `<button class="chip" type="button" data-file="${part.id}">${part.label}</button>`).join('')}</div></div>`).join('')}</section>` : ''}
+      <section class="idea-mood" data-drop="mood"><h2>Mood</h2>${mood ? `<div class="idea-strip" data-strip>${mood}</div>` : ask(B.MOOD)}
+        <div class="idea-mood-add">${mood ? add(B.MOOD) : ''}<button class="idea-add" type="button" data-add-picture>${icon('image')}Add a picture</button></div></section>
+      <div class="idea-cols" tabindex="0" role="group" aria-label="Parts of the story">${B.partsFor(idea).filter(part => part.id !== 'mood').map(part => {
+        const cards = slips(part.id)
+        return `<section class="idea-col" data-drop="${part.id}"><h2>${esc(part.label)}${part.id === 'relationship' && !cards ? '<button class="btn ghost sm" type="button" data-hide-relationship title="Hide this column on this idea">Hide</button>' : ''}</h2>
+          ${cards ? `<div class="idea-stack">${cards}</div>${add(part)}` : ask(part)}</section>`
+      }).join('')}</div>`
+    const next = $('idea-board').querySelector('.idea-cols')
+    next.scrollLeft = left
+    const strip = $('idea-board').querySelector('.idea-strip')
+    if (strip) strip.scrollLeft = stripLeft
+    loadPictures($('idea-board'))
+  }
+
+  function addCard(section) {
+    const part = B.PARTS.find(p => p.id === section)
+    saveIfUnsaved()
+    const card = { id: newId(), type: part.add, section, body: '', created: new Date().toISOString(), ...(section === 'people' ? { name: '' } : {}) }
+    _currentIdea.fragments.push(card)   // saved with its first words; forgotten if it gets none
+    renderBoard()
+    const el = cardEl(card.id)
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    startEditing(el.querySelector('[data-field]'))
+  }
+
+  function hideRelationship() {
+    const idea = _currentIdea
+    if (B.cardsIn(idea, 'relationship').length) return
+    syncFields()
+    idea.hideRelationship = true
+    persist(idea)
+    renderBoard()
+    toast('Relationship is hidden for this idea', () => { if (idea === _currentIdea) syncFields(); delete idea.hideRelationship; persist(idea); redraw(idea) })
+  }
+
+  function renderTags() {
+    const idea = _currentIdea
+    const wrap = $('idea-tags-wrap')
+    wrap.innerHTML = (idea.tags || []).map((tag, i) => `<span class="idea-tag-pill">${esc(tag)}<button type="button" class="idea-tag-remove" data-i="${i}" title="Remove tag" aria-label="Remove tag ${esc(tag)}">×</button></span>`).join('')
+      + `<input id="idea-tag-input" class="idea-tag-input" list="idea-tag-list" placeholder="Add a tag" aria-label="Add a tag" autocapitalize="off">
+        <datalist id="idea-tag-list">${[...new Set(_ideas.flatMap(other => other.tags || []))].filter(tag => !idea.tags?.includes(tag)).map(tag => `<option value="${esc(tag)}">`).join('')}</datalist>`
+    const change = tags => { syncFields(); const was = idea.tags; idea.tags = tags; persist(idea); renderTags(); return was }
+    wrap.querySelectorAll('.idea-tag-remove').forEach(button => button.addEventListener('click', () => {
+      const was = change(idea.tags.filter((_, i) => i !== Number(button.dataset.i)))
+      toast('Tag removed', () => { if (idea === _currentIdea) change(was); else { idea.tags = was; persist(idea) } })
+    }))
+    const input = $('idea-tag-input')
+    const addTag = refocus => {
+      const tag = input.value.trim().replace(/,+$/, '')
+      if (!tag) return
+      if (idea.tags?.includes(tag)) { input.value = ''; return }
+      change([...(idea.tags || []), tag])
+      if (refocus) $('idea-tag-input').focus()
+    }
+    input.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(true) } })
+    input.addEventListener('change', () => { if (input.isConnected && idea === _currentIdea) addTag(false) })
+  }
+
+  // ── filing from the notes ───────────────────────────────────
+  function hidePill() { document.getElementById('idea-file-pill')?.remove() }
+  function showPill() {
+    hidePill()
+    const idea = _currentIdea, selection = getSelection()
+    if (!idea || isListShowing() || !view().classList.contains('active') || !selection.rangeCount || selection.isCollapsed) return
+    const notes = $('idea-scratchpad'), range = selection.getRangeAt(0)
+    const text = selection.toString().trim()
+    if (!text || !notes.contains(range.commonAncestorContainer)) return
+    const pill = document.createElement('div')
+    pill.id = 'idea-file-pill'
+    pill.innerHTML = `<span>File a copy under</span>${B.partsFor(idea).map(part => `<button type="button" data-part="${part.id}">${part.label}</button>`).join('')}`
+    pill.addEventListener('pointerdown', e => e.preventDefault())   // keeps the selection
+    pill.addEventListener('click', e => { const part = e.target.closest('[data-part]')?.dataset.part; if (part) { hidePill(); fileText(text, part) } })
+    document.body.appendChild(pill)
+    const box = range.getBoundingClientRect()
+    pill.style.left = Math.max(8, Math.min(box.left, innerWidth - pill.offsetWidth - 8)) + 'px'
+    pill.style.top = Math.max(8, Math.min(box.bottom + 8, innerHeight - pill.offsetHeight - 8)) + 'px'
+  }
+  function fileText(text, section) {
+    const idea = _currentIdea
+    syncFields()
+    const type = section === 'scenes' && B.guessKind(text) === 'dialogue' ? 'dialogue' : B.PARTS.find(part => part.id === section).add
+    const card = { id: newId(), type, section, body: esc(text).replace(/\n/g, '<br>'), created: new Date().toISOString() }
+    idea.fragments.push(card)
+    persist(idea)
+    renderBoard()
+    toast(`Filed under ${B.partLabel(section)}. Your notes are unchanged.`, () => removeCard(card, idea, { quiet: true }))
+  }
+
+  // ── dragging ────────────────────────────────────────────────
+  function initDrag() {
+    const el = view()
+    const clear = () => el.querySelectorAll('.idea-over, .dnd-before, .dnd-after').forEach(x => x.classList.remove('idea-over', 'dnd-before', 'dnd-after'))
+    const spot = e => e.target.closest?.('[data-drop], .idea-book[data-id], #idea-bits')
+    /** The card the drop lands in front of, by where the pointer is in its column. */
+    const nextCard = (zone, e) => {
+      const across = Boolean(zone.querySelector('[data-strip]'))
+      return [...zone.querySelectorAll('.idea-slip')].find(card => {
+        const box = card.getBoundingClientRect()
+        return across ? e.clientX < box.left + box.width / 2 : e.clientY < box.top + box.height / 2
+      })
+    }
+    el.addEventListener('dragstart', e => {
+      const card = e.target.closest?.('.idea-slip')
+      const f = card && find(card)
+      if (!f) return
+      hidePill(); closeMenu()
+      _drag = { idea: f.idea, card: f.card }
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData(MIME, String(f.card.id))
+      setTimeout(() => card.classList.add('dragging'), 0)
+    })
+    el.addEventListener('dragend', () => { _drag = null; clear(); el.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')) })
+    el.addEventListener('dragover', e => {
+      const files = !_drag && imagesIn(e.dataTransfer).length
+      if (!_drag && !files) return
+      const zone = spot(e)
+      clear()
+      if (!zone && !files) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = files ? 'copy' : 'move'
+      if (!zone) return
+      if (_drag?.idea && zone.dataset.drop !== undefined) {
+        const next = nextCard(zone, e), last = [...zone.querySelectorAll('.idea-slip')].at(-1)
+        const across = Boolean(zone.querySelector('[data-strip]'))
+        const mark = next || last
+        if (mark) { mark.classList.add(across ? 'dnd-x' : 'dnd-y', next ? 'dnd-before' : 'dnd-after') }
+      }
+      if (!(zone.id === 'idea-bits' && _drag)) zone.classList.add('idea-over')
+    })
+    el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) clear() })
+    el.addEventListener('drop', e => {
+      const drag = _drag, zone = spot(e)
+      const files = drag ? [] : [...(e.dataTransfer?.files || [])].filter(file => file.type.startsWith('image/'))
+      const next = drag?.idea && zone?.dataset.drop !== undefined ? nextCard(zone, e) : null
+      _drag = null
+      clear()
+      if (!drag && !files.length) return
+      e.preventDefault()
+      if (files.length) {
+        const book = zone?.classList.contains('idea-book') ? ideaById(zone.dataset.id) : null
+        addPictures(files, { idea: book || (isListShowing() ? null : _currentIdea), section: zone?.dataset.drop || 'mood' })
+      } else if (zone?.classList.contains('idea-book')) moveAcross(drag.card, drag.idea, ideaById(zone.dataset.id))
+      else if (zone?.dataset.drop !== undefined && drag.idea) {
+        moveWithin(drag.card, drag.idea, zone.dataset.drop, next ? find(next)?.card : null)
+      }
+    })
+  }
+
+  // ── covers dialog ───────────────────────────────────────────
+  let _coverIdea = null
+  function initCoverDialog() {
+    const dialog = $('idea-cover-dialog')
+    dialog.addEventListener('click', async e => {
+      if (e.target === dialog || e.target.closest('[data-close]')) return dialog.close()
+      const idea = _coverIdea, art = e.target.closest('[data-art]')?.dataset.art, choice = e.target.closest('[data-cover]')?.dataset.cover
+      if (!idea || (!art && !choice)) return
+      if (choice === 'own') {
+        try {
+          const image = await pickFile(idea.id)
+          if (!image) return
+          dialog.close()
+          setCover(idea, { image, own: true })
+        } catch (error) { dialog.close(); failed(error) }
+        return
+      }
+      dialog.close()
+      setCover(idea, art ? { art } : choice === 'none' ? { none: true } : { art: idea.cover?.art || artFor(idea.id), auto: true })
+    })
+  }
+  function showCovers(idea) {
+    _coverIdea = idea
+    const now = idea.cover && !idea.cover.auto ? idea.cover : {}
+    $('idea-cover-list').innerHTML = QuillIdeaArt.GROUPS.map(group => `<h3>${esc(group.label)}</h3><div class="idea-cover-grid">${group.names.map(name => {
+      const { label } = QuillIdeaArt.LIST.find(art => art.name === name)
+      return `<button type="button" data-art="${name}" aria-pressed="${now.art === name}"><span class="idea-pic">${QuillIdeaArt.svg(name)}</span>${esc(label)}</button>`
+    }).join('')}</div>`).join('')
+    $('idea-cover-dialog').showModal()
+    $('idea-cover-list').scrollTop = 0
+  }
+
+  // ── starting the novel ──────────────────────────────────────
+  let _start = null   // { idea, name, kit, preview, busy } while the dialog is open
+  function initStartDialog() {
+    const dialog = $('idea-start-dialog')
+    dialog.addEventListener('cancel', e => { if (_start?.busy) e.preventDefault() })
+    dialog.addEventListener('close', () => { _start = null })
+    $('idea-hatch-cancel').addEventListener('click', () => dialog.close())
+    $('idea-start-back').addEventListener('click', () => { if (_start) { _start.preview = null; startPane('choose') } })
+    $('idea-start-stop').addEventListener('click', () => dialog.close())
+    $('idea-start-choose').addEventListener('submit', e => { e.preventDefault(); beginNovel() })
+    $('idea-start-confirm').addEventListener('click', () => makeNovel(IdeaAI.readPreview()))
+  }
+  function startPane(pane) {
+    for (const name of ['choose', 'loading', 'preview']) $(`idea-start-${name}`).hidden = name !== pane
+    $('idea-start-dialog').classList.toggle('wide', pane === 'preview')
+    startError('')
+  }
+  function startError(message) {
+    for (const el of document.querySelectorAll('.idea-start-error')) el.textContent = message
+  }
+  function showStart() {
+    const idea = _currentIdea
+    if (!idea || idea.novel) return
+    saveIfUnsaved()
+    syncFields()
+    persist(idea, { touch: false })
+    _start = { idea }
+    $('idea-start-name').value = titleOf(idea) === 'Untitled idea' ? '' : titleOf(idea)
+    $('idea-start-rows').innerHTML = B.novelRows(idea).map(row => `<li><label><input type="checkbox" value="${row.id}" checked><span>${esc(row.label)}</span><small>${esc(row.to)}</small></label></li>`).join('')
+      || '<li class="hint">Nothing to bring yet. You’ll start with an empty novel.</li>'
+    $('idea-start-ai').checked = false
+    startPane('choose')
+    $('idea-start-dialog').showModal()
+    $('idea-start-name').select()
+  }
+  async function beginNovel() {
+    const start = _start, name = $('idea-start-name').value.trim()
+    if (!start || start.busy) return
+    if (!name) { startError('Give the novel a name first.'); $('idea-start-name').focus(); return }
+    if (/[\\/]/.test(name) || name.startsWith('.')) return startError('A name can’t start with a full stop or contain a slash.')
+    const picks = [...$('idea-start-rows').querySelectorAll('input:checked')].map(box => box.value)
+    Object.assign(start, { name, kit: B.carry(start.idea, picks) })
+    if (!$('idea-start-ai').checked) return makeNovel(null)
+
+    if (!await QuillAI.hasKey()) return startError('Suggestions need AI. Connect it in Settings → AI, or untick the box to start without it.')
+    // Only what the writer isn't bringing themselves.
+    const { kit } = start
+    const sections = new Set(['novel', 'beats', !kit.characters.length && 'characters', !kit.wbCards.length && 'worldbible'].filter(Boolean))
+    startPane('loading')
+    try {
+      const preview = await IdeaAI.suggest(start.idea, sections, message => { $('idea-start-message').textContent = message })
+      if (_start !== start) return   // cancelled while it was thinking
+      preview.novel = { ...preview.novel, logline: kit.logline || preview.novel?.logline || '' }
+      IdeaAI.renderPreview(preview)
+      startPane('preview')
+    } catch (error) {
+      if (_start !== start) return
+      startPane('choose')
+      startError(error.name === 'AbortError' ? 'That took too long. Try again, or start without suggestions.' : `AI error: ${error.message}`)
+    }
+  }
+  async function makeNovel(preview) {
+    const start = _start
+    if (!start?.kit || start.busy) return
+    const { idea, name, kit } = start
+    start.busy = true
+    const buttons = $('idea-start-dialog').querySelectorAll('.btn.primary')
+    buttons.forEach(button => { button.disabled = true })
+    const result = await window.quill.hatchIdeaCommit({
+      name, ideaId: idea.id,
+      novel: { ...(preview?.novel || {}), logline: preview ? preview.novel?.logline : kit.logline },
+      characters: [...kit.characters, ...(preview?.characters || [])],
+      wbCards: [...kit.wbCards, ...(preview?.wbCards || [])],
+      beats: preview?.beats || [], beatTemplate: preview?.beatTemplate || 'generic',
+      scenes: kit.scenes, scraps: kit.scraps, pictures: kit.pictures,
+    }).catch(error => ({ ok: false, error: error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') }))
+    start.busy = false
+    buttons.forEach(button => { button.disabled = false })
+    if (!result.ok) return startError(result.error || 'The novel could not be started.')
+    idea.novel = result.novel
+    $('idea-start-dialog').close()
+    await Tree.refresh()
+    App.loadDashboard()
+    await App.openNovelWorkspace(result.path, 'overview')
+    refreshLists()
+    toast(result.warning ? `${name} is ready, but the idea could not be linked to it: ${result.warning}`
+      : `${name} is a novel now. The idea is still in Ideas, under Became novels.`)
+  }
+
+  function renderNovelLink() {
+    const idea = _currentIdea, link = $('idea-novel-link')
+    $('idea-start-btn').hidden = Boolean(idea.novel)
+    link.hidden = !idea.novel
+    if (!idea.novel) return
+    const show = (text, button, action) => {
+      link.innerHTML = `<span>${text}</span><button class="btn" type="button">${button}</button>`
+      link.lastElementChild.addEventListener('click', action)
+    }
+    show(`This idea became <b>${esc(idea.novel.title)}</b>. The idea stays here as you left it.`, 'Open the novel', () => openNovel(idea))
+    window.quill.ideaNovel(idea.novel).then(found => {
+      if (idea !== _currentIdea || !idea.novel) return
+      if (!found?.path) show(`This idea became <b>${esc(idea.novel.title)}</b>, which isn’t in your library now.`, 'Make it a book idea again', () => unlinkNovel(idea))
+      else if (found.title !== idea.novel.title) link.querySelector('b').textContent = found.title
+    }).catch(() => {})
+  }
+  async function openNovel(idea) {
+    const found = await window.quill.ideaNovel(idea.novel).catch(() => null)
+    if (!found?.path) return toast(`${idea.novel.title} isn’t in your library now.`)
+    leaveIdea()
+    view().classList.add('no-idea')
+    await App.openNovelWorkspace(found.path, 'overview')
+  }
+  async function unlinkNovel(idea) {
+    const was = idea.novel
+    if (idea === _currentIdea) syncFields()
+    delete idea.novel
+    await persist(idea)
+    if (idea === _currentIdea) renderNovelLink()
+    refreshLists()
+    toast('Back with your book ideas', async () => { idea.novel = was; await persist(idea); if (idea === _currentIdea) renderNovelLink(); refreshLists() })
   }
 
   return {
-    init, loadIdeas, showList, openIdea, openNewIdea: createNewIdea, renderIdeaList,
-    createFromInbox, setIdeaStatus, getCurrentIdeaId, updateIdeaTitle, duplicateIdea, deleteIdeaById,
+    init, loadIdeas, showList, openIdea, openNewIdea: createNewIdea, createFromInbox, flushPending, ideaMenu,
+    setIdeaStatus, updateIdeaTitle, duplicateIdea, deleteIdeaById,
+    getCurrentIdeaId: () => _currentIdea?.id || null,
+    looseCount: () => _bits.length,
   }
-
 })()

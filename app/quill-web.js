@@ -3531,6 +3531,12 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         ideaImagePath: (args) => ipcRenderer2.invoke("idea-image-path", args),
         deleteIdeaImage: (args) => ipcRenderer2.invoke("delete-idea-image", args),
         copyIdeaImages: (args) => ipcRenderer2.invoke("copy-idea-images", args),
+        getIdeaBits: () => ipcRenderer2.invoke("get-idea-bits"),
+        saveIdeaBit: (args) => ipcRenderer2.invoke("save-idea-bit", args),
+        deleteIdeaBit: (id) => ipcRenderer2.invoke("delete-idea-bit", id),
+        moveIdeaBit: (args) => ipcRenderer2.invoke("move-idea-bit", args),
+        dropIdeaPictures: (args) => ipcRenderer2.invoke("drop-idea-pictures", args),
+        ideaNovel: (args) => ipcRenderer2.invoke("idea-novel", args),
         hatchIdeaPreview: (args) => ipcRenderer2.invoke("hatch-idea-preview", args),
         hatchIdeaCommit: (args) => ipcRenderer2.invoke("hatch-idea-commit", args),
         // Author HQ
@@ -12539,6 +12545,19 @@ ${str(e.text).trim()}
         }
         return newer;
       }
+      function combineIdeas(newer, older) {
+        if (!Array.isArray(newer) || !Array.isArray(older)) return combineJson(newer, older);
+        const combined = newer.length ? combineJson(newer, older) : older;
+        const cards = (idea) => Array.isArray(idea?.fragments) ? idea.fragments : [];
+        const others = new Map(older.map((idea) => [idea?.id, idea]));
+        return combined.map((idea) => {
+          const other = others.get(idea?.id);
+          if (!other || other === idea) return idea;
+          const has = (card) => cards(idea).some((c) => card?.id !== void 0 && c?.id === card.id || JSON.stringify(c) === JSON.stringify(card));
+          const extra = cards(other).filter((card) => !has(card));
+          return extra.length ? { ...idea, fragments: [...cards(idea), ...extra] } : idea;
+        });
+      }
       var STATS_DEVICE_ONLY = [
         "featureUse",
         "totalSessions",
@@ -12690,7 +12709,7 @@ ${body}
         for (const c of copies) if (!out.includes(c.name) && present.has(c.name)) out.push(c.name);
         return out;
       }
-      module.exports = { MANIFEST, STATS, IGNORED, isData, isScene, sha256: sha2563, copyName, detectMoves, sceneIds, chooseBase, planMerge, planItems, nextBase, nextIds, combineJson, combineStats, combineAchievements, combineProjectTime, retitleScene, orderWithCopies };
+      module.exports = { MANIFEST, STATS, IGNORED, isData, isScene, sha256: sha2563, copyName, detectMoves, sceneIds, chooseBase, planMerge, planItems, nextBase, nextIds, combineJson, combineIdeas, combineStats, combineAchievements, combineProjectTime, retitleScene, orderWithCopies };
     }
   });
 
@@ -12903,18 +12922,18 @@ ${line}`;
           return {};
         }
       }
-      function readJsonForUpdate(file) {
+      function readJsonForUpdate(file, { list: list2 = false } = {}) {
         let raw;
         try {
           raw = fs.readFileSync(file, "utf8");
         } catch (error) {
-          if (error.code === "ENOENT") return {};
+          if (error.code === "ENOENT") return list2 ? [] : {};
           throw error;
         }
-        if (!raw.trim()) return {};
+        if (!raw.trim()) return list2 ? [] : {};
         try {
           const data = JSON.parse(raw);
-          if (data && typeof data === "object" && !Array.isArray(data)) return data;
+          if (data && typeof data === "object" && Array.isArray(data) === list2) return data;
         } catch {
         }
         const dir = path5.dirname(file);
@@ -16826,9 +16845,10 @@ ${parsed.body}`)) continue;
         }
         pages.sort((a, b) => b.mtimeMs - a.mtimeMs);
         const ideas = (Array.isArray(readIdeas()) ? readIdeas() : []).filter((idea) => {
-          const fragments = Array.isArray(idea?.fragments) ? idea.fragments.map((fragment) => fragment?.body || "").join("\n") : "";
+          const fragments = Array.isArray(idea?.fragments) ? idea.fragments.map((fragment) => `${fragment?.name || ""} ${fragment?.body || ""}`).join("\n") : "";
           const tags = Array.isArray(idea?.tags) ? idea.tags.join(" ") : "";
           return pattern.test(`${idea?.title || ""}
+${idea?.premise || ""}
 ${idea?.scratchpad || ""}
 ${fragments}
 ${tags}`);
@@ -18929,20 +18949,22 @@ ${body.trim()}`;
         }
         return dir;
       }
+      function ensureUnsortedDir(novelDir) {
+        let found = unsortedDir(novelDir);
+        if (!found) {
+          let name2 = UNSORTED_FOLDER, n = 2;
+          while (fs.existsSync(path5.join(novelDir, name2))) name2 = `${UNSORTED_FOLDER} ${n++}`;
+          found = path5.join(novelDir, name2);
+          fs.mkdirSync(found);
+          writeMeta(found, { folder_type: "unsorted", folder_title: "Unsorted", file_order: [] });
+          const order = Array.isArray(readMeta(novelDir).folder_order) ? readMeta(novelDir).folder_order : [];
+          if (!order.includes(name2)) writeMeta(novelDir, { folder_order: [...order, name2] });
+        }
+        return found;
+      }
       ipcMain2.handle("ensure-unsorted-folder", (_, novelRel) => {
         try {
-          const dir = topNovelDir(novelRel);
-          let found = unsortedDir(dir);
-          if (!found) {
-            let name2 = UNSORTED_FOLDER, n = 2;
-            while (fs.existsSync(path5.join(dir, name2))) name2 = `${UNSORTED_FOLDER} ${n++}`;
-            found = path5.join(dir, name2);
-            fs.mkdirSync(found);
-            writeMeta(found, { folder_type: "unsorted", folder_title: "Unsorted", file_order: [] });
-            const order = Array.isArray(readMeta(dir).folder_order) ? readMeta(dir).folder_order : [];
-            if (!order.includes(name2)) writeMeta(dir, { folder_order: [...order, name2] });
-          }
-          return { ok: true, path: path5.relative(ROOT, found).replace(/\\/g, "/") };
+          return { ok: true, path: path5.relative(ROOT, ensureUnsortedDir(topNovelDir(novelRel))).replace(/\\/g, "/") };
         } catch (error) {
           return { ok: false, error: error.message };
         }
@@ -20475,9 +20497,10 @@ ${sc.text}`);
             if (action.alt && nameSide === action.altSide) relocations.push({ from: action.rel, to: action.alt });
           } else if (action.op === "combine") {
             let combined = null;
+            const combine = [".ideas/ideas.json", ".ideas/bits.json"].includes(action.rel) ? BackupMerge.combineIdeas : BackupMerge.combineJson;
             try {
               const mine = JSON.parse(fs.readFileSync(target2, "utf8")), theirs = JSON.parse(fs.readFileSync(source, "utf8"));
-              combined = action.newer === "remote" ? BackupMerge.combineJson(theirs, mine) : BackupMerge.combineJson(mine, theirs);
+              combined = action.newer === "remote" ? combine(theirs, mine) : combine(mine, theirs);
             } catch {
             }
             if (combined) atomicWriteFileSync(target2, JSON.stringify(combined), "utf8");
@@ -20655,6 +20678,8 @@ ${sc.text}`);
         ".revisions.json": "Revision notes",
         ".brainstorm-history.json": "Brainstorm conversations",
         "author.json": "Author HQ",
+        "ideas.json": "Ideas",
+        "bits.json": "Loose bits in Ideas",
         "sales.json": "Author HQ sales"
       };
       var dataFileName = (name2) => DATA_FILE_NAMES[name2] || name2;
@@ -21111,18 +21136,125 @@ ${sc.text}`);
       }
       ipcMain2.handle("get-ideas", () => readIdeas());
       ipcMain2.handle("save-idea", (_, idea) => {
-        const ideas = readIdeas();
+        const ideas = readJsonForUpdate(IDEAS_FILE, { list: true });
         const idx = ideas.findIndex((i2) => i2.id === idea.id);
         if (idx >= 0) ideas[idx] = idea;
         else ideas.unshift(idea);
         writeIdeas(ideas);
         return { ok: true };
       });
-      ipcMain2.handle("delete-idea", (_, id) => {
-        writeIdeas(readIdeas().filter((i2) => i2.id !== id));
+      ipcMain2.handle("delete-idea", (_, arg) => {
+        const { id, keepPictures = false } = arg && typeof arg === "object" ? arg : { id: arg };
+        writeIdeas(readJsonForUpdate(IDEAS_FILE, { list: true }).filter((i2) => i2.id !== id));
         const dir = ideaImageDir(id);
-        if (dir) fs.rmSync(dir, { recursive: true, force: true });
+        if (dir && !keepPictures) fs.rmSync(dir, { recursive: true, force: true });
         return { ok: true };
+      });
+      var IDEA_BITS_FILE = path5.join(IDEAS_DIR, "bits.json");
+      var LOOSE_BITS = "_loose";
+      function writeIdeaBits(bits2) {
+        ensureIdeasDir();
+        atomicWriteFileSync(IDEA_BITS_FILE, JSON.stringify(bits2), "utf8");
+      }
+      ipcMain2.handle("get-idea-bits", () => {
+        try {
+          const bits2 = JSON.parse(fs.readFileSync(IDEA_BITS_FILE, "utf8"));
+          return Array.isArray(bits2) ? bits2.filter((bit) => bit && typeof bit === "object") : [];
+        } catch {
+          return [];
+        }
+      });
+      ipcMain2.handle("save-idea-bit", (_, { bit, index } = {}) => {
+        if (!bit || typeof bit !== "object" || !SAFE_ID.test(String(bit.id ?? ""))) return { ok: false, error: "Not an idea Quill can save." };
+        const bits2 = readJsonForUpdate(IDEA_BITS_FILE, { list: true });
+        const at = bits2.findIndex((b) => String(b?.id) === String(bit.id));
+        if (at >= 0) bits2[at] = bit;
+        else bits2.splice(Number.isInteger(index) ? index : 0, 0, bit);
+        writeIdeaBits(bits2);
+        return { ok: true };
+      });
+      ipcMain2.handle("delete-idea-bit", (_, id) => {
+        writeIdeaBits(readJsonForUpdate(IDEA_BITS_FILE, { list: true }).filter((b) => String(b?.id) !== String(id)));
+        return { ok: true };
+      });
+      ipcMain2.handle("move-idea-bit", (_, { from = null, to = null, id, changes = {}, index } = {}) => {
+        if (from === to) return { ok: false, error: "It is already there." };
+        const same = (card) => String(card?.id) === String(id);
+        const read = (where) => {
+          if (where === null) {
+            const cards = readJsonForUpdate(IDEA_BITS_FILE, { list: true });
+            return { cards, write: () => writeIdeaBits(cards) };
+          }
+          const ideas = readJsonForUpdate(IDEAS_FILE, { list: true });
+          const idea = ideas.find((i2) => i2.id === where);
+          if (!idea) return null;
+          if (!Array.isArray(idea.fragments)) idea.fragments = [];
+          return { cards: idea.fragments, write: () => writeIdeas(ideas) };
+        };
+        let copied = null;
+        try {
+          const source = read(from), target2 = read(to);
+          const card = source?.cards.find(same);
+          if (!card || !target2) return { ok: false, error: "That idea is no longer there." };
+          const moved = { ...card };
+          for (const key of ["section", "type"]) {
+            if (typeof changes[key] === "string") moved[key] = changes[key];
+            else if (changes[key] === null) delete moved[key];
+          }
+          while (target2.cards.some((c) => String(c?.id) === String(moved.id))) moved.id = crypto2.randomBytes(6).toString("hex");
+          const picture = card.image && ideaImagePath(from ?? LOOSE_BITS, card.image);
+          if (picture && safeChildStat(picture)?.isFile()) {
+            const dir = ideaImageDir(to ?? LOOSE_BITS);
+            if (!dir) return { ok: false, error: "That idea can\u2019t hold pictures." };
+            fs.mkdirSync(dir, { recursive: true });
+            moved.image = newIdeaImageFile(path5.extname(card.image).toLowerCase());
+            copied = path5.join(dir, moved.image);
+            fs.copyFileSync(picture, copied);
+            if (fs.statSync(copied).size !== fs.statSync(picture).size) throw new Error("The picture could not be copied.");
+          }
+          target2.cards.splice(Number.isInteger(index) ? index : to === null ? 0 : target2.cards.length, 0, moved);
+          target2.write();
+          if (!read(to)?.cards.some((c) => String(c?.id) === String(moved.id))) throw new Error("It could not be saved in its new place.");
+          copied = null;
+          const left = read(from);
+          left.cards.splice(left.cards.findIndex(same), 1);
+          left.write();
+          if (picture) fs.rmSync(picture, { force: true });
+          return { ok: true, card: moved };
+        } catch (error) {
+          if (copied) try {
+            fs.rmSync(copied, { force: true });
+          } catch {
+          }
+          return { ok: false, error: error.message };
+        }
+      });
+      ipcMain2.handle("drop-idea-pictures", (_, { ideaId, file } = {}) => {
+        try {
+          const loose = ideaId === LOOSE_BITS;
+          const idea = loose ? null : readJsonForUpdate(IDEAS_FILE, { list: true }).find((i2) => i2.id === ideaId);
+          if (file === void 0) {
+            const dir = ideaImageDir(ideaId);
+            if (!dir || idea || loose) return { ok: false };
+            fs.rmSync(dir, { recursive: true, force: true });
+            return { ok: true };
+          }
+          const cards = loose ? readJsonForUpdate(IDEA_BITS_FILE, { list: true }) : idea?.fragments || [];
+          const full = ideaImagePath(ideaId, file);
+          if (!full || idea?.cover?.image === file || cards.some((card) => card?.image === file)) return { ok: false };
+          fs.rmSync(full, { force: true });
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: error.message };
+        }
+      });
+      ipcMain2.handle("idea-novel", (_, { id, path: rel } = {}) => {
+        const novels = fs.readdirSync(ROOT).filter((name2) => !name2.startsWith(".") && safeChildStat(path5.join(ROOT, name2))?.isDirectory());
+        const found = novels.find((name2) => {
+          const meta2 = readMeta(path5.join(ROOT, name2));
+          return id ? meta2.project_id === id : name2 === rel && meta2.folder_type === "novel";
+        });
+        return found ? { path: found, title: String(readMeta(path5.join(ROOT, found)).folder_title || found) } : { path: null };
       });
       var IDEA_IMAGES_DIR = path5.join(IDEAS_DIR, "images");
       var IDEA_IMAGE_MAX_BYTES = 15 * 1024 * 1024;
@@ -21859,10 +21991,36 @@ Rules:
           return { ok: false, error: err2.message };
         }
       });
-      ipcMain2.handle("hatch-idea-commit", (_, { novel, characters, wbCards, beats, beatTemplate, name: name2 }) => {
-        const folderPath = inRoot(segment(name2));
+      ipcMain2.handle("hatch-idea-commit", (_, args) => {
+        const name2 = segment(args.name);
+        const folderPath = inRoot(name2);
         if (fs.existsSync(folderPath)) return { ok: false, error: "A project with that name already exists." };
-        fs.mkdirSync(folderPath, { recursive: true });
+        let projectId;
+        try {
+          fs.mkdirSync(folderPath, { recursive: true });
+          projectId = writeHatchedNovel(folderPath, { ...args, name: name2 });
+        } catch (error) {
+          fs.rmSync(folderPath, { recursive: true, force: true });
+          return { ok: false, error: `The novel could not be started: ${error.message}` };
+        }
+        noteFeature("hatch");
+        const novel = { id: projectId, path: name2, title: name2, started: (/* @__PURE__ */ new Date()).toISOString() };
+        if (args.ideaId) {
+          try {
+            const ideas = readJsonForUpdate(IDEAS_FILE, { list: true });
+            const idea = ideas.find((i2) => i2.id === args.ideaId);
+            if (idea) {
+              idea.novel = novel;
+              writeIdeas(ideas);
+            }
+          } catch (error) {
+            return { ok: true, path: name2, novel, warning: error.message };
+          }
+        }
+        return { ok: true, path: name2, novel };
+      });
+      function writeHatchedNovel(folderPath, { novel, characters, wbCards, beats, beatTemplate, name: name2, ideaId, scenes, scraps, pictures }) {
+        const projectId = crypto2.randomUUID();
         const beatsObj = {};
         (beats || []).forEach((b) => {
           if (b.id && b.text) beatsObj[b.id] = b.text;
@@ -21871,6 +22029,9 @@ Rules:
         writeMeta(folderPath, {
           folder_type: "novel",
           folder_title: name2,
+          project_id: projectId,
+          project_color: nextProjectColor(projectId, folderPath),
+          project_status: "active",
           logline: n.logline || "",
           genre: n.genre || "",
           themes: n.themes || "",
@@ -21956,9 +22117,39 @@ ${card.body || ""}`;
         fs.mkdirSync(act1Path, { recursive: true });
         writeMeta(act1Path, { folder_type: "act", folder_title: "Act 1", folder_order: [] });
         writeMeta(folderPath, { folder_order: ["Act 1", "World Bible"] });
-        noteFeature("hatch");
-        return { ok: true, path: name2 };
-      });
+        if (scenes?.length) {
+          const dir = ensureUnsortedDir(folderPath), order = [];
+          for (const scene of scenes) {
+            const title = String(scene.title || "").trim() || "Scene idea";
+            const text = String(scene.text || "").trim();
+            const base = slug(title, localDateKey());
+            let file = `${base}.md`, c = 1;
+            while (fs.existsSync(path5.join(dir, file))) file = `${base}-${c++}.md`;
+            const raw = buildFM(title, now, [], "", "", "lora", sceneId());
+            atomicWriteFileSync(path5.join(dir, file), setFrontmatterField(raw, "scene_synopsis", text.replace(/\s+/g, " ")), "utf8");
+            atomicWriteFileSync(path5.join(dir, file.replace(/\.md$/, ".brief.json")), JSON.stringify({ version: 1, freewrite: text }), "utf8");
+            order.push(file);
+          }
+          writeMeta(dir, { file_order: order });
+        }
+        if (scraps?.length) {
+          atomicWriteFileSync(path5.join(folderPath, ".scraps.json"), JSON.stringify({ scraps: scraps.map(cleanScrap) }), "utf8");
+        }
+        if (pictures?.length) {
+          const dir = path5.join(folderPath, ".concept-art"), images = [];
+          fs.mkdirSync(dir);
+          for (const picture of pictures) {
+            const src = ideaImagePath(ideaId, picture.file);
+            if (!src || !safeChildStat(src)?.isFile()) continue;
+            const id = "ca_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+            const file = id + path5.extname(src).toLowerCase();
+            fs.copyFileSync(src, path5.join(dir, file));
+            images.push({ id, file, caption: String(picture.caption || ""), tags: [], originalName: picture.file, added: (/* @__PURE__ */ new Date()).toISOString() });
+          }
+          _caWriteManifest(path5.relative(ROOT, folderPath), { images });
+        }
+        return projectId;
+      }
       function importFolderName(title, fallback, taken) {
         const base = String(title ?? "").replace(/[\/\\:\u0000-\u001f]+/g, "-").replace(/^[.\s]+/, "").trim().slice(0, 120) || fallback;
         if (!base) return "";
@@ -23956,7 +24147,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-24T04:02:40.433Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-24T07:33:45.454Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

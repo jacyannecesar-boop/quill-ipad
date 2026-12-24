@@ -13,6 +13,14 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-24', title: 'Ideas, reorganized', items: [
+      'Catch an idea in seconds: type it at the top of Ideas and press Enter. It waits in Loose bits until you drag it onto a book, or press ⋯ to choose one. Pictures can be pasted or dropped in too.',
+      'Each book idea opens as a Board, with columns for People, Relationship, Conflict, World, Scenes & lines and Ending, and Mood across the top. Your notes, fragments, tags and pictures are all there; fragments Quill can’t place wait in To sort.',
+      'Book ideas have covers. Choose from 31 drawings, including romantasy and urban fantasy sets, or use your own picture: ⋯, then Change cover.',
+      'Start this novel replaces Hatch and no longer needs AI. Tick what comes along, and the idea stays in Ideas, linked to its novel.',
+      'Shelved ideas are now under Resting, at the bottom of the page. Moving or deleting something in Ideas offers Undo.',
+      'Small icon buttons in Style Lab, such as the ✕ that removes a highlight, respond to clicks again.',
+    ] },
     { date: '2026-12-24', title: 'Copy a scene, or the whole manuscript on iPhone', items: [
       'Copy scene puts the whole scene on the clipboard: the two-pages button at the right of the toolbar, or Copy scene in the ⋯ menu (on iPhone, only the menu). Italics and bold come along; revision notes stay behind.',
       'iPhone: open a novel and tap Copy manuscript, above its chapters, to copy every written scene with its chapter headings.',
