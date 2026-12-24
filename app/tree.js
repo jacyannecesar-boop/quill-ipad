@@ -376,6 +376,16 @@ const Tree = (() => {
         await App.openFolder(result.path, 'act')
       }
       actions.appendChild(act)
+      // The iPhone has no Read Draft, so this is its way to take the whole text elsewhere.
+      if (document.documentElement.classList.contains('web-phone')) {
+        const copy = document.createElement('button')
+        copy.type = 'button'
+        copy.className = 'btn sm'
+        copy.id = 'workspace-copy-manuscript'
+        copy.textContent = 'Copy manuscript'
+        copy.onclick = () => CopyText.manuscript(project.path)
+        actions.appendChild(copy)
+      }
     }
     wrap.appendChild(actions)
     const manuscriptChildren = (project.children || []).filter(child =>

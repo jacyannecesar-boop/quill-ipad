@@ -46,6 +46,7 @@ window.QuillHelp = (() => {
     ['Keeping work safe', [
       ['Snapshots', 'The camera button saves this scene as it is now; restore an older version from the same place.'],
       ['Recovery', 'Backups of your whole library: the clock in the strip at the left, or the foot of the list on iPhone.'],
+      ['Copy scene', 'Copies the whole scene to paste elsewhere: the two-pages button at the right of the toolbar, or the ⋯ menu. Revision notes are left out. On iPhone, Copy manuscript above a novel’s chapters copies the whole book.'],
       ['Read draft', 'Your chapter or novel as manuscript pages, ready to export to PDF or Word.'],
     ]],
   ]

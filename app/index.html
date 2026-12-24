@@ -191,6 +191,9 @@
     </button>
     <div id="tb-right">
       <span class="save-indicator" id="save-indicator"></span>
+      <button class="tb-btn" id="copy-scene-btn" data-tip="Copy scene — the whole scene, ready to paste elsewhere" data-views="editor">
+        <svg viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></svg>
+      </button>
       <button class="tb-btn" id="snapshot-btn" data-tip="Snapshots — save this scene as it is now, or restore an earlier version" data-views="editor" style="display:none">
         <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       </button>
@@ -209,6 +212,7 @@
     <button role="menuitem" data-fmt="removeFormat;formatBlock,p" data-tip="Clear formatting — plain body text"><span>⌫</span> Clear formatting</button>
     <div class="tb-menu-sep"></div>
     <div class="tb-menu-label">Tools</div>
+    <button role="menuitem" id="more-copy-scene" data-tip="Copy scene — the whole scene, ready to paste elsewhere" data-views="editor"><span>⧉</span> Copy scene</button>
     <button role="menuitem" id="more-synonyms" data-tip="Synonyms for the word at the cursor" data-shortcut="synonyms"><span>≈</span> Synonyms</button>
     <button role="menuitem" id="grammar-btn" data-tip="Grammar and style check for this scene"><span>✓</span> Grammar &amp; style check</button>
     <button role="menuitem" id="more-search" data-tip="Search all your writing" data-shortcut="searchAll"><span>⌕</span> Search all files</button>
@@ -2023,6 +2027,7 @@
 <script src="manuscript-docx.js"></script>
 <script src="read-draft.js"></script>
 <script src="chapter.js"></script>
+<script src="copy-text.js"></script>
 <script src="board.js"></script>
 <script src="scraps.js"></script>
 <script src="freewrite.js"></script>

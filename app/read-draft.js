@@ -311,7 +311,7 @@ const ReadDraft = (() => {
     let chapterNo = startChapter - 1, actNo = 0, placed = 0, sceneInChapter = 0
     for (const s of sections) {
       if (state.cancelled) return words
-      if (s.type === 'act') { openingPage(state, 'act', ++actNo, s.title); continue }
+      if (s.type === 'act') { openingPage(state, 'act', ++actNo, s.title); sceneInChapter = 0; continue }
       // Unsorted scenes close the draft under a plain heading that takes no chapter number.
       if (s.type === 'chapter' && s.unsorted) { openingPage(state, 'unsorted', 0, s.title); sceneInChapter = 0; continue }
       if (s.type === 'chapter') { openingPage(state, 'chapter', ++chapterNo, s.title); sceneInChapter = 0; continue }

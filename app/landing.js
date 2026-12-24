@@ -3899,15 +3899,19 @@ const Landing = (() => {
   // The draft as Markdown, prose only: a scene with no words (or only [stubs]) is left out,
   // and so is any chapter or act left with nothing in it. Built for pasting into a chat,
   // where a hundred empty outline headings would bury the pages that exist.
-  async function buildProseMd(novelPath) {
+  async function buildProseMd(novelPath, title = _meta.folder_title) {
     const sections = await window.quill.assembleNovel(novelPath).catch(() => [])
-    const name = (_meta.folder_title || novelPath.split('/').pop() || 'Novel')
-    let md = '', act = null, chapter = null, sceneInChapter = false
+    const name = (title || novelPath.split('/').pop() || 'Novel')
+    let md = '', act = null, actPath = '', chapter = null, sceneInChapter = false
     sections.forEach(s => {
-      if (s.type === 'act')          { act = s.title; chapter = null }
+      if (s.type === 'act')          { act = s.title; actPath = s.path; chapter = null; sceneInChapter = false }
       // Unsorted scenes sit after the last act, so they get a top-level heading of their own.
       else if (s.type === 'chapter' && s.unsorted) { act = s.title; chapter = null; sceneInChapter = false }
-      else if (s.type === 'chapter') { chapter = s.title; sceneInChapter = false }
+      else if (s.type === 'chapter') {
+        chapter = s.title; sceneInChapter = false
+        // A chapter outside the act before it doesn't take that act's unused heading.
+        if (act !== null && !s.path.startsWith(actPath + '/')) act = null
+      }
       else if (s.type === 'scene' && QuillWords.countPlain(s.body || '') > 0) {
         if (act !== null)     { md += `${md ? '---\n\n' : ''}# ${act}\n\n`; act = null }
         if (chapter !== null) { md += `## ${chapter}\n\n`; chapter = null }
@@ -4021,6 +4025,6 @@ const Landing = (() => {
 
   function isInSubView() { return _inCharSheet }
 
-  return { open, openCharSheet, openCharacter, goBack, isInSubView, flushPending, activateNovelTab, acceptCharacter, openScenePlan, buildUnsortedScene, openBridge,
+  return { open, buildProseMd, openCharSheet, openCharacter, goBack, isInSubView, flushPending, activateNovelTab, acceptCharacter, openScenePlan, buildUnsortedScene, openBridge,
            selectTimelineEvent, selectTimelineScene }
 })()

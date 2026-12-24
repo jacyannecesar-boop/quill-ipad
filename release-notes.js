@@ -13,6 +13,11 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-24', title: 'Copy a scene, or the whole manuscript on iPhone', items: [
+      'Copy scene puts the whole scene on the clipboard: the two-pages button at the right of the toolbar, or Copy scene in the ⋯ menu (on iPhone, only the menu). Italics and bold come along; revision notes stay behind.',
+      'iPhone: open a novel and tap Copy manuscript, above its chapters, to copy every written scene with its chapter headings.',
+      'Read Draft and the manuscript exports now include chapters that aren’t in an act. In a novel with acts, they used to be left out.',
+    ] },
     { date: '2026-12-22', title: 'Hide either side of the sidebar', items: [
       'The icon strip and the project list now hide separately. Two buttons at the left of the toolbar do it: the first for the strip (⌘⇧\\), the second for the project list (⌘\\). Quill remembers how you left them.',
       'Leaving focus mode brings the sidebar back the way it was.',

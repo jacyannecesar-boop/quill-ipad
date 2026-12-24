@@ -139,7 +139,7 @@ window.Dnd = (() => {
   // A short-lived "Undo" after a move that changed files on disk. Shares the revision-note
   // toast's element and styling.
   let _toastTimer = null
-  function undoToast(message, undo) {
+  function undoToast(message, undo, ms = 8000) {
     let node = document.getElementById('rv-toast')
     if (!node) {
       node = document.createElement('div')
@@ -157,7 +157,7 @@ window.Dnd = (() => {
     }
     node.classList.add('show')
     clearTimeout(_toastTimer)
-    _toastTimer = setTimeout(() => node.classList.remove('show'), 8000)
+    _toastTimer = setTimeout(() => node.classList.remove('show'), ms)
   }
 
   return { sortable, move, finalIndex, mime, undoToast }

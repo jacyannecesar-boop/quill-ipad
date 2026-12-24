@@ -19601,6 +19601,11 @@ ${sc.text}`);
           for (const entry of sortedDirs(folderPath)) {
             const full = path5.join(folderPath, entry);
             const meta2 = readMeta(full);
+            if (meta2.folder_type === "act" && folderPath === dir) {
+              out.push({ type: "act", title: meta2.folder_title || entry, path: path5.relative(ROOT, full).replace(/\\/g, "/") });
+              out.push(...getScenesIn(full), ...getChaptersIn(full));
+              continue;
+            }
             if (NOT_CHAPTER_TYPES.has(meta2.folder_type)) continue;
             const title = meta2.folder_title || entry;
             out.push({ type: "chapter", title, path: path5.relative(ROOT, full).replace(/\\/g, "/") });
@@ -19608,25 +19613,7 @@ ${sc.text}`);
           }
           return out;
         }
-        const sections = [];
-        const novelMeta = readMeta(dir);
-        const novelTitle = novelMeta.folder_title || (novelPath ? novelPath.split("/").pop() : "Novel");
-        const actDirs = sortedDirs(dir).filter((e) => readMeta(path5.join(dir, e)).folder_type === "act");
-        if (actDirs.length) {
-          for (const actEntry of actDirs) {
-            const actFull = path5.join(dir, actEntry);
-            const actMeta = readMeta(actFull);
-            sections.push({
-              type: "act",
-              title: actMeta.folder_title || actEntry,
-              path: path5.relative(ROOT, actFull).replace(/\\/g, "/")
-            });
-            sections.push(...getChaptersIn(actFull));
-          }
-        } else {
-          sections.push(...getChaptersIn(dir));
-          sections.push(...getScenesIn(dir));
-        }
+        const sections = [...getChaptersIn(dir), ...getScenesIn(dir)];
         const unsorted = unsortedDir(dir);
         if (unsorted) {
           const loose = getScenesIn(unsorted).filter((s) => s.body);
@@ -23969,7 +23956,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-22T20:44:52.556Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-24T04:02:40.433Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
