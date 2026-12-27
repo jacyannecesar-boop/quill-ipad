@@ -3512,6 +3512,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         getNovelStructure: (rel) => ipcRenderer2.invoke("get-novel-structure", rel),
         getManuscriptAudit: (rel) => ipcRenderer2.invoke("get-manuscript-audit", rel),
         setManuscriptAuditDecision: (args) => ipcRenderer2.invoke("set-manuscript-audit-decision", args),
+        getCharacterAppearances: (rel) => ipcRenderer2.invoke("get-character-appearances", rel),
         getRevisionNotes: (rel) => ipcRenderer2.invoke("get-revision-notes", rel),
         saveRevisionScope: (args) => ipcRenderer2.invoke("save-revision-scope", args),
         saveRevisionPriority: (args) => ipcRenderer2.invoke("save-revision-priority", args),
@@ -4795,427 +4796,6 @@ ${raw}` : raw;
     }
   });
 
-  // revisions.js
-  var require_revisions = __commonJS({
-    "revisions.js"(exports, module) {
-      (function(root2, factory) {
-        const api = factory();
-        if (typeof module !== "undefined" && module.exports) module.exports = api;
-        else root2.QuillRevisions = api;
-      })(typeof self !== "undefined" ? self : globalThis, function() {
-        const NOTE_ID = /^rv_[A-Za-z0-9]{1,32}$/;
-        const MAX_ARCHIVE = 2e3;
-        const PRIORITIES = ["first", "normal", "later"];
-        function cleanPriority(value) {
-          return PRIORITIES.includes(value) ? value : "normal";
-        }
-        function text(value, max2 = 2e4) {
-          return String(value == null ? "" : value).slice(0, max2);
-        }
-        function idList(value, max2 = 500) {
-          if (!Array.isArray(value)) return [];
-          return [...new Set(value.map((item) => text(item, 200).trim()).filter(Boolean))].slice(0, max2);
-        }
-        function cleanScope(scope) {
-          const s = scope && typeof scope === "object" ? scope : {};
-          return {
-            book: !!s.book,
-            chapters: idList(s.chapters),
-            scenes: idList(s.scenes),
-            characters: idList(s.characters, 100)
-          };
-        }
-        function emptyStore() {
-          return { v: 1, notes: {}, archive: [] };
-        }
-        function cleanStore(data) {
-          const out = emptyStore();
-          if (!data || typeof data !== "object") return out;
-          const notes = data.notes && typeof data.notes === "object" && !Array.isArray(data.notes) ? data.notes : {};
-          for (const [id, note] of Object.entries(notes)) {
-            if (!NOTE_ID.test(id) || !note || typeof note !== "object") continue;
-            out.notes[id] = {
-              home_scene_id: text(note.home_scene_id, 200),
-              text: text(note.text),
-              created: text(note.created, 40),
-              scope: cleanScope(note.scope),
-              priority: cleanPriority(note.priority)
-            };
-          }
-          const seen = new Set(Object.keys(out.notes));
-          for (const item of Array.isArray(data.archive) ? data.archive : []) {
-            if (!item || typeof item !== "object" || !NOTE_ID.test(item.id) || seen.has(item.id)) continue;
-            seen.add(item.id);
-            out.archive.push({
-              id: item.id,
-              text: text(item.text),
-              scope: cleanScope(item.scope),
-              priority: cleanPriority(item.priority),
-              home_scene_id: text(item.home_scene_id, 200),
-              home_label: text(item.home_label, 400),
-              created: text(item.created, 40),
-              closed: text(item.closed, 40)
-            });
-          }
-          out.archive = out.archive.slice(0, MAX_ARCHIVE);
-          return out;
-        }
-        function defaultScope({ sceneId } = {}) {
-          return cleanScope({ scenes: sceneId ? [sceneId] : [] });
-        }
-        function archiveNote(store, id, { text: finalText, homeLabel = "", now }) {
-          const note = store.notes[id];
-          if (!note) return false;
-          delete store.notes[id];
-          store.archive = store.archive.filter((item) => item.id !== id);
-          store.archive.unshift({
-            id,
-            text: finalText == null ? note.text : text(finalText),
-            scope: note.scope,
-            priority: cleanPriority(note.priority),
-            home_scene_id: note.home_scene_id,
-            home_label: text(homeLabel, 400),
-            created: note.created,
-            closed: now
-          });
-          store.archive = store.archive.slice(0, MAX_ARCHIVE);
-          return true;
-        }
-        function openNote(store, id, { text: noteText, sceneId, chapterId, now }) {
-          if (store.notes[id]) {
-            store.notes[id].home_scene_id = sceneId || store.notes[id].home_scene_id;
-            if (noteText != null) store.notes[id].text = text(noteText);
-            return "kept";
-          }
-          const archived = store.archive.find((item) => item.id === id);
-          if (archived) {
-            store.archive = store.archive.filter((item) => item.id !== id);
-            store.notes[id] = {
-              home_scene_id: sceneId || archived.home_scene_id,
-              text: noteText == null ? archived.text : text(noteText),
-              created: archived.created || now,
-              scope: archived.scope,
-              priority: cleanPriority(archived.priority)
-            };
-            return "restored";
-          }
-          store.notes[id] = {
-            home_scene_id: sceneId || "",
-            text: text(noteText),
-            created: now,
-            scope: defaultScope({ chapterId, sceneId }),
-            priority: "normal"
-          };
-          return "created";
-        }
-        function applySceneSave(store, { sceneId, chapterId, before = [], after = [], homeLabel = "", now }) {
-          let changed = false;
-          const afterIds = new Set(after.map((note) => note.id));
-          for (const note of before) {
-            if (afterIds.has(note.id)) continue;
-            const entry = store.notes[note.id];
-            if (entry && (!entry.home_scene_id || entry.home_scene_id === sceneId)) {
-              changed = archiveNote(store, note.id, { text: note.text, homeLabel, now }) || changed;
-            }
-          }
-          for (const note of after) {
-            const entry = store.notes[note.id];
-            if (entry && entry.home_scene_id === sceneId && entry.text === note.text) continue;
-            openNote(store, note.id, { text: note.text, sceneId, chapterId, now });
-            changed = true;
-          }
-          return changed;
-        }
-        function reconcile(store, found, { now, labelForScene = () => "" } = {}) {
-          let changed = false;
-          const seen = /* @__PURE__ */ new Set();
-          const duplicates = [];
-          for (const note of found) {
-            if (seen.has(note.id)) {
-              duplicates.push(note);
-              continue;
-            }
-            seen.add(note.id);
-            const entry = store.notes[note.id];
-            if (entry && entry.home_scene_id === note.scene_id && entry.text === note.text) continue;
-            openNote(store, note.id, { text: note.text, sceneId: note.scene_id, chapterId: note.chapter_id, now });
-            changed = true;
-          }
-          for (const id of Object.keys(store.notes)) {
-            if (seen.has(id)) continue;
-            archiveNote(store, id, { homeLabel: labelForScene(store.notes[id].home_scene_id), now });
-            changed = true;
-          }
-          return { changed, duplicates };
-        }
-        function appliesTo(note, { sceneId, chapterId, isFirstScene = false }) {
-          if (!note || note.home_scene_id === sceneId) return false;
-          const scope = note.scope || {};
-          if (scope.scenes?.includes(sceneId)) return true;
-          if (chapterId && scope.chapters?.includes(chapterId)) return true;
-          return !!(scope.book && isFirstScene);
-        }
-        function priorityRank(note) {
-          return PRIORITIES.indexOf(cleanPriority(note?.priority));
-        }
-        function byPriority(notes) {
-          return [...notes].sort((a, b) => priorityRank(a) - priorityRank(b));
-        }
-        return {
-          NOTE_ID,
-          PRIORITIES,
-          cleanPriority,
-          priorityRank,
-          byPriority,
-          cleanScope,
-          cleanStore,
-          emptyStore,
-          defaultScope,
-          archiveNote,
-          openNote,
-          applySceneSave,
-          reconcile,
-          appliesTo
-        };
-      });
-    }
-  });
-
-  // achievements.js
-  var require_achievements = __commonJS({
-    "achievements.js"(exports, module) {
-      (function(root2, factory) {
-        const api = factory();
-        if (typeof module !== "undefined" && module.exports) module.exports = api;
-        else root2.QuillAchievements = api;
-      })(typeof self !== "undefined" ? self : globalThis, function() {
-        const HOUR = 3600;
-        const SCULPTOR_HOLD_MS = 5 * 60 * 1e3;
-        const CATEGORIES = [
-          { id: "words", name: "Words" },
-          { id: "days", name: "Big days" },
-          { id: "time", name: "Time at the desk" },
-          { id: "habit", name: "Habit" },
-          { id: "craft", name: "Craft" },
-          { id: "explorer", name: "Explorer" },
-          { id: "odd", name: "Oddities" }
-        ];
-        const CATALOG = [
-          // Words: one novel's size, and everything you've ever written here.
-          { id: "first-words", cat: "words", icon: "\u{1FA78}", name: "First Blood", desc: "Write your first 100 words.", quip: "Every vampire starts with a first bite.", tier: 1, target: 100, unit: "words", value: (c) => c.lifetimeWords },
-          { id: "novel-10k", cat: "words", icon: "\u{1F4C4}", name: "Ten Thousand", desc: "Get one novel to 10,000 words.", quip: "Chapter one of many.", tier: 1, target: 1e4, unit: "words", value: (c) => c.maxNovelWords },
-          { id: "novel-25k", cat: "words", icon: "\u{1F4D1}", name: "Novella Territory", desc: "Get one novel to 25,000 words.", quip: "It\u2019s officially too long to call a short story.", tier: 1, target: 25e3, unit: "words", value: (c) => c.maxNovelWords },
-          { id: "novel-50k", cat: "words", icon: "\u{1F4DA}", name: "NaNo Energy", desc: "Get one novel to 50,000 words.", quip: "Somewhere, a NaNoWriMo participant weeps with envy.", tier: 2, target: 5e4, unit: "words", value: (c) => c.maxNovelWords },
-          { id: "novel-80k", cat: "words", icon: "\u{1F4D6}", name: "Book-Shaped", desc: "Get one novel to 80,000 words.", quip: "It has a spine now. Literally, if you print it.", tier: 2, target: 8e4, unit: "words", value: (c) => c.maxNovelWords },
-          { id: "novel-100k", cat: "words", icon: "\u{1F9F1}", name: "Doorstopper", desc: "Get one novel to 100,000 words.", quip: "Could stop a door. Could stop a bullet.", tier: 3, target: 1e5, unit: "words", value: (c) => c.maxNovelWords },
-          { id: "goal-reached", cat: "words", icon: "\u{1F3C1}", name: "The End (For Now)", desc: "Reach a novel\u2019s word goal.", quip: "You did the thing. Go stare at a wall for a bit.", tier: 3, target: 1, value: (c) => c.novelGoalsMet },
-          { id: "lifetime-100k", cat: "words", icon: "\u{1F5FB}", name: "Six Figures", desc: "Write 100,000 words in Quill, all told.", quip: "Six figures. Not the money kind, sadly.", tier: 2, target: 1e5, unit: "words", value: (c) => c.lifetimeWords },
-          { id: "lifetime-1m", cat: "words", icon: "\u{1F451}", name: "The Million", desc: "Write a million words in Quill.", quip: "A million words. Your keyboard would like a word.", tier: 3, target: 1e6, unit: "words", value: (c) => c.lifetimeWords },
-          // Big days.
-          { id: "day-1k", cat: "days", icon: "\u{1F525}", name: "Four Digits", desc: "Write 1,000 words in one day.", quip: "Four digits. The keyboard is warm.", tier: 1, target: 1e3, unit: "words", value: (c) => c.bestDay },
-          { id: "day-2500", cat: "days", icon: "\u26A1", name: "On a Roll", desc: "Write 2,500 words in one day.", quip: "Don\u2019t look up. Don\u2019t break the spell.", tier: 2, target: 2500, unit: "words", value: (c) => c.bestDay },
-          { id: "day-5k", cat: "days", icon: "\u{1F30B}", name: "Marathon Day", desc: "Write 5,000 words in one day.", quip: "Hydrate. Stretch. Consider a wrist brace.", tier: 3, target: 5e3, unit: "words", value: (c) => c.bestDay },
-          { id: "cut-1k", cat: "days", icon: "\u{1F52A}", name: "Kill Your Darlings", desc: "Cut 1,000 words in one day.", quip: "Rest in pieces.", tier: 2, target: 1e3, unit: "words", value: (c) => c.bestCutDay },
-          { id: "sculptor", cat: "days", icon: "\u{1F5FF}", name: "Sculptor", desc: "Cut 500 words on a day that added none.", quip: "Negative productivity. Very literary.", tier: 2, target: 1, value: (c) => c.sculptorDays },
-          // Time: focused minutes Quill already counts per novel.
-          { id: "time-1h", cat: "time", icon: "\u23F1\uFE0F", name: "Clocked In", desc: "Spend an hour on one novel.", quip: "An hour. The chair remembers you now.", tier: 1, target: 1 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
-          { id: "time-5h", cat: "time", icon: "\u{1F56F}\uFE0F", name: "Burning the Candle", desc: "Spend 5 hours on one novel.", quip: "Both ends of it, apparently.", tier: 1, target: 5 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
-          { id: "time-25h", cat: "time", icon: "\u{1FA91}", name: "Chair, Meet Seat", desc: "Spend 25 hours on one novel.", quip: "The chair has taken your shape.", tier: 2, target: 25 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
-          { id: "time-100h", cat: "time", icon: "\u231B", name: "Hundred-Hour Draft", desc: "Spend 100 hours on one novel.", quip: "A hundred hours. This is a relationship.", tier: 3, target: 100 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
-          { id: "sprint-first", cat: "time", icon: "\u{1F3C3}", name: "On Your Marks", desc: "Finish a writing sprint.", quip: "Ready, set, prose.", tier: 1, target: 1, unit: "sprints", value: (c) => c.sprints },
-          { id: "sprint-25", cat: "time", icon: "\u{1F3C5}", name: "Sprinter", desc: "Finish 25 writing sprints.", quip: "Twenty-five sprints and not one cramp. Allegedly.", tier: 2, target: 25, unit: "sprints", value: (c) => c.sprints },
-          { id: "sprint-hour", cat: "time", icon: "\u{1F975}", name: "Hour of Power", desc: "Finish a sprint of an hour or longer.", quip: "That wasn\u2019t a sprint. That was a marathon in a trench coat.", tier: 2, target: 60, unit: "minutes", value: (c) => c.longestSprint },
-          // Habit.
-          { id: "streak-3", cat: "habit", icon: "\u{1F3A9}", name: "Hat Trick", desc: "Write three days in a row.", quip: "Three days. It\u2019s a pattern now.", tier: 1, target: 3, unit: "days", value: (c) => c.longestStreak },
-          { id: "streak-7", cat: "habit", icon: "\u{1F4C5}", name: "Full Week", desc: "Write seven days in a row.", quip: "A whole week. Habit loading\u2026", tier: 1, target: 7, unit: "days", value: (c) => c.longestStreak },
-          { id: "streak-30", cat: "habit", icon: "\u{1F315}", name: "Moon Cycle", desc: "Write thirty days in a row.", quip: "A full moon cycle. Werewolves are taking notes.", tier: 2, target: 30, unit: "days", value: (c) => c.longestStreak },
-          { id: "streak-100", cat: "habit", icon: "\u{1F4AF}", name: "Centurion", desc: "Write a hundred days in a row.", quip: "A hundred days straight. Who hurt you? (Kidding. Keep going.)", tier: 3, target: 100, unit: "days", value: (c) => c.longestStreak },
-          { id: "days-50", cat: "habit", icon: "\u{1F5D3}\uFE0F", name: "Regular", desc: "Write on 50 different days.", quip: "Fifty days. The page knows your face.", tier: 2, target: 50, unit: "days", value: (c) => c.writingDays },
-          { id: "goal-day", cat: "habit", icon: "\u{1F3AF}", name: "Bullseye", desc: "Meet your daily word goal.", quip: "Goal met. Snack earned.", tier: 1, target: 1, unit: "days", value: (c) => c.goalDays },
-          { id: "goal-days-20", cat: "habit", icon: "\u{1F3F9}", name: "Sharpshooter", desc: "Meet your daily word goal on 20 days.", quip: "Twenty bullseyes. Show-off.", tier: 2, target: 20, unit: "days", value: (c) => c.goalDays },
-          // Craft: what the manuscripts look like.
-          { id: "scenes-10", cat: "craft", icon: "\u{1F3AC}", name: "Scene Stealer", desc: "Put prose in 10 scenes.", quip: "Ten scenes with actual words in them.", tier: 1, target: 10, unit: "scenes", value: (c) => c.proseScenes },
-          { id: "scenes-50", cat: "craft", icon: "\u{1F39E}\uFE0F", name: "Montage", desc: "Put prose in 50 scenes.", quip: "Cue the training music.", tier: 2, target: 50, unit: "scenes", value: (c) => c.proseScenes },
-          { id: "done-1", cat: "craft", icon: "\u2705", name: "Ship It", desc: "Mark a scene done.", quip: "Done. Actually done. Don\u2019t touch it.", tier: 1, target: 1, unit: "scenes", value: (c) => c.doneScenes },
-          { id: "done-25", cat: "craft", icon: "\u{1F4E6}", name: "Shipping Department", desc: "Mark 25 scenes done.", quip: "Twenty-five scenes out the door. Tracking numbers available on request.", tier: 2, target: 25, unit: "scenes", value: (c) => c.doneScenes },
-          { id: "novels-3", cat: "craft", icon: "\u{1F939}", name: "Juggler", desc: "Have prose in three different novels.", quip: "Three novels at once. Commitment issues, or range?", tier: 2, target: 3, unit: "novels", value: (c) => c.novelsWithProse },
-          // Explorer: trying Quill's tools, counted where each action lands in main (noteFeature).
-          { id: "builder-1", cat: "explorer", icon: "\u{1F4D0}", name: "Blueprints", desc: "Finish planning a scene in the Scene Builder.", quip: "Look at you, planning. Who are you?", tier: 1, target: 1, feature: "sceneBuilder", value: (c) => c.feature.sceneBuilder || 0 },
-          { id: "builder-5", cat: "explorer", icon: "\u{1F3DB}\uFE0F", name: "Architect", desc: "Finish planning 5 scenes in the Scene Builder.", quip: "Five blueprints. The pantsers are nervous.", tier: 2, target: 5, unit: "scenes", feature: "sceneBuilder", value: (c) => c.feature.sceneBuilder || 0 },
-          { id: "timeline-add", cat: "explorer", icon: "\u{1F570}\uFE0F", name: "Chronologist", desc: "Add an event to a timeline.", quip: "Time is a flat circle, but now it\u2019s sorted.", tier: 1, target: 1, feature: "timelineAdd", value: (c) => c.feature.timelineAdd || 0 },
-          { id: "chapter-reorder", cat: "explorer", icon: "\u{1F0CF}", name: "Shuffle the Deck", desc: "Rearrange chapters.", quip: "Chapter 3 is chapter 7 now. Nobody panic.", tier: 1, target: 1, feature: "chapterReorder", value: (c) => c.feature.chapterReorder || 0 },
-          { id: "scene-move", cat: "explorer", icon: "\u{1F9F3}", name: "Scene Relocation Program", desc: "Move a scene into another chapter.", quip: "New chapter, new identity.", tier: 1, target: 1, feature: "sceneMove", value: (c) => c.feature.sceneMove || 0 },
-          { id: "outline-beats", cat: "explorer", icon: "\u{1F941}", name: "Beat It", desc: "Write a beat in the Scene beats panel.", quip: "You have a plan. Allegedly.", tier: 1, target: 1, feature: "outline", value: (c) => c.feature.outline || 0 },
-          { id: "scraps", cat: "explorer", icon: "\u{1F5C3}\uFE0F", name: "Darling Hoarder", desc: "Keep a line in Scraps.", quip: "Cut but never forgotten.", tier: 1, target: 1, feature: "scraps", value: (c) => c.feature.scraps || 0 },
-          { id: "hatch", cat: "explorer", icon: "\u{1F423}", name: "It\u2019s Alive", desc: "Hatch an idea into a novel.", quip: "An idea became a novel. Mazel tov.", tier: 2, target: 1, feature: "hatch", value: (c) => c.feature.hatch || 0 },
-          { id: "style-lab", cat: "explorer", icon: "\u{1F3CB}\uFE0F", name: "Gym Rat", desc: "Finish a Style Lab rep.", quip: "Prose reps. Feel the burn.", tier: 1, target: 1, feature: "styleLab", value: (c) => c.feature.styleLab || 0 },
-          { id: "restore", cat: "explorer", icon: "\u23EA", name: "Ctrl+Z, Deluxe", desc: "Restore a scene from a snapshot.", quip: "Past you was right.", tier: 1, target: 1, feature: "restore", value: (c) => c.feature.restore || 0 },
-          { id: "structure", cat: "explorer", icon: "\u{1F9B4}", name: "Load-Bearing Walls", desc: "Finish the Structure Builder: every question answered, every beat in your words.", quip: "The plot has a skeleton now. Spooky.", tier: 1, target: 1, feature: "structureBuilder", value: (c) => c.feature.structureBuilder || 0 },
-          { id: "case-builder", cat: "explorer", icon: "\u{1F50E}", name: "Case Officer", desc: "Finish a case: a key clue placed before the reveal, and nothing for fair play to flag.", quip: "Detective energy. Mostly caffeine.", tier: 1, target: 1, feature: "caseBuilder", value: (c) => c.feature.caseBuilder || 0 },
-          { id: "export", cat: "explorer", icon: "\u{1F4E4}", name: "Out the Door", desc: "Export a manuscript.", quip: "It exists outside Quill now. Terrifying.", tier: 1, target: 1, feature: "export", value: (c) => c.feature.export || 0 },
-          // Oddities: secret until earned.
-          { id: "night-owl", cat: "odd", icon: "\u{1F989}", name: "Night Owl", desc: "Write between midnight and 4 AM.", quip: "Sleep is for people who\u2019ve finished their drafts.", tier: 1, secret: true, target: 1, value: (c) => c.hours.some((n, h) => h < 4 && n > 0) ? 1 : 0 },
-          { id: "witching-hour", cat: "odd", icon: "\u{1F9DB}", name: "Witching Hour", desc: "Write during the 3 AM hour.", quip: "Nothing good gets written at 3 AM. Except this, probably.", tier: 2, secret: true, target: 1, value: (c) => c.hours[3] > 0 ? 1 : 0 },
-          { id: "early-bird", cat: "odd", icon: "\u{1F413}", name: "Early Bird", desc: "Write between 4 and 6 AM.", quip: "Up before the sun. Are you okay?", tier: 1, secret: true, target: 1, value: (c) => c.hours[4] + c.hours[5] > 0 ? 1 : 0 },
-          { id: "halloween", cat: "odd", icon: "\u{1F383}", name: "Horror Movie Season", desc: "Write on Halloween.", quip: "Spooky season, spooky prose.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-10-31")) ? 1 : 0 },
-          { id: "new-year", cat: "odd", icon: "\u{1F386}", name: "Fresh Page", desc: "Write on New Year\u2019s Day.", quip: "New year, same draft. Respect.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-01-01")) ? 1 : 0 },
-          { id: "friday-13", cat: "odd", icon: "\u{1F408}\u200D\u2B1B", name: "Unlucky Draft", desc: "Write on a Friday the 13th.", quip: "Bold of you to tempt fate like this.", tier: 2, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-13") && weekday(d) === 5) ? 1 : 0 },
-          { id: "leap-day", cat: "odd", icon: "\u{1F438}", name: "Leap of Faith", desc: "Write on February 29th.", quip: "See you in four years.", tier: 3, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-02-29")) ? 1 : 0 },
-          { id: "weekend", cat: "odd", icon: "\u{1F6CB}\uFE0F", name: "No Days Off", desc: "Write on a Saturday and the Sunday after it.", quip: "Weekends are a social construct.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => weekday(d) === 6 && c.dateSet.has(shift(d, 1))) ? 1 : 0 },
-          { id: "comeback", cat: "odd", icon: "\u{1F9DF}", name: "Back From the Dead", desc: "Write again after two weeks away.", quip: "Oh, you\u2019re back. The scene missed you. Kind of.", tier: 1, secret: true, target: 1, value: (c) => c.longestGap >= 14 ? 1 : 0 },
-          { id: "leet", cat: "odd", icon: "\u{1F47E}", name: "Leet", desc: "Have written exactly 1,337 words today.", quip: "h4ck3r pr0s3.", tier: 2, secret: true, target: 1, value: (c) => c.todayWords === 1337 ? 1 : 0 },
-          { id: "palindrome", cat: "odd", icon: "\u{1FA9E}", name: "Palindrome", desc: "Have a novel\u2019s word count read the same backwards (4+ digits).", quip: "Your word count reads the same backwards. Nobody else will notice. We noticed.", tier: 2, secret: true, target: 1, value: (c) => c.novelTotals.some(isPalindrome) ? 1 : 0 },
-          { id: "procrastinator", cat: "odd", icon: "\u{1F6CC}", name: "Tomorrow, Definitely", desc: "Open a scene and leave without writing, 5 times running.", quip: "Congratulations, you\u2019ve procrastinated this scene at least 5 times!", tier: 1, secret: true, target: 5, value: (c) => c.maxIdleVisits },
-          { id: "procrastinator-15", cat: "odd", icon: "\u{1F648}", name: "Scene Avoidance Disorder", desc: "Open a scene and leave without writing, 15 times running.", quip: "At this point the scene is avoiding you.", tier: 2, secret: true, target: 15, value: (c) => c.maxIdleVisits },
-          { id: "blank-stare", cat: "odd", icon: "\u{1F636}", name: "Blank Stare", desc: "Open an empty scene and leave it empty, 3 times running.", quip: "The page stared back. The page won.", tier: 1, secret: true, target: 3, value: (c) => c.maxEmptyStares },
-          { id: "thesaurus-3", cat: "odd", icon: "\u{1F4D7}", name: "Roget\u2019s Frequent Flyer", desc: "Look up synonyms 3 times in one scene in one day.", quip: "Word choice isn\u2019t your forte today, huh?", tier: 1, secret: true, target: 3, value: (c) => c.maxThesaurusDay },
-          { id: "thesaurus-15", cat: "odd", icon: "\u{1F950}", name: "Synonym Roll", desc: "Look up synonyms 15 times in one scene in one day.", quip: "The thesaurus would like a word. Any word. It has several.", tier: 2, secret: true, target: 15, value: (c) => c.maxThesaurusDay },
-          { id: "beast", cat: "odd", icon: "\u{1F608}", name: "Number of the Beast", desc: "Have written exactly 666 words today.", quip: "Write one more word. Or don\u2019t. We won\u2019t judge.", tier: 2, secret: true, target: 1, value: (c) => c.todayWords === 666 ? 1 : 0 },
-          { id: "round", cat: "odd", icon: "\u2B55", name: "Suspiciously Round", desc: "Have a novel\u2019s word count land on an exact thousand.", quip: "Stop typing. Admire it. Okay, go.", tier: 1, secret: true, target: 1, value: (c) => c.novelTotals.some((n) => n >= 1e3 && n % 1e3 === 0) ? 1 : 0 },
-          { id: "net-zero", cat: "odd", icon: "\u2696\uFE0F", name: "Perfectly Balanced", desc: "Add 200+ words in a day and cut at least as many.", quip: "You wrote. You unwrote. As all things should be.", tier: 2, secret: true, target: 1, value: (c) => c.netZeroDays },
-          { id: "valentine", cat: "odd", icon: "\u{1F498}", name: "Hopeless Romantic", desc: "Write on February 14th.", quip: "Your characters are having a better Valentine\u2019s than you.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-02-14")) ? 1 : 0 },
-          { id: "lunch", cat: "odd", icon: "\u{1F96A}", name: "Working Lunch", desc: "Write during the noon hour.", quip: "Crumbs in the keyboard, words on the page.", tier: 1, secret: true, target: 1, value: (c) => c.hours[12] > 0 ? 1 : 0 }
-        ];
-        function weekday(key) {
-          return (/* @__PURE__ */ new Date(key + "T12:00:00")).getDay();
-        }
-        function shift(key, days) {
-          const d = /* @__PURE__ */ new Date(key + "T12:00:00");
-          d.setDate(d.getDate() + days);
-          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        }
-        function isPalindrome(n) {
-          const s = String(n);
-          return s.length >= 4 && s === [...s].reverse().join("");
-        }
-        function isSculptorDay(added, cut) {
-          return Number(cut) >= 500 && !(Number(added) > 0);
-        }
-        function holdSculptor(stats, today, nowMs) {
-          if (!isSculptorDay(stats.wordsAddedByDay?.[today], stats.wordsCutByDay?.[today])) {
-            delete stats.sculptorHold;
-          } else if (stats.sculptorHold?.day !== today) {
-            stats.sculptorHold = { day: today, since: nowMs };
-          } else if (nowMs - stats.sculptorHold.since >= SCULPTOR_HOLD_MS) {
-            stats.sculptorHold.settled = true;
-          }
-        }
-        function context(stats = {}, projects = [], today = "") {
-          const brought = stats.broughtIn || {};
-          const ownCounts = (days, from) => Object.fromEntries(Object.entries(days || {}).map(([d, n]) => [d, (Number(n) || 0) - (Number(from?.[d]) || 0)]));
-          const ownDays = (days, from) => (days || []).filter((d) => !(from || []).includes(d));
-          const added = ownCounts(stats.wordsAddedByDay, brought.wordsAddedByDay);
-          const cut = ownCounts(stats.wordsCutByDay, brought.wordsCutByDay);
-          const writeDays = ownDays(stats.writeDays, brought.writeDays);
-          const dates = [.../* @__PURE__ */ new Set([
-            ...Object.keys(added).filter((d) => Number(added[d]) > 0),
-            ...writeDays
-          ])].sort();
-          let longestGap = 0;
-          for (let i2 = 1; i2 < dates.length; i2++) {
-            const gap = Math.round((/* @__PURE__ */ new Date(dates[i2] + "T12:00:00") - /* @__PURE__ */ new Date(dates[i2 - 1] + "T12:00:00")) / 864e5);
-            if (gap > longestGap) longestGap = gap;
-          }
-          const hours = Array.from({ length: 24 }, (_, h) => Number(stats.writingHours?.[h]) || 0);
-          const present = projects.filter((p) => p && p.present !== false);
-          const scenes = Object.values(stats.sceneEvents || {});
-          return {
-            lifetimeWords: Object.values(added).reduce((sum, n) => sum + (Number(n) || 0), 0),
-            bestDay: Math.max(0, ...Object.values(added).map(Number).filter(Number.isFinite)),
-            bestCutDay: Math.max(0, ...Object.values(cut).map(Number).filter(Number.isFinite)),
-            sculptorDays: Object.keys(cut).filter((d) => isSculptorDay(added[d], cut[d]) && (d !== today || stats.sculptorHold?.day === today && stats.sculptorHold.settled)).length,
-            maxNovelWords: Math.max(0, ...present.map((p) => Number(p.totalWords) || 0)),
-            novelTotals: present.map((p) => Number(p.totalWords) || 0),
-            novelGoalsMet: present.filter((p) => p.goal > 0 && p.totalWords >= p.goal).length,
-            novelsWithProse: present.filter((p) => (Number(p.scenes) || 0) - (Number(p.emptyScenes) || 0) > 0).length,
-            proseScenes: present.reduce((sum, p) => sum + Math.max(0, (Number(p.scenes) || 0) - (Number(p.emptyScenes) || 0)), 0),
-            doneScenes: present.reduce((sum, p) => sum + (Number(p.statusCounts?.done) || 0), 0),
-            maxNovelSeconds: Math.max(0, ...Object.values(stats.projectProgress || {}).map((p) => Number(p.totalTimeSeconds) || 0)),
-            sprints: Number(stats.totalSessions) || 0,
-            longestSprint: Number(stats.longestSprint) || 0,
-            longestStreak: longestRun(dates),
-            writingDays: dates.length,
-            goalDays: ownDays(stats.goalMetDays, brought.goalMetDays).length,
-            todayWords: Number(added[today]) || 0,
-            netZeroDays: Object.keys(added).filter((d) => Number(added[d]) >= 200 && Number(cut[d]) >= Number(added[d])).length,
-            maxIdleVisits: Math.max(0, ...scenes.map((s) => Number(s.idleVisits) || 0)),
-            maxEmptyStares: Math.max(0, ...scenes.map((s) => Number(s.emptyStares) || 0)),
-            maxThesaurusDay: Math.max(0, ...scenes.flatMap((s) => Object.values(s.thesaurusByDay || {}).map((n) => Number(n) || 0))),
-            feature: stats.featureUse || {},
-            hours,
-            dates,
-            dateSet: new Set(dates),
-            longestGap
-          };
-        }
-        function longestRun(dates) {
-          let best = dates.length ? 1 : 0, run2 = 1;
-          for (let i2 = 1; i2 < dates.length; i2++) {
-            run2 = shift(dates[i2 - 1], 1) === dates[i2] ? run2 + 1 : 1;
-            if (run2 > best) best = run2;
-          }
-          return best;
-        }
-        function update(earned, ctx, today, stats = null) {
-          const firstSight = !earned || typeof earned !== "object";
-          const out = firstSight ? {} : { ...earned };
-          let history = null;
-          for (const badge of CATALOG) {
-            if (out[badge.id]) continue;
-            if ((Number(badge.value(ctx)) || 0) >= badge.target) {
-              if (!firstSight) {
-                out[badge.id] = { date: today, seen: false };
-                continue;
-              }
-              history = history || dailyHistory(stats);
-              out[badge.id] = { date: firstEarnedOn(badge, history), seen: true };
-            }
-          }
-          return out;
-        }
-        function dailyHistory(stats) {
-          if (!stats) return [];
-          const upTo = (map, day) => Object.fromEntries(Object.entries(map || {}).filter(([d]) => d <= day));
-          const days = context(stats, [], "").dates;
-          return days.map((day) => ({
-            day,
-            ctx: context({
-              wordsAddedByDay: upTo(stats.wordsAddedByDay, day),
-              wordsCutByDay: upTo(stats.wordsCutByDay, day),
-              writeDays: (stats.writeDays || []).filter((d) => d <= day),
-              goalMetDays: (stats.goalMetDays || []).filter((d) => d <= day),
-              broughtIn: stats.broughtIn
-            }, [], day)
-          }));
-        }
-        function firstEarnedOn(badge, history) {
-          return history.find(({ ctx }) => (Number(badge.value(ctx)) || 0) >= badge.target)?.day || null;
-        }
-        function describe(earned = {}, ctx) {
-          return CATALOG.map((badge) => {
-            const got = earned[badge.id];
-            const value = Math.max(0, Number(badge.value(ctx)) || 0);
-            const hidden = badge.secret && !got;
-            return {
-              id: badge.id,
-              cat: badge.cat,
-              tier: badge.tier,
-              secret: Boolean(badge.secret),
-              icon: hidden ? "\u2754" : badge.icon,
-              name: hidden ? "???" : badge.name,
-              desc: hidden ? "A secret. You\u2019ll know it when it happens." : badge.desc,
-              quip: got ? badge.quip || null : null,
-              earned: Boolean(got),
-              date: got?.date || null,
-              progress: got || hidden || badge.target <= 1 ? null : { value: Math.min(value, badge.target), target: badge.target, unit: badge.unit || "" }
-            };
-          });
-        }
-        return { CATEGORIES, CATALOG, SCULPTOR_HOLD_MS, context, update, describe, holdSculptor, isPalindrome };
-      });
-    }
-  });
-
   // funfacts.js
   var require_funfacts = __commonJS({
     "funfacts.js"(exports, module) {
@@ -5986,7 +5566,471 @@ ${raw}` : raw;
       function hasRealBeats(beats) {
         return (Array.isArray(beats) ? beats : []).some((b) => String(b?.note || "").trim() || String(b?.title || "").trim() && !PLACEHOLDER_BEATS.has(String(b.title).trim().toLowerCase()));
       }
-      module.exports = { habitFacts, proseFacts, novelFacts, hasRealBeats, characterKey, characterSurname, characterNames, hourLabel, duration };
+      module.exports = { habitFacts, proseFacts, novelFacts, hasRealBeats, characterKey, characterSurname, characterNames, countMentions, hourLabel, duration };
+    }
+  });
+
+  // appearances.js
+  var require_appearances = __commonJS({
+    "appearances.js"(exports, module) {
+      var { characterKey, characterNames, countMentions } = require_funfacts();
+      var chapterNumber = (title) => {
+        const match = String(title || "").match(/^\s*(?:chapter|ch\.?)\s+(\d+)\b/i) || String(title || "").match(/^\s*(\d+)\s*(?:[.:—–-]|$)/);
+        return match ? Number(match[1]) : null;
+      };
+      function appearances(chapters, names) {
+        const written = chapters.map((chapter, index) => ({ index, scenes: (chapter.scenes || []).filter((scene) => scene.text?.trim()) }));
+        const byKey = {};
+        for (const { key, terms } of characterNames(names)) {
+          const same = (pov) => Boolean(pov) && characterKey(pov) === key;
+          byKey[key] = written.filter(({ scenes }) => scenes.some((scene) => same(scene.pov) || countMentions(scene.text, terms) > 0)).map(({ index }) => index);
+        }
+        return Object.fromEntries(names.map((name2) => [name2, byKey[characterKey(name2)] || []]));
+      }
+      function label(indexes, chapters) {
+        if (!indexes?.length) return "Not in the draft yet";
+        const withProse = chapters.filter((chapter) => (chapter.scenes || []).some((scene) => scene.text?.trim())).length;
+        if (indexes.length === withProse && withProse > 2) return "Every chapter";
+        const named = chapters.map((chapter) => chapterNumber(chapter.title));
+        let count = 0;
+        const counted = chapters.map((chapter) => /^\s*(prologue|epilogue|interlude|intermission)\b/i.test(chapter.title) ? null : ++count);
+        const numbered = named.every((number, i2) => number === null || number === counted[i2]) ? counted : named;
+        const numbers = indexes.map((index) => numbered[index]);
+        if (numbers.some((number) => number === null)) {
+          const titles = indexes.map((index) => chapters[index].title);
+          return titles.length <= 3 ? titles.join(", ") : `${titles.length} of ${chapters.length} chapters`;
+        }
+        const runs = [];
+        for (const number of numbers) {
+          const last = runs[runs.length - 1];
+          if (last && last[1] === number - 1) last[1] = number;
+          else runs.push([number, number]);
+        }
+        const parts = runs.flatMap(([from, to]) => to - from === 1 ? [from, to] : [from === to ? from : `${from}\u2013${to}`]);
+        return `Chapter${numbers.length === 1 ? "" : "s"} ${parts.join(", ")}`;
+      }
+      module.exports = { appearances, label, chapterNumber };
+    }
+  });
+
+  // revisions.js
+  var require_revisions = __commonJS({
+    "revisions.js"(exports, module) {
+      (function(root2, factory) {
+        const api = factory();
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillRevisions = api;
+      })(typeof self !== "undefined" ? self : globalThis, function() {
+        const NOTE_ID = /^rv_[A-Za-z0-9]{1,32}$/;
+        const MAX_ARCHIVE = 2e3;
+        const PRIORITIES = ["first", "normal", "later"];
+        function cleanPriority(value) {
+          return PRIORITIES.includes(value) ? value : "normal";
+        }
+        function text(value, max2 = 2e4) {
+          return String(value == null ? "" : value).slice(0, max2);
+        }
+        function idList(value, max2 = 500) {
+          if (!Array.isArray(value)) return [];
+          return [...new Set(value.map((item) => text(item, 200).trim()).filter(Boolean))].slice(0, max2);
+        }
+        function cleanScope(scope) {
+          const s = scope && typeof scope === "object" ? scope : {};
+          return {
+            book: !!s.book,
+            chapters: idList(s.chapters),
+            scenes: idList(s.scenes),
+            characters: idList(s.characters, 100)
+          };
+        }
+        function emptyStore() {
+          return { v: 1, notes: {}, archive: [] };
+        }
+        function cleanStore(data) {
+          const out = emptyStore();
+          if (!data || typeof data !== "object") return out;
+          const notes = data.notes && typeof data.notes === "object" && !Array.isArray(data.notes) ? data.notes : {};
+          for (const [id, note] of Object.entries(notes)) {
+            if (!NOTE_ID.test(id) || !note || typeof note !== "object") continue;
+            out.notes[id] = {
+              home_scene_id: text(note.home_scene_id, 200),
+              text: text(note.text),
+              created: text(note.created, 40),
+              scope: cleanScope(note.scope),
+              priority: cleanPriority(note.priority)
+            };
+          }
+          const seen = new Set(Object.keys(out.notes));
+          for (const item of Array.isArray(data.archive) ? data.archive : []) {
+            if (!item || typeof item !== "object" || !NOTE_ID.test(item.id) || seen.has(item.id)) continue;
+            seen.add(item.id);
+            out.archive.push({
+              id: item.id,
+              text: text(item.text),
+              scope: cleanScope(item.scope),
+              priority: cleanPriority(item.priority),
+              home_scene_id: text(item.home_scene_id, 200),
+              home_label: text(item.home_label, 400),
+              created: text(item.created, 40),
+              closed: text(item.closed, 40)
+            });
+          }
+          out.archive = out.archive.slice(0, MAX_ARCHIVE);
+          return out;
+        }
+        function defaultScope({ sceneId } = {}) {
+          return cleanScope({ scenes: sceneId ? [sceneId] : [] });
+        }
+        function archiveNote(store, id, { text: finalText, homeLabel = "", now }) {
+          const note = store.notes[id];
+          if (!note) return false;
+          delete store.notes[id];
+          store.archive = store.archive.filter((item) => item.id !== id);
+          store.archive.unshift({
+            id,
+            text: finalText == null ? note.text : text(finalText),
+            scope: note.scope,
+            priority: cleanPriority(note.priority),
+            home_scene_id: note.home_scene_id,
+            home_label: text(homeLabel, 400),
+            created: note.created,
+            closed: now
+          });
+          store.archive = store.archive.slice(0, MAX_ARCHIVE);
+          return true;
+        }
+        function openNote(store, id, { text: noteText, sceneId, chapterId, now }) {
+          if (store.notes[id]) {
+            store.notes[id].home_scene_id = sceneId || store.notes[id].home_scene_id;
+            if (noteText != null) store.notes[id].text = text(noteText);
+            return "kept";
+          }
+          const archived = store.archive.find((item) => item.id === id);
+          if (archived) {
+            store.archive = store.archive.filter((item) => item.id !== id);
+            store.notes[id] = {
+              home_scene_id: sceneId || archived.home_scene_id,
+              text: noteText == null ? archived.text : text(noteText),
+              created: archived.created || now,
+              scope: archived.scope,
+              priority: cleanPriority(archived.priority)
+            };
+            return "restored";
+          }
+          store.notes[id] = {
+            home_scene_id: sceneId || "",
+            text: text(noteText),
+            created: now,
+            scope: defaultScope({ chapterId, sceneId }),
+            priority: "normal"
+          };
+          return "created";
+        }
+        function applySceneSave(store, { sceneId, chapterId, before = [], after = [], homeLabel = "", now }) {
+          let changed = false;
+          const afterIds = new Set(after.map((note) => note.id));
+          for (const note of before) {
+            if (afterIds.has(note.id)) continue;
+            const entry = store.notes[note.id];
+            if (entry && (!entry.home_scene_id || entry.home_scene_id === sceneId)) {
+              changed = archiveNote(store, note.id, { text: note.text, homeLabel, now }) || changed;
+            }
+          }
+          for (const note of after) {
+            const entry = store.notes[note.id];
+            if (entry && entry.home_scene_id === sceneId && entry.text === note.text) continue;
+            openNote(store, note.id, { text: note.text, sceneId, chapterId, now });
+            changed = true;
+          }
+          return changed;
+        }
+        function reconcile(store, found, { now, labelForScene = () => "" } = {}) {
+          let changed = false;
+          const seen = /* @__PURE__ */ new Set();
+          const duplicates = [];
+          for (const note of found) {
+            if (seen.has(note.id)) {
+              duplicates.push(note);
+              continue;
+            }
+            seen.add(note.id);
+            const entry = store.notes[note.id];
+            if (entry && entry.home_scene_id === note.scene_id && entry.text === note.text) continue;
+            openNote(store, note.id, { text: note.text, sceneId: note.scene_id, chapterId: note.chapter_id, now });
+            changed = true;
+          }
+          for (const id of Object.keys(store.notes)) {
+            if (seen.has(id)) continue;
+            archiveNote(store, id, { homeLabel: labelForScene(store.notes[id].home_scene_id), now });
+            changed = true;
+          }
+          return { changed, duplicates };
+        }
+        function appliesTo(note, { sceneId, chapterId, isFirstScene = false }) {
+          if (!note || note.home_scene_id === sceneId) return false;
+          const scope = note.scope || {};
+          if (scope.scenes?.includes(sceneId)) return true;
+          if (chapterId && scope.chapters?.includes(chapterId)) return true;
+          return !!(scope.book && isFirstScene);
+        }
+        function priorityRank(note) {
+          return PRIORITIES.indexOf(cleanPriority(note?.priority));
+        }
+        function byPriority(notes) {
+          return [...notes].sort((a, b) => priorityRank(a) - priorityRank(b));
+        }
+        return {
+          NOTE_ID,
+          PRIORITIES,
+          cleanPriority,
+          priorityRank,
+          byPriority,
+          cleanScope,
+          cleanStore,
+          emptyStore,
+          defaultScope,
+          archiveNote,
+          openNote,
+          applySceneSave,
+          reconcile,
+          appliesTo
+        };
+      });
+    }
+  });
+
+  // achievements.js
+  var require_achievements = __commonJS({
+    "achievements.js"(exports, module) {
+      (function(root2, factory) {
+        const api = factory();
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillAchievements = api;
+      })(typeof self !== "undefined" ? self : globalThis, function() {
+        const HOUR = 3600;
+        const SCULPTOR_HOLD_MS = 5 * 60 * 1e3;
+        const CATEGORIES = [
+          { id: "words", name: "Words" },
+          { id: "days", name: "Big days" },
+          { id: "time", name: "Time at the desk" },
+          { id: "habit", name: "Habit" },
+          { id: "craft", name: "Craft" },
+          { id: "explorer", name: "Explorer" },
+          { id: "odd", name: "Oddities" }
+        ];
+        const CATALOG = [
+          // Words: one novel's size, and everything you've ever written here.
+          { id: "first-words", cat: "words", icon: "\u{1FA78}", name: "First Blood", desc: "Write your first 100 words.", quip: "Every vampire starts with a first bite.", tier: 1, target: 100, unit: "words", value: (c) => c.lifetimeWords },
+          { id: "novel-10k", cat: "words", icon: "\u{1F4C4}", name: "Ten Thousand", desc: "Get one novel to 10,000 words.", quip: "Chapter one of many.", tier: 1, target: 1e4, unit: "words", value: (c) => c.maxNovelWords },
+          { id: "novel-25k", cat: "words", icon: "\u{1F4D1}", name: "Novella Territory", desc: "Get one novel to 25,000 words.", quip: "It\u2019s officially too long to call a short story.", tier: 1, target: 25e3, unit: "words", value: (c) => c.maxNovelWords },
+          { id: "novel-50k", cat: "words", icon: "\u{1F4DA}", name: "NaNo Energy", desc: "Get one novel to 50,000 words.", quip: "Somewhere, a NaNoWriMo participant weeps with envy.", tier: 2, target: 5e4, unit: "words", value: (c) => c.maxNovelWords },
+          { id: "novel-80k", cat: "words", icon: "\u{1F4D6}", name: "Book-Shaped", desc: "Get one novel to 80,000 words.", quip: "It has a spine now. Literally, if you print it.", tier: 2, target: 8e4, unit: "words", value: (c) => c.maxNovelWords },
+          { id: "novel-100k", cat: "words", icon: "\u{1F9F1}", name: "Doorstopper", desc: "Get one novel to 100,000 words.", quip: "Could stop a door. Could stop a bullet.", tier: 3, target: 1e5, unit: "words", value: (c) => c.maxNovelWords },
+          { id: "goal-reached", cat: "words", icon: "\u{1F3C1}", name: "The End (For Now)", desc: "Reach a novel\u2019s word goal.", quip: "You did the thing. Go stare at a wall for a bit.", tier: 3, target: 1, value: (c) => c.novelGoalsMet },
+          { id: "lifetime-100k", cat: "words", icon: "\u{1F5FB}", name: "Six Figures", desc: "Write 100,000 words in Quill, all told.", quip: "Six figures. Not the money kind, sadly.", tier: 2, target: 1e5, unit: "words", value: (c) => c.lifetimeWords },
+          { id: "lifetime-1m", cat: "words", icon: "\u{1F451}", name: "The Million", desc: "Write a million words in Quill.", quip: "A million words. Your keyboard would like a word.", tier: 3, target: 1e6, unit: "words", value: (c) => c.lifetimeWords },
+          // Big days.
+          { id: "day-1k", cat: "days", icon: "\u{1F525}", name: "Four Digits", desc: "Write 1,000 words in one day.", quip: "Four digits. The keyboard is warm.", tier: 1, target: 1e3, unit: "words", value: (c) => c.bestDay },
+          { id: "day-2500", cat: "days", icon: "\u26A1", name: "On a Roll", desc: "Write 2,500 words in one day.", quip: "Don\u2019t look up. Don\u2019t break the spell.", tier: 2, target: 2500, unit: "words", value: (c) => c.bestDay },
+          { id: "day-5k", cat: "days", icon: "\u{1F30B}", name: "Marathon Day", desc: "Write 5,000 words in one day.", quip: "Hydrate. Stretch. Consider a wrist brace.", tier: 3, target: 5e3, unit: "words", value: (c) => c.bestDay },
+          { id: "cut-1k", cat: "days", icon: "\u{1F52A}", name: "Kill Your Darlings", desc: "Cut 1,000 words in one day.", quip: "Rest in pieces.", tier: 2, target: 1e3, unit: "words", value: (c) => c.bestCutDay },
+          { id: "sculptor", cat: "days", icon: "\u{1F5FF}", name: "Sculptor", desc: "Cut 500 words on a day that added none.", quip: "Negative productivity. Very literary.", tier: 2, target: 1, value: (c) => c.sculptorDays },
+          // Time: focused minutes Quill already counts per novel.
+          { id: "time-1h", cat: "time", icon: "\u23F1\uFE0F", name: "Clocked In", desc: "Spend an hour on one novel.", quip: "An hour. The chair remembers you now.", tier: 1, target: 1 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
+          { id: "time-5h", cat: "time", icon: "\u{1F56F}\uFE0F", name: "Burning the Candle", desc: "Spend 5 hours on one novel.", quip: "Both ends of it, apparently.", tier: 1, target: 5 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
+          { id: "time-25h", cat: "time", icon: "\u{1FA91}", name: "Chair, Meet Seat", desc: "Spend 25 hours on one novel.", quip: "The chair has taken your shape.", tier: 2, target: 25 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
+          { id: "time-100h", cat: "time", icon: "\u231B", name: "Hundred-Hour Draft", desc: "Spend 100 hours on one novel.", quip: "A hundred hours. This is a relationship.", tier: 3, target: 100 * HOUR, unit: "hours", value: (c) => c.maxNovelSeconds },
+          { id: "sprint-first", cat: "time", icon: "\u{1F3C3}", name: "On Your Marks", desc: "Finish a writing sprint.", quip: "Ready, set, prose.", tier: 1, target: 1, unit: "sprints", value: (c) => c.sprints },
+          { id: "sprint-25", cat: "time", icon: "\u{1F3C5}", name: "Sprinter", desc: "Finish 25 writing sprints.", quip: "Twenty-five sprints and not one cramp. Allegedly.", tier: 2, target: 25, unit: "sprints", value: (c) => c.sprints },
+          { id: "sprint-hour", cat: "time", icon: "\u{1F975}", name: "Hour of Power", desc: "Finish a sprint of an hour or longer.", quip: "That wasn\u2019t a sprint. That was a marathon in a trench coat.", tier: 2, target: 60, unit: "minutes", value: (c) => c.longestSprint },
+          // Habit.
+          { id: "streak-3", cat: "habit", icon: "\u{1F3A9}", name: "Hat Trick", desc: "Write three days in a row.", quip: "Three days. It\u2019s a pattern now.", tier: 1, target: 3, unit: "days", value: (c) => c.longestStreak },
+          { id: "streak-7", cat: "habit", icon: "\u{1F4C5}", name: "Full Week", desc: "Write seven days in a row.", quip: "A whole week. Habit loading\u2026", tier: 1, target: 7, unit: "days", value: (c) => c.longestStreak },
+          { id: "streak-30", cat: "habit", icon: "\u{1F315}", name: "Moon Cycle", desc: "Write thirty days in a row.", quip: "A full moon cycle. Werewolves are taking notes.", tier: 2, target: 30, unit: "days", value: (c) => c.longestStreak },
+          { id: "streak-100", cat: "habit", icon: "\u{1F4AF}", name: "Centurion", desc: "Write a hundred days in a row.", quip: "A hundred days straight. Who hurt you? (Kidding. Keep going.)", tier: 3, target: 100, unit: "days", value: (c) => c.longestStreak },
+          { id: "days-50", cat: "habit", icon: "\u{1F5D3}\uFE0F", name: "Regular", desc: "Write on 50 different days.", quip: "Fifty days. The page knows your face.", tier: 2, target: 50, unit: "days", value: (c) => c.writingDays },
+          { id: "goal-day", cat: "habit", icon: "\u{1F3AF}", name: "Bullseye", desc: "Meet your daily word goal.", quip: "Goal met. Snack earned.", tier: 1, target: 1, unit: "days", value: (c) => c.goalDays },
+          { id: "goal-days-20", cat: "habit", icon: "\u{1F3F9}", name: "Sharpshooter", desc: "Meet your daily word goal on 20 days.", quip: "Twenty bullseyes. Show-off.", tier: 2, target: 20, unit: "days", value: (c) => c.goalDays },
+          // Craft: what the manuscripts look like.
+          { id: "scenes-10", cat: "craft", icon: "\u{1F3AC}", name: "Scene Stealer", desc: "Put prose in 10 scenes.", quip: "Ten scenes with actual words in them.", tier: 1, target: 10, unit: "scenes", value: (c) => c.proseScenes },
+          { id: "scenes-50", cat: "craft", icon: "\u{1F39E}\uFE0F", name: "Montage", desc: "Put prose in 50 scenes.", quip: "Cue the training music.", tier: 2, target: 50, unit: "scenes", value: (c) => c.proseScenes },
+          { id: "done-1", cat: "craft", icon: "\u2705", name: "Ship It", desc: "Mark a scene done.", quip: "Done. Actually done. Don\u2019t touch it.", tier: 1, target: 1, unit: "scenes", value: (c) => c.doneScenes },
+          { id: "done-25", cat: "craft", icon: "\u{1F4E6}", name: "Shipping Department", desc: "Mark 25 scenes done.", quip: "Twenty-five scenes out the door. Tracking numbers available on request.", tier: 2, target: 25, unit: "scenes", value: (c) => c.doneScenes },
+          { id: "novels-3", cat: "craft", icon: "\u{1F939}", name: "Juggler", desc: "Have prose in three different novels.", quip: "Three novels at once. Commitment issues, or range?", tier: 2, target: 3, unit: "novels", value: (c) => c.novelsWithProse },
+          // Explorer: trying Quill's tools, counted where each action lands in main (noteFeature).
+          { id: "builder-1", cat: "explorer", icon: "\u{1F4D0}", name: "Blueprints", desc: "Finish planning a scene in the Scene Builder.", quip: "Look at you, planning. Who are you?", tier: 1, target: 1, feature: "sceneBuilder", value: (c) => c.feature.sceneBuilder || 0 },
+          { id: "builder-5", cat: "explorer", icon: "\u{1F3DB}\uFE0F", name: "Architect", desc: "Finish planning 5 scenes in the Scene Builder.", quip: "Five blueprints. The pantsers are nervous.", tier: 2, target: 5, unit: "scenes", feature: "sceneBuilder", value: (c) => c.feature.sceneBuilder || 0 },
+          { id: "timeline-add", cat: "explorer", icon: "\u{1F570}\uFE0F", name: "Chronologist", desc: "Add an event to a timeline.", quip: "Time is a flat circle, but now it\u2019s sorted.", tier: 1, target: 1, feature: "timelineAdd", value: (c) => c.feature.timelineAdd || 0 },
+          { id: "chapter-reorder", cat: "explorer", icon: "\u{1F0CF}", name: "Shuffle the Deck", desc: "Rearrange chapters.", quip: "Chapter 3 is chapter 7 now. Nobody panic.", tier: 1, target: 1, feature: "chapterReorder", value: (c) => c.feature.chapterReorder || 0 },
+          { id: "scene-move", cat: "explorer", icon: "\u{1F9F3}", name: "Scene Relocation Program", desc: "Move a scene into another chapter.", quip: "New chapter, new identity.", tier: 1, target: 1, feature: "sceneMove", value: (c) => c.feature.sceneMove || 0 },
+          { id: "outline-beats", cat: "explorer", icon: "\u{1F941}", name: "Beat It", desc: "Write a beat in the Scene beats panel.", quip: "You have a plan. Allegedly.", tier: 1, target: 1, feature: "outline", value: (c) => c.feature.outline || 0 },
+          { id: "scraps", cat: "explorer", icon: "\u{1F5C3}\uFE0F", name: "Darling Hoarder", desc: "Keep a line in Scraps.", quip: "Cut but never forgotten.", tier: 1, target: 1, feature: "scraps", value: (c) => c.feature.scraps || 0 },
+          { id: "hatch", cat: "explorer", icon: "\u{1F423}", name: "It\u2019s Alive", desc: "Hatch an idea into a novel.", quip: "An idea became a novel. Mazel tov.", tier: 2, target: 1, feature: "hatch", value: (c) => c.feature.hatch || 0 },
+          { id: "style-lab", cat: "explorer", icon: "\u{1F3CB}\uFE0F", name: "Gym Rat", desc: "Finish a Style Lab rep.", quip: "Prose reps. Feel the burn.", tier: 1, target: 1, feature: "styleLab", value: (c) => c.feature.styleLab || 0 },
+          { id: "restore", cat: "explorer", icon: "\u23EA", name: "Ctrl+Z, Deluxe", desc: "Restore a scene from a snapshot.", quip: "Past you was right.", tier: 1, target: 1, feature: "restore", value: (c) => c.feature.restore || 0 },
+          { id: "structure", cat: "explorer", icon: "\u{1F9B4}", name: "Load-Bearing Walls", desc: "Finish the Structure Builder: every question answered, every beat in your words.", quip: "The plot has a skeleton now. Spooky.", tier: 1, target: 1, feature: "structureBuilder", value: (c) => c.feature.structureBuilder || 0 },
+          { id: "case-builder", cat: "explorer", icon: "\u{1F50E}", name: "Case Officer", desc: "Finish a case: a key clue placed before the reveal, and nothing for fair play to flag.", quip: "Detective energy. Mostly caffeine.", tier: 1, target: 1, feature: "caseBuilder", value: (c) => c.feature.caseBuilder || 0 },
+          { id: "export", cat: "explorer", icon: "\u{1F4E4}", name: "Out the Door", desc: "Export a manuscript.", quip: "It exists outside Quill now. Terrifying.", tier: 1, target: 1, feature: "export", value: (c) => c.feature.export || 0 },
+          // Oddities: secret until earned.
+          { id: "night-owl", cat: "odd", icon: "\u{1F989}", name: "Night Owl", desc: "Write between midnight and 4 AM.", quip: "Sleep is for people who\u2019ve finished their drafts.", tier: 1, secret: true, target: 1, value: (c) => c.hours.some((n, h) => h < 4 && n > 0) ? 1 : 0 },
+          { id: "witching-hour", cat: "odd", icon: "\u{1F9DB}", name: "Witching Hour", desc: "Write during the 3 AM hour.", quip: "Nothing good gets written at 3 AM. Except this, probably.", tier: 2, secret: true, target: 1, value: (c) => c.hours[3] > 0 ? 1 : 0 },
+          { id: "early-bird", cat: "odd", icon: "\u{1F413}", name: "Early Bird", desc: "Write between 4 and 6 AM.", quip: "Up before the sun. Are you okay?", tier: 1, secret: true, target: 1, value: (c) => c.hours[4] + c.hours[5] > 0 ? 1 : 0 },
+          { id: "halloween", cat: "odd", icon: "\u{1F383}", name: "Horror Movie Season", desc: "Write on Halloween.", quip: "Spooky season, spooky prose.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-10-31")) ? 1 : 0 },
+          { id: "new-year", cat: "odd", icon: "\u{1F386}", name: "Fresh Page", desc: "Write on New Year\u2019s Day.", quip: "New year, same draft. Respect.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-01-01")) ? 1 : 0 },
+          { id: "friday-13", cat: "odd", icon: "\u{1F408}\u200D\u2B1B", name: "Unlucky Draft", desc: "Write on a Friday the 13th.", quip: "Bold of you to tempt fate like this.", tier: 2, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-13") && weekday(d) === 5) ? 1 : 0 },
+          { id: "leap-day", cat: "odd", icon: "\u{1F438}", name: "Leap of Faith", desc: "Write on February 29th.", quip: "See you in four years.", tier: 3, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-02-29")) ? 1 : 0 },
+          { id: "weekend", cat: "odd", icon: "\u{1F6CB}\uFE0F", name: "No Days Off", desc: "Write on a Saturday and the Sunday after it.", quip: "Weekends are a social construct.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => weekday(d) === 6 && c.dateSet.has(shift(d, 1))) ? 1 : 0 },
+          { id: "comeback", cat: "odd", icon: "\u{1F9DF}", name: "Back From the Dead", desc: "Write again after two weeks away.", quip: "Oh, you\u2019re back. The scene missed you. Kind of.", tier: 1, secret: true, target: 1, value: (c) => c.longestGap >= 14 ? 1 : 0 },
+          { id: "leet", cat: "odd", icon: "\u{1F47E}", name: "Leet", desc: "Have written exactly 1,337 words today.", quip: "h4ck3r pr0s3.", tier: 2, secret: true, target: 1, value: (c) => c.todayWords === 1337 ? 1 : 0 },
+          { id: "palindrome", cat: "odd", icon: "\u{1FA9E}", name: "Palindrome", desc: "Have a novel\u2019s word count read the same backwards (4+ digits).", quip: "Your word count reads the same backwards. Nobody else will notice. We noticed.", tier: 2, secret: true, target: 1, value: (c) => c.novelTotals.some(isPalindrome) ? 1 : 0 },
+          { id: "procrastinator", cat: "odd", icon: "\u{1F6CC}", name: "Tomorrow, Definitely", desc: "Open a scene and leave without writing, 5 times running.", quip: "Congratulations, you\u2019ve procrastinated this scene at least 5 times!", tier: 1, secret: true, target: 5, value: (c) => c.maxIdleVisits },
+          { id: "procrastinator-15", cat: "odd", icon: "\u{1F648}", name: "Scene Avoidance Disorder", desc: "Open a scene and leave without writing, 15 times running.", quip: "At this point the scene is avoiding you.", tier: 2, secret: true, target: 15, value: (c) => c.maxIdleVisits },
+          { id: "blank-stare", cat: "odd", icon: "\u{1F636}", name: "Blank Stare", desc: "Open an empty scene and leave it empty, 3 times running.", quip: "The page stared back. The page won.", tier: 1, secret: true, target: 3, value: (c) => c.maxEmptyStares },
+          { id: "thesaurus-3", cat: "odd", icon: "\u{1F4D7}", name: "Roget\u2019s Frequent Flyer", desc: "Look up synonyms 3 times in one scene in one day.", quip: "Word choice isn\u2019t your forte today, huh?", tier: 1, secret: true, target: 3, value: (c) => c.maxThesaurusDay },
+          { id: "thesaurus-15", cat: "odd", icon: "\u{1F950}", name: "Synonym Roll", desc: "Look up synonyms 15 times in one scene in one day.", quip: "The thesaurus would like a word. Any word. It has several.", tier: 2, secret: true, target: 15, value: (c) => c.maxThesaurusDay },
+          { id: "beast", cat: "odd", icon: "\u{1F608}", name: "Number of the Beast", desc: "Have written exactly 666 words today.", quip: "Write one more word. Or don\u2019t. We won\u2019t judge.", tier: 2, secret: true, target: 1, value: (c) => c.todayWords === 666 ? 1 : 0 },
+          { id: "round", cat: "odd", icon: "\u2B55", name: "Suspiciously Round", desc: "Have a novel\u2019s word count land on an exact thousand.", quip: "Stop typing. Admire it. Okay, go.", tier: 1, secret: true, target: 1, value: (c) => c.novelTotals.some((n) => n >= 1e3 && n % 1e3 === 0) ? 1 : 0 },
+          { id: "net-zero", cat: "odd", icon: "\u2696\uFE0F", name: "Perfectly Balanced", desc: "Add 200+ words in a day and cut at least as many.", quip: "You wrote. You unwrote. As all things should be.", tier: 2, secret: true, target: 1, value: (c) => c.netZeroDays },
+          { id: "valentine", cat: "odd", icon: "\u{1F498}", name: "Hopeless Romantic", desc: "Write on February 14th.", quip: "Your characters are having a better Valentine\u2019s than you.", tier: 1, secret: true, target: 1, value: (c) => c.dates.some((d) => d.endsWith("-02-14")) ? 1 : 0 },
+          { id: "lunch", cat: "odd", icon: "\u{1F96A}", name: "Working Lunch", desc: "Write during the noon hour.", quip: "Crumbs in the keyboard, words on the page.", tier: 1, secret: true, target: 1, value: (c) => c.hours[12] > 0 ? 1 : 0 }
+        ];
+        function weekday(key) {
+          return (/* @__PURE__ */ new Date(key + "T12:00:00")).getDay();
+        }
+        function shift(key, days) {
+          const d = /* @__PURE__ */ new Date(key + "T12:00:00");
+          d.setDate(d.getDate() + days);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        }
+        function isPalindrome(n) {
+          const s = String(n);
+          return s.length >= 4 && s === [...s].reverse().join("");
+        }
+        function isSculptorDay(added, cut) {
+          return Number(cut) >= 500 && !(Number(added) > 0);
+        }
+        function holdSculptor(stats, today, nowMs) {
+          if (!isSculptorDay(stats.wordsAddedByDay?.[today], stats.wordsCutByDay?.[today])) {
+            delete stats.sculptorHold;
+          } else if (stats.sculptorHold?.day !== today) {
+            stats.sculptorHold = { day: today, since: nowMs };
+          } else if (nowMs - stats.sculptorHold.since >= SCULPTOR_HOLD_MS) {
+            stats.sculptorHold.settled = true;
+          }
+        }
+        function context(stats = {}, projects = [], today = "") {
+          const brought = stats.broughtIn || {};
+          const ownCounts = (days, from) => Object.fromEntries(Object.entries(days || {}).map(([d, n]) => [d, (Number(n) || 0) - (Number(from?.[d]) || 0)]));
+          const ownDays = (days, from) => (days || []).filter((d) => !(from || []).includes(d));
+          const added = ownCounts(stats.wordsAddedByDay, brought.wordsAddedByDay);
+          const cut = ownCounts(stats.wordsCutByDay, brought.wordsCutByDay);
+          const writeDays = ownDays(stats.writeDays, brought.writeDays);
+          const dates = [.../* @__PURE__ */ new Set([
+            ...Object.keys(added).filter((d) => Number(added[d]) > 0),
+            ...writeDays
+          ])].sort();
+          let longestGap = 0;
+          for (let i2 = 1; i2 < dates.length; i2++) {
+            const gap = Math.round((/* @__PURE__ */ new Date(dates[i2] + "T12:00:00") - /* @__PURE__ */ new Date(dates[i2 - 1] + "T12:00:00")) / 864e5);
+            if (gap > longestGap) longestGap = gap;
+          }
+          const hours = Array.from({ length: 24 }, (_, h) => Number(stats.writingHours?.[h]) || 0);
+          const present = projects.filter((p) => p && p.present !== false);
+          const scenes = Object.values(stats.sceneEvents || {});
+          return {
+            lifetimeWords: Object.values(added).reduce((sum, n) => sum + (Number(n) || 0), 0),
+            bestDay: Math.max(0, ...Object.values(added).map(Number).filter(Number.isFinite)),
+            bestCutDay: Math.max(0, ...Object.values(cut).map(Number).filter(Number.isFinite)),
+            sculptorDays: Object.keys(cut).filter((d) => isSculptorDay(added[d], cut[d]) && (d !== today || stats.sculptorHold?.day === today && stats.sculptorHold.settled)).length,
+            maxNovelWords: Math.max(0, ...present.map((p) => Number(p.totalWords) || 0)),
+            novelTotals: present.map((p) => Number(p.totalWords) || 0),
+            novelGoalsMet: present.filter((p) => p.goal > 0 && p.totalWords >= p.goal).length,
+            novelsWithProse: present.filter((p) => (Number(p.scenes) || 0) - (Number(p.emptyScenes) || 0) > 0).length,
+            proseScenes: present.reduce((sum, p) => sum + Math.max(0, (Number(p.scenes) || 0) - (Number(p.emptyScenes) || 0)), 0),
+            doneScenes: present.reduce((sum, p) => sum + (Number(p.statusCounts?.done) || 0), 0),
+            maxNovelSeconds: Math.max(0, ...Object.values(stats.projectProgress || {}).map((p) => Number(p.totalTimeSeconds) || 0)),
+            sprints: Number(stats.totalSessions) || 0,
+            longestSprint: Number(stats.longestSprint) || 0,
+            longestStreak: longestRun(dates),
+            writingDays: dates.length,
+            goalDays: ownDays(stats.goalMetDays, brought.goalMetDays).length,
+            todayWords: Number(added[today]) || 0,
+            netZeroDays: Object.keys(added).filter((d) => Number(added[d]) >= 200 && Number(cut[d]) >= Number(added[d])).length,
+            maxIdleVisits: Math.max(0, ...scenes.map((s) => Number(s.idleVisits) || 0)),
+            maxEmptyStares: Math.max(0, ...scenes.map((s) => Number(s.emptyStares) || 0)),
+            maxThesaurusDay: Math.max(0, ...scenes.flatMap((s) => Object.values(s.thesaurusByDay || {}).map((n) => Number(n) || 0))),
+            feature: stats.featureUse || {},
+            hours,
+            dates,
+            dateSet: new Set(dates),
+            longestGap
+          };
+        }
+        function longestRun(dates) {
+          let best = dates.length ? 1 : 0, run2 = 1;
+          for (let i2 = 1; i2 < dates.length; i2++) {
+            run2 = shift(dates[i2 - 1], 1) === dates[i2] ? run2 + 1 : 1;
+            if (run2 > best) best = run2;
+          }
+          return best;
+        }
+        function update(earned, ctx, today, stats = null) {
+          const firstSight = !earned || typeof earned !== "object";
+          const out = firstSight ? {} : { ...earned };
+          let history = null;
+          for (const badge of CATALOG) {
+            if (out[badge.id]) continue;
+            if ((Number(badge.value(ctx)) || 0) >= badge.target) {
+              if (!firstSight) {
+                out[badge.id] = { date: today, seen: false };
+                continue;
+              }
+              history = history || dailyHistory(stats);
+              out[badge.id] = { date: firstEarnedOn(badge, history), seen: true };
+            }
+          }
+          return out;
+        }
+        function dailyHistory(stats) {
+          if (!stats) return [];
+          const upTo = (map, day) => Object.fromEntries(Object.entries(map || {}).filter(([d]) => d <= day));
+          const days = context(stats, [], "").dates;
+          return days.map((day) => ({
+            day,
+            ctx: context({
+              wordsAddedByDay: upTo(stats.wordsAddedByDay, day),
+              wordsCutByDay: upTo(stats.wordsCutByDay, day),
+              writeDays: (stats.writeDays || []).filter((d) => d <= day),
+              goalMetDays: (stats.goalMetDays || []).filter((d) => d <= day),
+              broughtIn: stats.broughtIn
+            }, [], day)
+          }));
+        }
+        function firstEarnedOn(badge, history) {
+          return history.find(({ ctx }) => (Number(badge.value(ctx)) || 0) >= badge.target)?.day || null;
+        }
+        function describe(earned = {}, ctx) {
+          return CATALOG.map((badge) => {
+            const got = earned[badge.id];
+            const value = Math.max(0, Number(badge.value(ctx)) || 0);
+            const hidden = badge.secret && !got;
+            return {
+              id: badge.id,
+              cat: badge.cat,
+              tier: badge.tier,
+              secret: Boolean(badge.secret),
+              icon: hidden ? "\u2754" : badge.icon,
+              name: hidden ? "???" : badge.name,
+              desc: hidden ? "A secret. You\u2019ll know it when it happens." : badge.desc,
+              quip: got ? badge.quip || null : null,
+              earned: Boolean(got),
+              date: got?.date || null,
+              progress: got || hidden || badge.target <= 1 ? null : { value: Math.min(value, badge.target), target: badge.target, unit: badge.unit || "" }
+            };
+          });
+        }
+        return { CATEGORIES, CATALOG, SCULPTOR_HOLD_MS, context, update, describe, holdSculptor, isPalindrome };
+      });
     }
   });
 
@@ -6947,7 +6991,7 @@ ${raw}` : raw;
           },
           fantasy_romance: {
             label: "Fantasy romance",
-            note: "Quest and romance side by side. Each act ends on a turning point they share.",
+            note: "The quest and the romance, act by act. Each act ends on a turning point they share.",
             acts: [
               { label: "Act I \u2014 The call and the meet", beats: [
                 { id: "fq_world", track: "quest", label: "Ordinary world and the lie", hint: "Their life and world before the quest." },
@@ -12890,6 +12934,7 @@ ${line}`;
       var http = (init_http(), __toCommonJS(http_exports));
       var crypto2 = (init_crypto(), __toCommonJS(crypto_exports));
       var { fmLine, parseFM, frontmatterBounds, frontmatterPrefix, setFrontmatterField, cleanTag } = require_frontmatter();
+      var Appearances = require_appearances();
       var { countWords, diffWords, stripStubs, removeStubs, stubRegExp, stripRevisionNotes, stripInsetFences, findNotes, parseNoteLine, noteLine, mintNoteId } = require_words();
       var Revisions = require_revisions();
       var Achievements = require_achievements();
@@ -15696,6 +15741,13 @@ ${sceneRaw}`;
         if (store && novel) writeRevisions(novel, store);
         return prefix + body;
       }
+      function proseNearNote(body, line) {
+        const lines = stripInsetFences(body).split("\n");
+        const prose = (text) => text.trim() && !parseNoteLine(text) && !/^\s*(?:[*_-]\s*){3,}$/.test(text);
+        const near = lines.slice(line + 1).find(prose) || lines.slice(0, line).reverse().find(prose) || "";
+        const clean2 = stripStubs(near).trim().replace(/[*_~]{1,3}/g, "").replace(/^#+\s*/, "");
+        return clean2.length > 420 ? clean2.slice(0, 420).replace(/\s+\S*$/, "") + "\u2026" : clean2;
+      }
       function revisionPayload(novelRel) {
         const dir = revisionNovelDir(novelRel);
         const { scenes, chapters } = revisionScenes(novelRel, dir);
@@ -15732,6 +15784,7 @@ ${sceneRaw}`;
         const open = found.map((note, order) => ({
           id: note.id,
           text: note.text,
+          near: proseNearNote(note.scene.body, note.line),
           order,
           scope: store.notes[note.id]?.scope || Revisions.cleanScope({}),
           priority: Revisions.cleanPriority(store.notes[note.id]?.priority),
@@ -18934,6 +18987,37 @@ ${body.trim()}`;
         return acts;
       }
       ipcMain2.handle("get-novel-structure", (_, novelRel) => novelStructure(novelRel));
+      ipcMain2.handle("get-character-appearances", (_, novelRel) => {
+        try {
+          const chapters = novelStructure(novelRel).flatMap((act) => act.chapters).map((chapter) => {
+            const chapterPov = readMeta(inRoot(chapter.path)).pov_character || "";
+            return {
+              title: chapter.folderTitle || chapter.name,
+              scenes: chapter.scenes.map((scene) => {
+                const { meta: meta2, body } = parseFM(fs.readFileSync(inRoot(scene.path), "utf8"));
+                return { text: stripStubs(stripRevisionNotes(body)), pov: meta2.scene_pov || chapterPov };
+              })
+            };
+          });
+          let characters = readMeta(inRoot(novelRel)).characters;
+          if (typeof characters === "string") {
+            try {
+              characters = JSON.parse(characters);
+            } catch {
+              characters = [];
+            }
+          }
+          const names = (Array.isArray(characters) ? characters : []).map((c) => String(c?.name || "").trim()).filter(Boolean);
+          const found = Appearances.appearances(chapters, names);
+          return {
+            ok: true,
+            chapters: chapters.length,
+            people: Object.fromEntries(names.map((name2) => [name2, { in: found[name2], label: Appearances.label(found[name2], chapters) }]))
+          };
+        } catch (error) {
+          return { ok: false, error: error.message };
+        }
+      });
       function unsortedDir(novelDir) {
         for (const entry of fs.readdirSync(novelDir)) {
           if (entry.startsWith(".")) continue;
@@ -19197,7 +19281,7 @@ ${sc.text}`);
               "Metadata",
               "review",
               `${scene.title} has no synopsis`,
-              "The scene synopsis is blank in the Inspector and Outliner.",
+              "The scene synopsis is blank in the Inspector and in Scenes.",
               target2
             );
           }
@@ -24171,7 +24255,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-27T06:51:12.247Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-27T08:07:13.039Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

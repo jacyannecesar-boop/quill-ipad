@@ -21,7 +21,7 @@
     newUnsorted: { needs: 'novel',   label: 'A scene in Unsorted' },
     caseTruth:   { needs: 'novel',   label: 'Case Builder' },
     threads:     { needs: 'novel',   label: 'Threads' },
-    outliner:    { needs: 'novel',   label: 'Outliner' },
+    outliner:    { needs: 'novel',   label: 'Scenes' },
     freewrite:   { needs: 'novel',   label: 'Free write' },
     brainstorm:  { needs: 'novel',   label: 'Brainstorm' },
     sprint:      { needs: 'scene',   label: 'Sprint' },
@@ -88,7 +88,7 @@
       first: { action: 'freewrite', label: 'Empty it into Free write', why: 'A card per topic. Sort later, or never.' },
       more: [
         { action: 'newUnsorted', label: 'Park a scene idea in Unsorted', why: 'A title and a line; drag it into a chapter when you know where it goes.' },
-        { action: 'outliner', label: 'See the shape in the Outliner', why: 'Every scene with its synopsis, so you can see what’s there and what isn’t.' },
+        { action: 'outliner', label: 'See the shape in Scenes', why: 'Every scene with its synopsis, so you can see what’s there and what isn’t.' },
       ],
     },
     {
@@ -112,8 +112,8 @@
   // One home per job, so similar-sounding tools have a clear place.
   const HOMES = [
     { job: 'Raw thoughts, questions, rambling', home: 'Free write', action: 'freewrite', note: 'Scraps is for lines you’ll paste into scenes; Ideas is for books you haven’t started.' },
-    { job: 'A scene you want but can’t place yet', home: 'Unsorted', action: 'newUnsorted', note: 'Drag it into a chapter in the Outliner later.' },
-    { job: 'What’s planned, in order', home: 'Outliner', action: 'outliner', note: 'Empty scenes with a synopsis are a plan. The Board shows the same scenes as cards.' },
+    { job: 'A scene you want but can’t place yet', home: 'Unsorted', action: 'newUnsorted', note: 'Drag it into a chapter in Scenes later.' },
+    { job: 'What’s planned, in order', home: 'Scenes', action: 'outliner', note: 'Empty scenes with a synopsis are a plan. Switch to Cards to see them laid out by chapter.' },
     { job: 'What a scene is for', home: 'Build a Scene', action: 'buildScene', note: 'Who’s here, what each wants, what turns, then the scene’s beats.' },
     { job: 'What a character wants', home: 'Characters', action: 'characters', note: 'The sheet is the whole book; Cast agendas on chapter and act pages are right now; Build a Scene is this scene.' },
     { job: 'Questions the reader is holding', home: 'Threads', action: 'threads', note: 'On the Structure tab, beside the outline.' },
@@ -126,7 +126,7 @@
   // Words that mean two things in Quill.
   const NAMES = [
     ['Story beats vs scene beats', 'Story beats are the novel’s turning points, on the Structure tab. Scene beats are the steps inside one scene, in the strip above the page (⌘O).'],
-    ['Board, Corkboard and Outliner', 'The same scenes and synopses: cards on the Board (the Corkboard), a list in the Outliner.'],
+    ['Scenes, as a list or cards', 'The same scenes and synopses either way. Cards used to be the Board, and the list was the Outliner.'],
     ['Synopsis vs Summary', 'A scene’s synopsis is one line on what happens. A chapter’s Summary is a recap once it’s written. The novel’s Synopsis is the whole book.'],
   ]
 

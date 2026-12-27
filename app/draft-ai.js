@@ -197,7 +197,7 @@ const DraftAI = (() => {
   async function synopses({ novelPath, paths = null, pov = '', only = '' }) {
     const picked = await preview({
       title: 'Draft synopses from your scenes',
-      intro: 'One line and a mood per scene, read from what you wrote. The line goes into the scene’s synopsis (the Outliner, the Board, Bridge); the mood colours its card on the Board. Edit them so they sound like you.',
+      intro: 'One line and a mood per scene, read from what you wrote. The line goes into the scene’s synopsis (Scenes, Bridge); the mood colours its card. Edit them so they sound like you.',
       accept: 'Save synopses',
       empty: 'Every written scene already has a synopsis.',
       // From the Outliner the writer picks chapters; Bridge names its scenes.

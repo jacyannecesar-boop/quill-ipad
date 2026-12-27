@@ -195,7 +195,7 @@ const Landing = (() => {
     root.querySelectorAll('.l-backup-btn').forEach(button => {
       button.onclick = () => App.openBackupChoice({ path:_path, name:_meta.folder_title || _path.split('/').pop(), folder_type:button.dataset.backupType })
     })
-    const goal = root.querySelector('.l-meta [data-key="project_word_goal"]')
+    const goal = root.querySelector('[data-key="project_word_goal"]')
     if (goal) goal.addEventListener('input', () => updateTotals(_path, { project_word_goal:goal.value }))
   }
 
@@ -206,6 +206,42 @@ const Landing = (() => {
     ta.style.height = ta.scrollHeight + 'px'
   }
   function resizeAutoFields(root) { root.querySelectorAll('textarea.l-auto').forEach(resizeAutoField) }
+
+  // The top of a planning page: its name, one quiet line under it, and at most one main button.
+  // Things used now and then go in the ••• menu.
+  function pageHead(title, subId, actions) {
+    return `<header class="pg-head"><div class="pg-head-text"><h1 class="page-title">${title}</h1><p class="pg-sub"${subId ? ` id="${subId}"` : ''}></p></div>
+      <div class="pg-actions">${actions}</div></header>`
+  }
+  function pageMenu(items) {
+    return `<details class="pg-menu"><summary class="btn sm" title="More" aria-label="More">•••</summary><div class="pg-menu-list">${items}</div></details>`
+  }
+  document.addEventListener('pointerdown', event => {
+    document.querySelectorAll('.pg-menu[open]').forEach(menu => { if (!menu.contains(event.target)) menu.open = false })
+  })
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return
+    const menu = document.querySelector('.pg-menu[open]')
+    if (menu) { menu.open = false; menu.querySelector('summary').focus() }
+  })
+
+  // On a narrow page the buttons wrap to the left edge, where a menu opening leftwards is cut off.
+  document.addEventListener('toggle', event => {
+    const menu = event.target
+    if (!menu.classList?.contains('pg-menu') || !menu.open) return
+    menu.classList.remove('from-left')
+    const page = document.getElementById('landing-scroll').getBoundingClientRect()
+    menu.classList.toggle('from-left', menu.querySelector('.pg-menu-list').getBoundingClientRect().left < page.left)
+  }, true)
+
+  // Scenes is one page with two layouts; it reopens in whichever was used last.
+  const SCENES_VIEW = 'quill_scenes_view'
+  const scenesView = () => { try { return localStorage.getItem(SCENES_VIEW) === 'novelboard' ? 'novelboard' : 'outliner' } catch { return 'outliner' } }
+  const scenesHead = (view, menu = '') => pageHead('Scenes', view === 'outliner' ? 'novel-outliner-summary' : 'novel-board-summary', `
+    <div class="seg" role="group" aria-label="Show scenes as">
+      <button type="button" data-scenes-view="outliner" aria-pressed="${view === 'outliner'}">List</button>
+      <button type="button" data-scenes-view="novelboard" aria-pressed="${view === 'novelboard'}">Cards</button>
+    </div>${menu}<button type="button" class="btn primary" data-new-scene>+ Scene</button>`)
 
   function headerMetaHTML(meta, { goalPlaceholder, status, backup } = {}) {
     return `<div class="l-meta">
@@ -308,22 +344,30 @@ const Landing = (() => {
     return `
     <div class="nl-header">
       <div class="nl-compact page-head"><div class="kicker">${esc(meta.folder_title||name)}</div><div class="page-title" id="nl-pane-title"></div></div>
-      <div class="l-badge novel">Novel</div>
-      <input class="l-title" type="text" data-key="folder_title"
-        placeholder="Project title…" value="${esc(meta.folder_title||name)}">
-      ${headerMetaHTML(meta, { goalPlaceholder:'e.g. 90000', status:selectHTML('project_status', meta.project_status === 'inactive' ? 'inactive' : 'active', [['active','Active'],['inactive','Inactive']]), backup:'novel' })}
+      <div class="ov-head">
+        <div class="pg-head-text">
+          <input class="l-title" type="text" data-key="folder_title" aria-label="Title"
+            placeholder="Project title…" value="${esc(meta.folder_title||name)}">
+          <span class="l-wc" id="l-wc"></span>
+        </div>
+        <div class="pg-actions">
+          ${pageMenu('<button type="button" class="l-backup-btn" data-backup-type="novel">Back up…</button>')}
+          <button type="button" class="btn primary" id="ov-continue">Keep writing</button>
+        </div>
+      </div>
+      <div class="l-prog-wrap"><div class="l-prog-bar" id="l-prog"></div></div>
     </div>
     <div class="nl-tabs">
       <button class="nl-tab active" data-nltab="overview">Overview</button>
-      <button class="nl-tab" data-nltab="outliner">Outliner</button>
+      <button class="nl-tab" data-nltab="outliner">Scenes</button>
       <button class="nl-tab" data-nltab="timeline">Timeline</button>
-      <button class="nl-tab" data-nltab="audit">Audit</button>
+      <button class="nl-tab" data-nltab="audit">Revision notes</button>
       <button class="nl-tab" data-nltab="outline">Structure</button>
       <button class="nl-tab" data-nltab="case">Case</button>
       <button class="nl-tab" data-nltab="characters">Characters</button>
       <button class="nl-tab" data-nltab="freewrite">Free write</button>
       <button class="nl-tab" data-nltab="scraps">Scraps</button>
-      <button class="nl-tab" data-nltab="novelboard">Board</button>
+      <button class="nl-tab" data-nltab="novelboard">Scene cards</button>
       <button class="nl-tab" data-nltab="read">Read Draft</button>
       <button class="nl-tab" data-nltab="styleguide">Style Guide</button>
     </div>
@@ -331,56 +375,55 @@ const Landing = (() => {
 
       <!-- OVERVIEW -->
       <div class="nl-pane active" data-nlpane="overview">
-        <div class="l-card l-props">
-          ${propRow('Genre', propText('genre', meta.genre, 'e.g. Dark romantasy, gothic romance…'))}
-          ${propRow('Pen name', propText('pen_name', meta.pen_name, 'As it goes on the title page'))}
-          ${propRow('Setting', propText('setting', meta.setting, 'World, time period, vibe…'))}
-          ${propRow('POV', `<div class="l-inline">
-            ${selectHTML('pov_person', meta.pov_person, [['first','First person'],['second','Second person'],['third_limited','Third limited'],['third_omniscient','Third omniscient'],['multiple','Multiple POV']], 'Person')}
-            ${selectHTML('tense', meta.tense, [['past','Past tense'],['present','Present tense'],['mixed','Mixed tense']], 'Tense')}
-            ${povSelectHTML('pov_character', meta.pov_character, parseCharacters(meta.characters), ['Multiple'])}
-          </div>`)}
-          ${propRow('POV notes', propText('pov', meta.pov, 'Voice, distance, rules…'))}
-        </div>
-        <div class="l-stack">
-          <div class="l-card"><span class="l-lbl">Logline</span>
-            <textarea class="l-field l-auto" data-key="logline" rows="1"
-              placeholder="One sentence that captures your story…">${esc(meta.logline||'')}</textarea></div>
-          <div class="l-card"><span class="l-lbl">Synopsis</span>
-            <textarea class="l-field l-auto" data-key="synopsis" rows="1"
-              placeholder="What happens? What's the emotional core?">${esc(meta.synopsis||'')}</textarea></div>
-          <div class="l-card"><span class="l-lbl">Themes</span>
-            <textarea class="l-field l-auto" data-key="themes" rows="1"
-              placeholder="The deeper questions your story wrestles with…">${esc(meta.themes||'')}</textarea></div>
-        </div>
-        <div class="glimpse-block" id="glimpse-block">
-          <div class="glimpse-tag">From your draft</div>
-          <div class="glimpse-text" id="glimpse-text">Loading…</div>
-          <div class="glimpse-footer">
-            <span class="glimpse-source" id="glimpse-source"></span>
-            <button class="l-prompt-btn" id="glimpse-refresh">↺ Another passage</button>
+        <div class="ov-grid">
+          <div class="ov-main">
+            <textarea class="l-field l-auto ov-logline" data-key="logline" rows="1" aria-label="Logline"
+              placeholder="Your story in one sentence…">${esc(meta.logline||'')}</textarea>
+            <label class="ov-lbl" for="ov-synopsis">Synopsis</label>
+            <textarea class="l-field l-auto" id="ov-synopsis" data-key="synopsis" rows="1"
+              placeholder="What happens? What's the emotional core?">${esc(meta.synopsis||'')}</textarea>
+            <label class="ov-lbl" for="ov-themes">Themes</label>
+            <textarea class="l-field l-auto" id="ov-themes" data-key="themes" rows="1"
+              placeholder="The deeper questions your story wrestles with…">${esc(meta.themes||'')}</textarea>
+            <div class="glimpse-block" id="glimpse-block">
+              <div class="glimpse-tag">From your draft</div>
+              <div class="glimpse-text" id="glimpse-text">Loading…</div>
+              <div class="glimpse-footer">
+                <span class="glimpse-source" id="glimpse-source"></span>
+                <button class="l-prompt-btn" id="glimpse-refresh">↺ Another passage</button>
+              </div>
+            </div>
+            <details class="l-details">
+              <summary>Dashboard lines</summary>
+              <textarea class="l-field l-auto" data-key="dashboard_sublines" rows="2"
+                placeholder="One line per row. When this novel is on the dashboard, these show up under the greeting alongside the general ones.">${esc(meta.dashboard_sublines||'')}</textarea>
+            </details>
           </div>
+          <aside class="ov-facts" aria-label="About this book">
+            ${propRow('Genre', propText('genre', meta.genre, 'e.g. Dark romantasy'))}
+            ${propRow('Setting', propText('setting', meta.setting, 'World, time, vibe…'))}
+            ${propRow('Point of view', `<div class="l-inline">
+              ${selectHTML('pov_person', meta.pov_person, [['first','First person'],['second','Second person'],['third_limited','Third limited'],['third_omniscient','Third omniscient'],['multiple','Multiple POV']], 'Person')}
+              ${selectHTML('tense', meta.tense, [['past','Past tense'],['present','Present tense'],['mixed','Mixed tense']], 'Tense')}
+              ${povSelectHTML('pov_character', meta.pov_character, parseCharacters(meta.characters), ['Multiple'])}
+            </div>`)}
+            ${propRow('POV notes', propText('pov', meta.pov, 'Voice, distance, rules…'))}
+            ${propRow('Pen name', propText('pen_name', meta.pen_name, 'For the title page'))}
+            ${propRow('Word goal', `<input class="l-field" type="number" min="0" data-key="project_word_goal" aria-label="Word goal"
+              placeholder="e.g. 90000" value="${esc(meta.project_word_goal || '')}">`)}
+            ${propRow('Status', selectHTML('project_status', meta.project_status === 'inactive' ? 'inactive' : 'active', [['active','Active'],['inactive','Inactive']]))}
+          </aside>
         </div>
-        <details class="l-details">
-          <summary>Dashboard lines</summary>
-          <textarea class="l-field l-auto" data-key="dashboard_sublines" rows="2"
-            placeholder="One line per row. When this novel is on the dashboard, these show up under the greeting alongside the general ones.">${esc(meta.dashboard_sublines||'')}</textarea>
-        </details>
       </div>
 
       <!-- OUTLINER -->
-      <div class="nl-pane" data-nlpane="outliner">
-        <div class="novel-outliner-toolbar">
-          <span>Scenes in manuscript order. Drag a scene by its handle to reorder it or move it to another chapter.</span>
-          <div class="outliner-toolbar-actions">
-            <span id="novel-outliner-summary"></span>
-            <button class="btn sm" id="outliner-synopses-btn" title="AI reads your written scenes that have no synopsis and suggests one line for each. You edit and choose what's saved.">Draft synopses with AI</button>
-            <button class="btn sm" id="outliner-copy-btn" disabled title="Copy the outline to the clipboard">Copy outline</button>
-            <button class="btn sm" id="outliner-export-btn" disabled title="Save the outline as a Word document">Export .docx</button>
-          </div>
-        </div>
+      <div class="nl-pane own-head" data-nlpane="outliner">
+        ${scenesHead('outliner', pageMenu(`
+          <button type="button" id="outliner-synopses-btn" title="AI reads your written scenes that have no synopsis and suggests one line for each. You edit and choose what's saved.">Draft synopses with AI</button>
+          <button type="button" id="outliner-copy-btn" disabled title="Copy the outline to the clipboard">Copy outline</button>
+          <button type="button" id="outliner-export-btn" disabled title="Save the outline as a Word document">Export .docx</button>`))}
         <div id="novel-outliner" class="novel-outliner">
-          <div class="read-loading">Loading outliner…</div>
+          <div class="read-loading">Loading scenes…</div>
         </div>
       </div>
 
@@ -402,66 +445,60 @@ const Landing = (() => {
         <div id="novel-timeline" class="novel-timeline"><div class="read-loading">Loading timeline…</div></div>
       </div>
 
-      <!-- MANUSCRIPT AUDIT -->
-      <div class="nl-pane" data-nlpane="audit">
-        <div class="audit-toolbar">
-          <span>Objective checks from your project data. Quill does not judge your prose.</span>
-          <button class="btn sm" id="audit-refresh-btn">↻ Run audit</button>
-        </div>
+      <!-- REVISION NOTES, and the automatic checks behind its Checks tab -->
+      <div class="nl-pane own-head" data-nlpane="audit">
         <div id="revision-notes-overview"></div>
-        <div id="manuscript-audit"><div class="read-loading">Running audit…</div></div>
+        <div class="audit-checks">
+          <div class="audit-toolbar">
+            <span>Objective checks from your project data. Quill does not judge your prose.</span>
+            <button class="btn sm" id="audit-refresh-btn">Check again</button>
+          </div>
+          <div id="manuscript-audit"><div class="read-loading">Running checks…</div></div>
+        </div>
       </div>
 
       <!-- STRUCTURE / OUTLINE -->
-      <div class="nl-pane" data-nlpane="outline">
-        <div class="outline-header">
+      <div class="nl-pane own-head" data-nlpane="outline">
+        ${pageHead('Structure', 'outline-summary-line', `
+          <div class="seg" role="group" aria-label="Structure view">
+            <button type="button" data-outline-view="beats" aria-pressed="true">Beats</button>
+            <button type="button" data-outline-view="threads" aria-pressed="false">Threads <em id="threads-count"></em></button>
+            <button type="button" data-outline-view="freewrite" aria-pressed="false">Free write <em id="dump-count"></em></button>
+          </div>
+          <button type="button" class="btn sm" id="structure-stuck-btn" title="Pick what’s blocking you and go straight to the tool that helps">I’m stuck…</button>
+          ${pageMenu(`
+            <button type="button" id="structure-bridge-btn" title="Work from your last scene to the next one you can see">Bridge to the next beat</button>
+            <button type="button" id="structure-copy-btn" title="Copy the whole structure as Markdown">Copy structure</button>`)}
+          <button type="button" class="btn primary" id="structure-build-btn" title="Answer one question at a time to work out your beats">Build structure</button>`)}
+        <div class="outline-view" data-oview="beats">
           <div class="beat-tmpl-picker">
-            <span class="beat-tmpl-label">Template</span>
-            <button class="chip beat-tmpl-pill active" data-tmpl="generic">3-act</button>
-            <button class="chip beat-tmpl-pill" data-tmpl="romance">Romance arc</button>
-            <button class="chip beat-tmpl-pill" data-tmpl="fantasy_romance">Fantasy romance</button>
-            <span class="structure-actions">
-              <label class="check structure-triangle" title="Adds questions about the case, and asks the plot beats about the investigation. Turning it off hides them; nothing is deleted.">
-                <input type="checkbox" id="structure-mystery"> Mystery <span class="l-hint-inline">(adds the Case board)</span></label>
-              <label class="check structure-triangle" title="Adds rival questions and beats. Turning it off hides them; nothing is deleted.">
-                <input type="checkbox" id="structure-triangle"> Love triangle</label>
-              <button class="btn sm" id="structure-copy-btn" title="Copy the whole structure as Markdown">Copy structure</button>
-              <button class="btn sm" id="structure-stuck-btn" title="Pick what’s blocking you and go straight to the tool that helps">I’m stuck…</button>
-              <button class="btn sm" id="structure-bridge-btn" title="Work from your last scene to the next one you can see">Bridge to the next beat</button>
-              <button class="btn primary" id="structure-build-btn">Build structure →</button>
-            </span>
+            <div class="seg" role="group" aria-label="Story shape">
+              <button type="button" class="beat-tmpl-pill active" data-tmpl="generic">3-act</button>
+              <button type="button" class="beat-tmpl-pill" data-tmpl="romance">Romance arc</button>
+              <button type="button" class="beat-tmpl-pill" data-tmpl="fantasy_romance">Fantasy romance</button>
+            </div>
+            <label class="check structure-triangle" title="Adds rival questions and beats. Turning it off hides them; nothing is deleted.">
+              <input type="checkbox" id="structure-triangle"> Love triangle</label>
+            <label class="check structure-triangle" title="Adds questions about the case and the Case board, and asks the plot beats about the investigation. Turning it off hides them; nothing is deleted.">
+              <input type="checkbox" id="structure-mystery"> Mystery</label>
+            <span class="beat-tmpl-note" id="beat-tmpl-note"></span>
           </div>
-          <div class="beat-tmpl-note" id="beat-tmpl-note"></div>
+          <button type="button" class="outline-bridge" id="outline-bridge" hidden></button>
+          <div class="outline-save-status" id="outline-save-status" role="status"></div>
+          <div class="outline" id="beats-container"></div>
         </div>
-        <div class="outline-progress" id="outline-progress"></div>
-        <button type="button" class="outline-bridge" id="outline-bridge" hidden></button>
-        <div class="outline-layout">
-          <div class="outline-main">
-            <div class="outline-save-status" id="outline-save-status" role="status"></div>
-            <div class="outline" id="beats-container"></div>
-          </div>
-          <div class="outline-side">
-            <details class="dump" id="structure-threads-box" open>
-              <summary class="dump-head"><span>Open threads</span><em id="threads-count"></em></summary>
-              <div class="dump-body" id="structure-threads"></div>
-            </details>
-            <details class="dump" id="structure-dump" open>
-              <summary class="dump-head"><span>Free write</span><em id="dump-count"></em></summary>
-              <div class="dump-body" id="structure-freewrite"></div>
-            </details>
-          </div>
-        </div>
+        <div class="outline-view" data-oview="threads" id="structure-threads-box" hidden><div id="structure-threads"></div></div>
+        <div class="outline-view" data-oview="freewrite" id="structure-dump" hidden><div id="structure-freewrite"></div></div>
       </div>
 
       <!-- CASE BUILDER (renderer/casebuilder.js) -->
       <div class="nl-pane" data-nlpane="case"><div id="case-builder"></div></div>
 
       <!-- CHARACTERS -->
-      <div class="nl-pane" data-nlpane="characters">
-        <div class="char-toolbar">
-          <button class="btn sm" id="char-add-btn">+ Character</button>
-          <button class="btn sm" id="char-export-btn" disabled title="Save every character sheet as one Word document">Export .docx</button>
-        </div>
+      <div class="nl-pane own-head" data-nlpane="characters">
+        ${pageHead('Characters', 'char-summary', `
+          ${pageMenu('<button type="button" id="char-export-btn" disabled title="Save every character sheet as one Word document">Export .docx</button>')}
+          <button type="button" class="btn primary" id="char-add-btn">+ Character</button>`)}
         <div class="char-grid" id="char-grid"></div>
       </div>
 
@@ -474,10 +511,8 @@ const Landing = (() => {
       </div>
 
       <!-- NOVEL BOARD (all chapters as columns) -->
-      <div class="nl-pane" data-nlpane="novelboard">
-        <div class="novel-board-hint">
-          A card for every scene, one column per chapter. Pick a chapter under Show to edit its cards in full.
-        </div>
+      <div class="nl-pane own-head" data-nlpane="novelboard">
+        ${scenesHead('novelboard')}
         <div class="novel-board-canvas" id="novel-board-canvas"></div>
       </div>
 
@@ -534,7 +569,7 @@ const Landing = (() => {
     await window.quill.saveFolderMeta({ rel: novelPath, data: { freewrite: '' } }).catch(() => {})
   }
 
-  const TAB_TITLES = { audit:'Manuscript Audit', novelboard:'Board' }
+  const TAB_TITLES = { novelboard:'Scenes' }
 
   function initNovelTabs() {
     const inner = document.getElementById('landing-inner')
@@ -560,6 +595,7 @@ const Landing = (() => {
         if (tab.dataset.nltab === 'audit') loadManuscriptAudit(_path)
         if (tab.dataset.nltab === 'freewrite') showFreewritePage()
         if (tab.dataset.nltab === 'outline') FreeWrite.refit(document.getElementById('structure-dump'))
+        if (['outliner', 'novelboard'].includes(tab.dataset.nltab)) { try { localStorage.setItem(SCENES_VIEW, tab.dataset.nltab) } catch {} }
         if (tab.dataset.nltab === 'scraps') {
           const wall = document.getElementById('novel-scraps')
           if (wall) Scraps.showWall(_path, wall)
@@ -568,6 +604,7 @@ const Landing = (() => {
         if (tab.dataset.nltab === 'novelboard') {
           const canvas = document.getElementById('novel-board-canvas')
           if (canvas) Board.showNovelOverview(_path, canvas)
+          showSceneTotals(_path)
         }
         // lazy-load read draft when tab is clicked
         if (tab.dataset.nltab === 'read') {
@@ -575,6 +612,14 @@ const Landing = (() => {
         }
       }
     })
+
+    inner.querySelectorAll('[data-scenes-view]').forEach(button => {
+      button.onclick = () => activateNovelTab(button.dataset.scenesView)
+    })
+    inner.querySelectorAll('[data-new-scene]').forEach(button => {
+      button.onclick = () => App.newFile({ project: _path, folderType: 'novel' })
+    })
+    inner.querySelector('#ov-continue').onclick = () => keepWriting(_path)
 
     // export button (also wired inside read pane)
     inner.addEventListener('click', e => {
@@ -650,6 +695,34 @@ const Landing = (() => {
     })
   }
 
+  // Overview's Keep writing: the scene open last in this book, or else the last one with words.
+  async function keepWriting(novelPath) {
+    const acts = await window.quill.getNovelStructure(novelPath).catch(() => [])
+    const unsorted = await window.quill.getUnsortedScenes(novelPath).catch(() => null)
+    const scenes = acts.flatMap(act => act.chapters || []).flatMap(chapter => chapter.scenes || [])
+    let last = ''
+    try { last = localStorage.getItem('quill_last') || '' } catch {}
+    const target = [...scenes, ...(unsorted?.scenes || [])].find(scene => scene.path === last)
+      || scenes.filter(scene => scene.word_count > 0).pop() || scenes[0]
+    if (target) { Tree.expandToFile?.(target.path); await App.openFile(target.path) }
+    else await App.newFile({ project: novelPath, folderType: 'novel' })
+  }
+
+  const sceneTotals = (scenes, unsorted = 0) => `${scenes.length} scene${scenes.length === 1 ? '' : 's'}, `
+    + `${scenes.reduce((sum, scene) => sum + (scene.word_count || 0), 0).toLocaleString()} words`
+    + (unsorted ? ` (${unsorted} unsorted)` : '')
+
+  async function showSceneTotals(novelPath) {
+    const [acts, unsorted] = await Promise.all([
+      window.quill.getNovelStructure(novelPath).catch(() => []),
+      window.quill.getUnsortedScenes(novelPath).catch(() => null),
+    ])
+    const el = document.getElementById('novel-board-summary')
+    if (!el || _path !== novelPath) return
+    const loose = unsorted?.scenes || []
+    el.textContent = sceneTotals([...acts.flatMap(act => act.chapters || []).flatMap(ch => ch.scenes || []), ...loose], loose.length)
+  }
+
   async function loadTimeline(novelPath) {
     clearTimeout(_timelineSaveTimer)
     _timelineSaveTimer = null
@@ -682,12 +755,12 @@ const Landing = (() => {
     const container = document.getElementById('manuscript-audit')
     if (!container) return
     RevisionNotes.renderOverview(document.getElementById('revision-notes-overview'), novelPath)
-    container.innerHTML = '<div class="read-loading">Running audit…</div>'
+    container.innerHTML = '<div class="read-loading">Running checks…</div>'
     const result = await window.quill.getManuscriptAudit(novelPath)
       .catch(error => ({ ok:false, error:error.message }))
     if (!document.body.contains(container)) return
     if (!result?.ok) {
-      container.innerHTML = `<div class="outliner-empty">${esc(result?.error || 'Could not run the audit.')}</div>`
+      container.innerHTML = `<div class="outliner-empty">${esc(result?.error || 'Could not run the checks.')}</div>`
       return
     }
     renderManuscriptAudit(result)
@@ -1466,7 +1539,7 @@ const Landing = (() => {
     const scroller = document.getElementById('landing-scroll')
     const scrollTop = scroller?.scrollTop || 0
     if (!container.querySelector('.outliner-act, .outliner-empty')) {
-      container.innerHTML = '<div class="read-loading">Loading outliner…</div>'
+      container.innerHTML = '<div class="read-loading">Loading scenes…</div>'
     }
     const [acts, unsorted] = await Promise.all([
       window.quill.getNovelStructure(novelPath).catch(() => []),
@@ -1475,8 +1548,11 @@ const Landing = (() => {
     if (!document.body.contains(container)) return
     container.innerHTML = ''
     let sceneCount = 0
-    let totalWords = 0
     const unsortedScenes = unsorted?.path ? unsorted.scenes || [] : []
+
+    if (acts.some(act => (act.chapters || []).length) || unsortedScenes.length) {
+      container.innerHTML = '<div class="outliner-columns" aria-hidden="true"><span>Scene</span><span>What happens</span><span>Status</span><span>Words</span></div>'
+    }
 
     acts.forEach(act => {
       const actWrap = document.createElement('section')
@@ -1491,7 +1567,6 @@ const Landing = (() => {
       ;(act.chapters || []).forEach(chapter => {
         const scenes = chapter.scenes || []
         sceneCount += scenes.length
-        totalWords += scenes.reduce((sum, scene) => sum + (scene.word_count || 0), 0)
         actWrap.appendChild(outlinerInsertGap('Insert a chapter here', () => outlinerAddChapter(act.path, chapter.name)))
         actWrap.appendChild(buildOutlinerChapter(chapter, scenes))
       })
@@ -1501,23 +1576,20 @@ const Landing = (() => {
     })
 
     if (!acts.length) {
-      container.innerHTML = '<div class="outliner-empty">The Outliner lists every chapter and scene with its synopsis and status, so you can see the whole book at once. Add a chapter with <b>+ Chapter</b> in the sidebar to begin.</div>'
+      container.innerHTML = '<div class="outliner-empty">Scenes lists every chapter and scene with what happens and its status, so you can see the whole book at once. Add a chapter with <b>+ Chapter</b> in the sidebar to begin.</div>'
       container.appendChild(outlinerAddButton('outliner-add-chapter', '+ Chapter', () => outlinerAddChapter(novelPath)))
     }
     // Scenes waiting for a chapter: they count in the totals, but aren't part of the
     // outline's order, so the export and "previous scene" skip them.
     const exportable = sceneCount
     if (unsortedScenes.length) {
-      sceneCount += unsortedScenes.length
-      totalWords += unsortedScenes.reduce((sum, scene) => sum + (scene.word_count || 0), 0)
       const group = document.createElement('section')
       group.className = 'outliner-act outliner-unsorted'
       group.appendChild(buildOutlinerChapter({ path: unsorted.path, name: 'Unsorted', folderTitle: 'Unsorted' },
         unsortedScenes, { unsorted: true }))
       container.appendChild(group)
     }
-    if (summary) summary.textContent = `${sceneCount} scene${sceneCount === 1 ? '' : 's'} · ${totalWords.toLocaleString()} words`
-      + (unsortedScenes.length ? ` (${unsortedScenes.length} unsorted)` : '')
+    if (summary) summary.textContent = sceneTotals([...acts.flatMap(act => act.chapters || []).flatMap(ch => ch.scenes || []), ...unsortedScenes], unsortedScenes.length)
     _outlinerActs = exportable ? acts : []
     initOutlinerExport()
     if (scroller) scroller.scrollTop = scrollTop
@@ -1772,9 +1844,6 @@ const Landing = (() => {
         <span>${esc(chapter.folderTitle || chapter.name)}</span>
         <span>${scenes.length} scene${scenes.length === 1 ? '' : 's'} · ${words.toLocaleString()} words</span>
       </button>
-      <div class="outliner-columns" aria-hidden="true">
-        <span>Scene</span><span>Synopsis</span><span>Status</span><span>Words</span>
-      </div>
       <div class="outliner-rows"></div>`
     const header = wrap.querySelector('.outliner-chapter-header')
     if (unsorted) {
@@ -1860,7 +1929,7 @@ const Landing = (() => {
           <button class="outliner-scene-title" type="button">${esc(scene.title || 'Untitled')}</button>
           <button class="outliner-build" type="button" title="${scene.word_count ? 'Edit this scene’s plan' : 'Plan this scene in the Scene Builder'}">✦ ${scene.word_count ? 'Plan' : 'Build'}</button>
         </div>
-        <textarea class="outliner-synopsis" rows="1" placeholder="Add a synopsis…">${esc(scene.synopsis || '')}</textarea>
+        <textarea class="outliner-synopsis" rows="1" placeholder="Add a line about what happens">${esc(scene.synopsis || '')}</textarea>
         <div><select class="outliner-status status-${statusClass}" title="Scene status">${statusOptions}</select></div>
         <div class="outliner-words">${(scene.word_count || 0).toLocaleString()}</div>`
       row.querySelector('.outliner-scene-title').onclick = () => App.openFile(scene.path)
@@ -1949,10 +2018,6 @@ const Landing = (() => {
   let _scenesByBeat = {}
   let _bridge = null          // the novel's Bridge plan (bridge.js), for the outline's summary line
   let _structureSave = null   // { path, timer } while an outline edit waits to be written
-  const OUTLINE_PREFS = 'quill_structure_outline'
-  const outlinePrefs = () => { try { return JSON.parse(localStorage.getItem(OUTLINE_PREFS)) || {} } catch { return {} } }
-  const setOutlinePrefs = patch => { try { localStorage.setItem(OUTLINE_PREFS, JSON.stringify({ ...outlinePrefs(), ...patch })) } catch {} }
-  const TRACK_NAMES = { quest: 'Quest', romance: 'Romance', shared: 'Shared', rival: 'Rival' }
 
   async function loadStructure() {
     if (!_path) return
@@ -2019,33 +2084,21 @@ const Landing = (() => {
 
   const currentTemplate = () => QuillStructure.template(_meta.beat_template || 'generic', _structure.triangle)
   const hasTracks = tmpl => tmpl.acts.some(act => act.beats.some(b => b.track === 'quest'))
-  const shortAct = label => String(label).split(' — ')[0]
 
-  // Quest and romance side by side, paired row by row in template order, so the beats that
-  // land together read across; rival beats sit with the romance. The act's shared turning
-  // point spans both columns underneath.
-  function trackedAct(act) {
-    const quest = act.beats.filter(b => b.track === 'quest')
-    const romance = act.beats.filter(b => b.track === 'romance' || b.track === 'rival')
-    const shared = act.beats.filter(b => b.track === 'shared')
-    const rows = Math.max(quest.length, romance.length)
-    const cell = (b, track) => b ? beatRow(b) : `<div class="story-beat-gap" data-track="${track}"></div>`
-    return `<div class="outline-pairs">
-        <div class="outline-col-label" data-track="quest">Quest</div>
-        <div class="outline-col-label" data-track="romance">Romance</div>
-        ${Array.from({ length: rows }, (_, i) => cell(quest[i], 'quest') + cell(romance[i], 'romance')).join('')}
-      </div>
-      ${shared.length ? `<div class="outline-shared"><div class="outline-col-label" data-track="shared">Where they meet</div>${shared.map(beatRow).join('')}</div>` : ''}`
+
+  // Every act is a column. In a two-track template the tracks are bands across the columns, so
+  // reading across follows the quest or the romance through the whole book, and reading down is
+  // one act. Rival beats sit with the romance; the act's shared turning point closes it.
+  function trackBands(act) {
+    const band = (label, track, beats) => `<div class="outline-band" data-track="${track}">
+        <div class="outline-col-label" data-track="${track}">${label}</div>${beats.map(beatRow).join('')}</div>`
+    return band('Quest', 'quest', act.beats.filter(b => b.track === 'quest'))
+      + band('Romance', 'romance', act.beats.filter(b => b.track === 'romance' || b.track === 'rival'))
+      + band('Where they meet', 'shared', act.beats.filter(b => b.track === 'shared'))
   }
 
-  function actCounts(act) {
-    const beats = _meta.beats || {}
-    const states = act.beats.map(b => QuillStructure.beatState(b.id, beats, _structure))
-    const written = states.filter(st => st !== 'empty').length
-    const drafts = states.filter(st => st === 'draft').length
-    const unscened = act.beats.filter(b => !(_scenesByBeat[b.id] || []).length).length
-    return `${written} of ${act.beats.length} written${drafts ? ` · ${drafts} earlier draft${drafts === 1 ? '' : 's'}` : ''}${unscened ? ` · ${unscened} without scenes` : ''}`
-  }
+  const isWritten = b => QuillStructure.beatState(b.id, _meta.beats || {}, _structure) !== 'empty'
+  const actCounts = act => `${act.beats.filter(isWritten).length} of ${act.beats.length} written`
 
   function renderBeats(templateKey) {
     const key = templateKey || _meta.beat_template || 'generic'
@@ -2064,23 +2117,21 @@ const Landing = (() => {
     const mystery = document.getElementById('structure-mystery')
     if (mystery) mystery.checked = _structure.mystery === true
 
-    const prefs = outlinePrefs()
     const dual = hasTracks(tmpl)
     container.classList.toggle('outline-dual', dual)
-    const collapsed = prefs.collapsed || {}
     container.innerHTML = tmpl.acts.map((act, i) => {
-      const closed = collapsed[act.label] === true
-      return `<section class="outline-act${closed ? ' collapsed' : ''}" data-act="${i}">
-        <button type="button" class="outline-act-head" aria-expanded="${!closed}">
-          <span class="outline-caret" aria-hidden="true">▾</span>
-          <span class="outline-act-label">${esc(act.label)}</span>
+      const [name, about] = String(act.label).split(' — ')
+      return `<section class="outline-act" data-act="${i}">
+        <header class="outline-act-head">
+          <h2 class="outline-act-label">${esc(name.replace(/^(Act II)([ab])$/, (_, act2, half) => act2 + half.toUpperCase()))}</h2>
+          ${about ? `<p>${esc(about)}</p>` : ''}
           <em class="outline-act-count">${esc(actCounts(act))}</em>
-        </button>
-        <div class="outline-beats">${dual ? trackedAct(act) : act.beats.map(beatRow).join('')}</div>
+        </header>
+        ${dual ? trackBands(act) : `<div class="outline-band">${act.beats.map(beatRow).join('')}</div>`}
       </section>`
     }).join('')
     bindOutline(container, tmpl)
-    renderProgress(tmpl)
+    renderOutlineSummary(tmpl)
     renderBridgeLine(tmpl)
   }
 
@@ -2090,17 +2141,14 @@ const Landing = (() => {
     const scenes = _scenesByBeat[b.id] || []
     return `<article class="story-beat" id="story-beat-${esc(b.id)}" data-beat="${esc(b.id)}" data-state="${state}"${b.track ? ` data-track="${b.track}"` : ''}>
       <div class="story-beat-head">
-        <i class="beat-dot" data-state="${state}" title="${state === 'draft' ? 'Earlier draft: not rewritten in your words yet' : state === 'mine' ? 'Written' : 'Not written yet'}"></i>
         <span class="story-beat-label">${esc(b.label)}</span>
-        ${b.track ? `<span class="outline-tag" data-track="${b.track}">${TRACK_NAMES[b.track] || b.track}</span>` : ''}
+        ${b.track === 'rival' ? '<span class="outline-tag" data-track="rival">Rival</span>' : ''}
         <span class="outline-draft-tag"${state === 'draft' ? '' : ' hidden'} title="Text from before the Structure Builder. Typing here makes it yours; the original is kept in the builder.">earlier draft</span>
-        <button type="button" class="outline-questions" data-questions="${esc(b.id)}" title="Answer this beat’s questions in the Structure Builder">Questions →</button>
       </div>
       <textarea class="outline-summary l-auto" data-summary="${esc(b.id)}" rows="1" aria-label="${esc(b.label)}"
         placeholder="${esc(b.hint || '')}">${esc(beats[b.id] || '')}</textarea>
-      <div class="outline-scenes">${scenes.length
-        ? `<span class="outline-scenes-label">Scenes</span>${scenes.map(sc => `<button type="button" class="outline-scene" data-path="${esc(sc.path)}">${esc(sc.title || 'Untitled scene')}</button>`).join('')}`
-        : '<span class="none">no scenes yet</span>'}</div>
+      <div class="outline-scenes">${scenes.map(sc => `<button type="button" class="outline-scene" data-path="${esc(sc.path)}" title="Open this scene">${esc(sc.title || 'Untitled scene')}</button>`).join('')}
+        <button type="button" class="outline-questions" data-questions="${esc(b.id)}" title="Answer this beat’s questions in the Structure Builder">Help me with this beat</button></div>
     </article>`
   }
 
@@ -2109,14 +2157,13 @@ const Landing = (() => {
     const id = row.dataset.beat
     const state = QuillStructure.beatState(id, _meta.beats || {}, _structure)
     row.dataset.state = state
-    row.querySelector('.beat-dot').dataset.state = state
     row.querySelector('.outline-draft-tag').hidden = state !== 'draft'
     const tmpl = currentTemplate()
     document.querySelectorAll('#beats-container .outline-act').forEach(section => {
       const act = tmpl.acts[Number(section.dataset.act)]
       if (act) section.querySelector('.outline-act-count').textContent = actCounts(act)
     })
-    renderProgress(tmpl)
+    renderOutlineSummary(tmpl)
   }
 
   function writeBeatLine(id, text) {
@@ -2127,19 +2174,9 @@ const Landing = (() => {
   }
 
   function bindOutline(container, tmpl) {
-    container.querySelectorAll('.outline-act-head').forEach(head => {
-      head.onclick = () => {
-        const section = head.closest('.outline-act')
-        const label = tmpl.acts[Number(section.dataset.act)]?.label
-        const closed = !section.classList.contains('collapsed')
-        section.classList.toggle('collapsed', closed)
-        head.setAttribute('aria-expanded', String(!closed))
-        setOutlinePrefs({ collapsed: { ...(outlinePrefs().collapsed || {}), [label]: closed } })
-        if (!closed) resizeAutoFields(section)
-      }
-    })
     container.querySelectorAll('.story-beat').forEach(row => {
       const id = row.dataset.beat
+      row.addEventListener('click', event => { if (!event.target.closest('button,textarea')) row.querySelector('.outline-summary').focus() })
       const summary = row.querySelector('.outline-summary')
       summary.addEventListener('input', () => {
         resizeAutoField(summary)
@@ -2147,7 +2184,11 @@ const Landing = (() => {
         refreshBeatState(row)
       })
       summary.addEventListener('blur', () => { if (_structureSave) flushStructure() })
-      row.querySelector('[data-questions]').onclick = () => openStructureBuilder(id)
+      const questions = row.querySelector('[data-questions]')
+      // It shows only while its beat has focus, so pressing it must not take the focus first.
+      questions.addEventListener('pointerdown', event => event.preventDefault())
+      questions.addEventListener('mousedown', event => event.preventDefault())
+      questions.onclick = () => openStructureBuilder(id)
       row.querySelectorAll('.outline-scene').forEach(btn => { btn.onclick = () => App.openFile(btn.dataset.path) })
     })
     setTimeout(() => resizeAutoFields(container), 0)
@@ -2170,40 +2211,11 @@ const Landing = (() => {
     _outlineObserver.observe(container)
   }
 
-  // One dot per beat, act by act: where the outline stands at a glance.
-  function renderProgress(tmpl = currentTemplate()) {
-    const el = document.getElementById('outline-progress')
+  function renderOutlineSummary(tmpl = currentTemplate()) {
+    const el = document.getElementById('outline-summary-line')
     if (!el) return
-    const beats = _meta.beats || {}
     const all = tmpl.acts.flatMap(act => act.beats)
-    const written = all.filter(b => QuillStructure.beatState(b.id, beats, _structure) !== 'empty').length
-    const next = all.find(b => QuillStructure.beatState(b.id, beats, _structure) === 'empty')
-    el.innerHTML = `<div class="op-acts">${tmpl.acts.map(act => `<span class="op-act">
-        <span class="op-label">${esc(shortAct(act.label))}</span>
-        <span class="op-dots">${act.beats.map(b => {
-          const state = QuillStructure.beatState(b.id, beats, _structure)
-          return `<button type="button" class="op-dot" data-jump="${esc(b.id)}" aria-label="${esc(`${b.label}: ${state === 'empty' ? 'not written' : state === 'draft' ? 'earlier draft' : 'written'}`)}" title="${esc(b.label)}"><i class="beat-dot" data-state="${state}"></i></button>`
-        }).join('')}</span></span>`).join('')}</div>
-      <span class="op-summary">${written} of ${all.length} beats written</span>
-      ${next ? `<button type="button" class="op-next" data-jump="${esc(next.id)}">Next empty: ${esc(next.label)} →</button>`
-        : '<span class="op-done">Every beat has a line.</span>'}`
-    el.querySelectorAll('[data-jump]').forEach(btn => { btn.onclick = () => jumpToBeat(btn.dataset.jump) })
-  }
-
-  function jumpToBeat(id) {
-    const tmpl = currentTemplate()
-    const act = tmpl.acts.find(a => a.beats.some(b => b.id === id))
-    const beat = act?.beats.find(b => b.id === id)
-    if (!beat) return
-    const prefs = outlinePrefs()
-    if (prefs.collapsed?.[act.label]) {
-      setOutlinePrefs({ collapsed: { ...prefs.collapsed, [act.label]: false } })
-      renderBeats()
-    }
-    const row = document.getElementById(`story-beat-${id}`)
-    if (!row) return
-    row.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    row.querySelector('.outline-summary')?.focus({ preventScroll: true })
+    el.textContent = `${all.filter(isWritten).length} of ${all.length} beats written`
   }
 
   // Questions from the novel's own structure that are still open, for Free write's
@@ -2219,15 +2231,9 @@ const Landing = (() => {
   }
 
   function initOutline(inner) {
-    const dump = inner.querySelector('#structure-dump')
-    if (outlinePrefs().dumpClosed) dump.open = false
-    dump.addEventListener('toggle', () => {
-      setOutlinePrefs({ dumpClosed: !dump.open })
-      if (dump.open) FreeWrite.refit(dump)
+    inner.querySelectorAll('[data-outline-view]').forEach(button => {
+      button.onclick = () => showOutlineView(button.dataset.outlineView)
     })
-    const threadsBox = inner.querySelector('#structure-threads-box')
-    if (outlinePrefs().threadsClosed) threadsBox.open = false
-    threadsBox.addEventListener('toggle', () => setOutlinePrefs({ threadsClosed: !threadsBox.open }))
     ThreadsPanel.show(_path, inner.querySelector('#structure-threads'), {
       countEl: inner.querySelector('#threads-count'),
       structure: () => _structure,
@@ -2236,6 +2242,16 @@ const Landing = (() => {
       countEl: inner.querySelector('#dump-count'),
       onOpenPage: () => activateNovelTab('freewrite'),
     })
+  }
+
+  // Structure's three views: every beat, the open threads, or free write.
+  function showOutlineView(view) {
+    const pane = document.querySelector('[data-nlpane="outline"]')
+    if (!pane) return
+    pane.querySelectorAll('[data-outline-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.outlineView === view)))
+    pane.querySelectorAll('[data-oview]').forEach(el => { el.hidden = el.dataset.oview !== view })
+    if (view === 'freewrite') FreeWrite.refit(document.getElementById('structure-dump'))
+    if (view === 'beats') resizeAutoFields(pane)
   }
 
   function showFreewritePage() {
@@ -2360,43 +2376,43 @@ const Landing = (() => {
   async function renderCharacters(chars) {
     const grid = document.getElementById('char-grid')
     if (!grid) return
-    grid.innerHTML = ''
-
+    const novelPath = _path
     const charIds = chars.map(c => c.id).filter(Boolean)
-    const images = charIds.length && _path
-      ? await window.quill.getCharImagePaths({ novelRel: _path, charIds }).catch(() => ({}))
-      : {}
+    const [images, found] = await Promise.all([
+      charIds.length && _path ? window.quill.getCharImagePaths({ novelRel: _path, charIds }).catch(() => ({})) : {},
+      chars.length && _path ? window.quill.getCharacterAppearances(_path).catch(() => null) : null,
+    ])
+    if (_path !== novelPath || !grid.isConnected) return
+    grid.innerHTML = ''
+    const summary = document.getElementById('char-summary')
+    if (summary) summary.textContent = chars.length ? plural(chars.length, 'character') : ''
 
     chars.forEach((char, idx) => {
-      const card = document.createElement('div')
+      const card = document.createElement('button')
+      card.type = 'button'
       card.className = 'char-card'
       const role    = char.role || 'Supporting'
-      const roleKey = role.toLowerCase().replace(/\s+/g, '-')
       const imgPath = char.id && images[char.id]
+      const seen = found?.ok ? found.people[String(char.name || '').trim()] : null
+      const inChapters = new Set(seen?.in || [])
 
       card.innerHTML = `
-        ${imgPath
-          ? `<div class="char-card-thumb"><img src="../__vfs${esc(imgPath)}?t=${Date.now()}" draggable="false" alt=""></div>`
-          : `<div class="char-role-dot" data-role="${roleKey}"></div>`}
-        <div class="char-card-body">
-          <div class="char-card-name">${esc(char.name || 'Unnamed')}</div>
-          <div class="char-card-role">${role}</div>
-        </div>
-        <button class="char-open-btn btn sm">Open →</button>
-        <button class="char-del f-btn" title="Delete character" aria-label="Delete ${esc(char.name || 'character')}">
-          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>`
+        <span class="char-card-top">
+          <span class="char-card-thumb">${imgPath
+            ? `<img src="../__vfs${esc(imgPath)}?t=${Date.now()}" draggable="false" alt="">`
+            : esc(String(char.name || '?').trim().charAt(0).toUpperCase() || '?')}</span>
+          <span class="char-card-body">
+            <span class="char-card-name">${esc(char.name || 'Unnamed')}</span>
+            <span class="char-card-role">${esc(role)}</span>
+          </span>
+        </span>
+        ${char.desc ? `<span class="char-card-desc">${esc(char.desc)}</span>` : ''}
+        ${seen ? `<span class="char-card-in">
+          ${found.chapters > 1 ? `<span class="char-ticks" aria-hidden="true">${Array.from({ length: found.chapters }, (_, i) => `<i${inChapters.has(i) ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}
+          <span class="char-card-where${inChapters.size ? '' : ' none'}">${esc(seen.label)}</span></span>` : ''}`
 
       if (imgPath) QuillPhoto.apply(card.querySelector('.char-card-thumb img'), char.photo)
-      card.querySelector('.char-open-btn').onclick = e => { e.stopPropagation(); openCharSheet(idx) }
-      card.querySelector('.char-del').onclick = e => {
-        e.stopPropagation()
-        if (!confirm(`Delete ${char.name || 'this character'}? Their sheet and photo will be removed.`)) return
-        _meta.characters = (_meta.characters || []).filter((_, i) => i !== idx)
-        if (char.id) window.quill.deleteCharImage({ novelRel: _path, charId: char.id }).catch(() => {})
-        renderCharacters(_meta.characters); scheduleSave()
-      }
-      card.ondblclick = e => { if (!e.target.closest('button')) openCharSheet(idx) }
+      card.onclick = () => openCharSheet(idx)
       grid.appendChild(card)
     })
 
@@ -2406,16 +2422,6 @@ const Landing = (() => {
       intro.textContent = 'Each character gets a sheet for role, wants, wounds, voice and a photo. They appear in the Reference panel (⌘R) while you write and in scene POV pickers.'
       grid.appendChild(intro)
     }
-    const addCard = document.createElement('button')
-    addCard.type = 'button'
-    addCard.className = 'char-add-card'
-    addCard.innerHTML = `
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5">
-        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-      </svg>
-      <span>Add character</span>`
-    addCard.onclick = () => addCharacter()
-    grid.appendChild(addCard)
     initCharacterExport()
   }
 
@@ -2663,6 +2669,8 @@ const Landing = (() => {
           <div id="cs-revision-notes"></div>
         </div>
 
+        <button type="button" class="btn danger cs-delete" id="cs-delete">Delete character…</button>
+
       </div>`
 
     // wire char-sheet exit (called by toolbar back button via goBack())
@@ -2678,6 +2686,19 @@ const Landing = (() => {
       })
     }
     _exitCharSheet = exitCharSheet
+    document.getElementById('cs-delete').onclick = async () => {
+      if (!confirm(`Delete ${char.name || 'this character'}? Their sheet and photo will be removed.`)) return
+      const novelRel = _path
+      _meta.characters = (_meta.characters || []).filter((_, i) => i !== idx)
+      if (char.id) window.quill.deleteCharImage({ novelRel, charId: char.id }).catch(() => {})
+      _inCharSheet = false
+      _exitCharSheet = null
+      App.updateBackBtn?.()
+      scheduleSave()
+      await flushPending()
+      await open(novelRel, 'novel')
+      activateNovelTab('characters')
+    }
 
     // wire photo upload + view
     const novelPath = _path
@@ -4025,6 +4046,6 @@ const Landing = (() => {
 
   function isInSubView() { return _inCharSheet }
 
-  return { open, buildProseMd, openCharSheet, openCharacter, goBack, isInSubView, flushPending, activateNovelTab, acceptCharacter, openScenePlan, buildUnsortedScene, openBridge,
+  return { open, scenesView, showOutlineView, buildProseMd, openCharSheet, openCharacter, goBack, isInSubView, flushPending, activateNovelTab, acceptCharacter, openScenePlan, buildUnsortedScene, openBridge,
            selectTimelineEvent, selectTimelineScene }
 })()

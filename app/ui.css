@@ -271,12 +271,6 @@ select.field{appearance:none;-webkit-appearance:none;padding-right:28px;cursor:p
 .sb-body select.brb-send-to { width:auto; }
 .outline-bridge { display:block; border:1px solid var(--border); border-radius:var(--r-pill); background:none; padding:4px 12px; margin:0 0 10px; font:var(--fs-sm) var(--ui); color:var(--accent); cursor:pointer; }
 .outline-bridge:hover { border-color:var(--accent); background:var(--adim); }
-.outline .story-beat.bridge-target { background:var(--adim); }
-
-/* ── Structure tab side column: Open threads above Free write ── */
-.outline-side { position:sticky; top:12px; display:flex; flex-direction:column; gap:12px; }
-.outline-side .dump { position:static; }
-@media (max-width:900px) { .outline-side { position:static; } }
 
 /* ── Open threads (renderer/threadspanel.js) ── */
 .thr-intro { font-size:var(--fs-sm); color:var(--muted); line-height:1.5; margin:0 0 10px; }

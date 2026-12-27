@@ -318,7 +318,7 @@ const App = (() => {
     // track current view on toolbar for CSS-based control greying
     const tb = document.getElementById('toolbar')
     if (tb) tb.dataset.view = name
-    document.getElementById('scene-outline')?.classList.toggle('open', name === 'editor' && _outlineOpen)
+    document.getElementById('scene-outline')?.classList.toggle('open', name === 'editor' && _outlineOpen && beatsApply())
   }
 
   function setToolbarLocation(itemPath, finalLabel) {
@@ -392,7 +392,7 @@ const App = (() => {
       updateConceptArtBtn()
       const htop = _navHistory[_navHistory.length - 1]
       if (htop && htop.path === path) htop.folderType = folderType
-      document.getElementById('scene-outline').classList.toggle('open', _outlineOpen)
+      document.getElementById('scene-outline').classList.toggle('open', _outlineOpen && beatsApply())
       document.getElementById('outline-btn').classList.toggle('active', _outlineOpen)
       await loadOutline()
     } finally {
@@ -538,7 +538,7 @@ const App = (() => {
   async function openNovelWorkspace(projectPath, destination) {
     await openFolder(projectPath, 'novel')
     const labels = {
-      overview:'Overview', outliner:'Outliner', timeline:'Timeline', audit:'Manuscript Audit', outline:'Structure', case:'Case', characters:'Characters', novelboard:'Board',
+      overview:'Overview', outliner:'Scenes', timeline:'Timeline', audit:'Revision notes', outline:'Structure', case:'Case', characters:'Characters', novelboard:'Scenes',
       read:'Read Draft', freewrite:'Free write', scraps:'Scraps', brainstorm:'Brainstorm', concept:'Concept Art',
       styleguide:'Style Guide',
     }
@@ -548,6 +548,7 @@ const App = (() => {
     else Landing.activateNovelTab?.(destination)
 
     Tree.setWorkspaceSection?.(destination)
+    RevisionNotes.load(projectPath)   // for the count beside Revision notes in the sidebar
     setToolbarLocation(`${projectPath}/${labels[destination] || destination}`)
   }
 
@@ -2341,6 +2342,8 @@ const App = (() => {
   }
 
   // ── Scene Beats (left strip) ───────────────────────────────
+  // Scene beats belong to novels: a journal entry or a loose file has no scene to plan.
+  const beatsApply = () => document.getElementById('toolbar')?.dataset.kind === 'novel'
   let _outlineOpen = localStorage.getItem('quill_scene_beats_open') === 'on'
   let _outlineBeats = []    // [{id, title, note, done}]
   let _outlineSaveTimer = null
@@ -2349,7 +2352,7 @@ const App = (() => {
     _outlineOpen = forceState !== undefined ? forceState : !_outlineOpen
     localStorage.setItem('quill_scene_beats_open', _outlineOpen ? 'on' : 'off')
     document.getElementById('outline-btn').classList.toggle('active', _outlineOpen)
-    document.getElementById('scene-outline').classList.toggle('open', _outlineOpen)
+    document.getElementById('scene-outline').classList.toggle('open', _outlineOpen && beatsApply())
     if (_outlineOpen) loadOutline()
   }
 

@@ -13,6 +13,15 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-27', title: 'Clearer planning pages', items: [
+      'Structure shows your whole story at once: the acts side by side, with every beat in view. Tap a beat to write in it. 3-act, Romance arc and Fantasy romance are at the top, and Fantasy romance runs the quest and the romance across all four acts.',
+      'Revision notes has its own page, where Manuscript Audit was. Your notes are on the left, and the one you pick opens in full with the passage it belongs to. Mark it done and the next one opens. The automatic checks are under Checks.',
+      'Scenes replaces the Outliner and the Board: the same scenes, as a List or as Cards.',
+      'Characters shows which chapters each person is in. Tap a card to open it. Delete is now at the bottom of the character’s own page.',
+      'Overview opens with your logline and a Keep writing button that takes you back to your last scene.',
+      'On all of these, things you use now and then, like exporting, are under •••.',
+      'Fixed: “Revising” is readable in dark themes, and Scene Beats closes when you open a journal entry.',
+    ] },
     { date: '2026-12-27', title: 'Painted-tile themes', items: [
       'Five new pairs of themes, each with its own hand-drawn tiles along the top of the dashboard and the foot of the sidebar. They are in Settings → Appearance → Theme, and work in Classic, Commonplace and Night desk.',
       'Sicilian: lemons, blue and terracotta. Santa Barbara: bougainvillea and mission arches over the ocean. Rosewater: roses, bats and a staked heart. Jacaranda: purple blossoms and moons. Hunter: a tabby, a lemon tree that is trying and the wharf dolphin.',

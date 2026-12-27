@@ -25,20 +25,20 @@ window.QuillHelp = (() => {
       ['Comments', 'Select text and pick Revisit, Rewrite, Research, Cut or Note. Comments stay attached to those exact words.'],
       ['Revision notes 💡', 'A reminder parked in the page (⌘⇧R) that can apply to several scenes. Format it with paragraphs, bold, italic, underline and strike, and pick its font and size from the bar above it or in Settings → Appearance. ▾ minimizes a note to one line; click the line to open it again. Never exported or counted.'],
       ['Scene notes', 'Free notes about one scene, in the Inspector.'],
-      ['Synopsis', 'One paragraph on what happens in a scene. The same text shows on the Board and in the Outliner.'],
+      ['Synopsis', 'One paragraph on what happens in a scene. The same text shows in Scenes, as a list or as cards.'],
       ['Scraps', 'Loose lines and ideas for this novel. Drag one into a scene, or press Insert.'],
       ['Ideas', 'Books you haven’t started yet, and loose bits that might belong to one. Type a line, a name or a what if and press Enter to catch it, then drag it onto a book. The lightbulb in the strip at the left opens Ideas; on iPhone they’re in the list.'],
       ['An idea’s Board', 'A column for each part of the story: People, Relationship, Conflict, World, Scenes & lines and Ending, with Mood across the top and your notes below. Drag cards between them, or press ⋯ on a card. Select words in the notes to file a copy.'],
       ['Start this novel', 'Turns an idea into a novel. You tick what comes along; AI suggestions are optional. The idea stays in Ideas, linked to the novel.'],
     ]],
     ['Planning', [
-      ['Board', 'Scene cards for the whole novel, one column per chapter. Drag cards to reorder or move scenes, and drag the bar under an act to reach its other chapters.'],
-      ['Outliner', 'The same scenes as a list, with synopsis and status.'],
+      ['Scenes: Cards', 'A card for every scene in the novel, one column per chapter. Drag cards to reorder or move scenes, and drag the bar under an act to reach its other chapters. The Board button opens it.'],
+      ['Scenes: List', 'The same scenes as a list, with synopsis and status.'],
       ['Unsorted', 'Scenes without a chapter yet, in the sidebar. + Scene starts a blank one there; drag it into a chapter when you know where it goes.'],
       ['Scene beats', 'The step-by-step plan for one scene, shown beside the page (⌘O).'],
       ['Story beats', 'The novel-wide structure (Structure tab): which scenes serve which turning point.'],
       ['Open threads', 'The questions your reader is holding, on the Structure tab: where each is raised and answered. Find threads in my draft has AI suggest them; you choose which to keep.'],
-      ['Draft synopses with AI', 'On the Outliner: choose chapters (Unsorted too), and AI suggests one line, and a mood for the Board, for each written scene with no synopsis (or redoes them all). The Unsorted group has its own button for just its scenes. Nothing is saved until you accept.'],
+      ['Draft synopses with AI', 'In Scenes, under •••: choose chapters (Unsorted too), and AI suggests one line, and a mood for its card, for each written scene with no synopsis (or redoes them all). The Unsorted group has its own button for just its scenes. Nothing is saved until you accept.'],
       ['Find events with AI', 'On the Timeline: choose chapters, and AI suggests an event for each scene with none yet (when, time, how long, where, who). Real dates go on the calendar, “the next morning” into the trays.'],
       ['Bridge', 'For when you’re stuck in the middle (Structure tab → Stuck?). Read back your last scenes, pick the next scene you can see, list what has to be true by then, and chain scene cards to get there. Cards go to Unsorted as scene ideas. Suggest scenes with AI offers options to keep or rewrite.'],
       ['Timeline', 'Events on a story calendar (month, week, day), with Before, After and Undated trays.'],
@@ -159,8 +159,7 @@ window.QuillHelp = (() => {
     caseTruth: async ({ novel }) => App.openNovelWorkspace(novel, 'case'),
     threads: async ({ novel }) => {
       await App.openNovelWorkspace(novel, 'outline')
-      const box = await waitFor('#structure-threads-box')
-      if (box) { box.open = true; box.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+      if (await waitFor('#structure-threads-box')) Landing.showOutlineView('threads')
     },
     outliner: async ({ novel }) => App.openNovelWorkspace(novel, 'outliner'),
     freewrite: async ({ novel }) => App.openNovelWorkspace(novel, 'freewrite'),

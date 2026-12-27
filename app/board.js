@@ -367,7 +367,7 @@ const Board = (() => {
     container.innerHTML = ''
 
     if (!acts.length || acts.every(a => !a.chapters.length)) {
-      container.innerHTML = '<div class="board-empty">The Board shows a card for every scene, one column per chapter. Add a chapter with <b>+ Chapter</b> in the sidebar to begin.</div>'
+      container.innerHTML = '<div class="board-empty">Here you’ll see a card for every scene, one column per chapter. Add a chapter with <b>+ Chapter</b> in the sidebar to begin.</div>'
       return
     }
 

@@ -409,9 +409,11 @@ const Tree = (() => {
     wrap = workspaceGroup(tree, 'plan')
     workspaceSection(wrap, 'Planning')
     workspaceNavRow(wrap, project, 'overview', 'Overview', 'house', () => App.openNovelWorkspace(project.path, 'overview'))
-    workspaceNavRow(wrap, project, 'outliner', 'Outliner', 'list', () => App.openNovelWorkspace(project.path, 'outliner'))
+    workspaceNavRow(wrap, project, 'outliner', 'Scenes', 'list', () => App.openNovelWorkspace(project.path, Landing.scenesView()))
     workspaceNavRow(wrap, project, 'timeline', 'Timeline', 'route', () => App.openNovelWorkspace(project.path, 'timeline'))
-    workspaceNavRow(wrap, project, 'audit', 'Manuscript Audit', 'list-checks', () => App.openNovelWorkspace(project.path, 'audit'))
+    workspaceNavRow(wrap, project, 'audit', 'Revision notes', 'list-checks', () => App.openNovelWorkspace(project.path, 'audit'))
+    wrap.lastElementChild.insertAdjacentHTML('beforeend', '<span class="workspace-nav-count"></span>')
+    if (_noteCounts.has(project.path)) setNoteCount(project.path, _noteCounts.get(project.path))
     workspaceNavRow(wrap, project, 'outline', 'Structure', 'layers', () => App.openNovelWorkspace(project.path, 'outline'))
     workspaceNavRow(wrap, project, 'case', 'Case', 'search', () => App.openNovelWorkspace(project.path, 'case'))
     // Case is for mysteries: shown when Structure's Mystery box is ticked, or a case exists.
@@ -429,7 +431,6 @@ const Tree = (() => {
     if (worldBible) {
       workspaceNavRow(wrap, project, 'worldbible', 'World Bible', 'globe', () => App.openFolder(worldBible.path, 'worldbible'))
     }
-    workspaceNavRow(wrap, project, 'novelboard', 'Board', 'square-kanban', () => App.openNovelWorkspace(project.path, 'novelboard'))
     workspaceNavRow(wrap, project, 'read', 'Read Draft', 'book-open', () => App.openNovelWorkspace(project.path, 'read'))
 
     // Collections only appear once there is one; ⌘-click scenes or save a search to make one.
@@ -617,8 +618,17 @@ const Tree = (() => {
     wrap.appendChild(row)
   }
 
+  // Open revision notes, beside their row in the sidebar.
+  const _noteCounts = new Map()
+  function setNoteCount(projectPath, count) {
+    _noteCounts.set(projectPath, count)
+    const el = _focusedProject === projectPath && document.querySelector('[data-workspace-section="audit"] .workspace-nav-count')
+    if (el) el.textContent = count || ''
+  }
+
   function setWorkspaceSection(section) {
-    _workspaceSection = section || 'manuscript'
+    // Scene cards are Scenes in its other layout, not a page of their own.
+    _workspaceSection = section === 'novelboard' ? 'outliner' : section || 'manuscript'
     showWorkspaceGroup(groupOf(_workspaceSection))
     document.querySelectorAll('.workspace-nav-row').forEach(row => {
       row.classList.toggle('active', row.dataset.workspaceSection === _workspaceSection)
@@ -1873,7 +1883,7 @@ const Tree = (() => {
     setActive(filePath)
   }
 
-  return { init, refresh, noteSaved, setActive, setWorkspaceSection, focusForPath, exitProjectFocus,
+  return { init, refresh, noteSaved, setActive, setWorkspaceSection, setNoteCount, focusForPath, exitProjectFocus,
            expandToFile, showProjectModal, refreshIdeaSidebar: renderIdeaSidebar,
            askName, askManuscriptName, createStructureFolder }
 })()

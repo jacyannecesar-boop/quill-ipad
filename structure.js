@@ -92,7 +92,7 @@
     },
     fantasy_romance: {
       label: 'Fantasy romance',
-      note: 'Quest and romance side by side. Each act ends on a turning point they share.',
+      note: 'The quest and the romance, act by act. Each act ends on a turning point they share.',
       acts: [
         { label: 'Act I — The call and the meet', beats: [
           { id: 'fq_world', track: 'quest', label: 'Ordinary world and the lie', hint: 'Their life and world before the quest.' },

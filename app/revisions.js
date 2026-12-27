@@ -4,7 +4,7 @@
  * host: it knows the novel (chapters, characters, every open note and the archive, all from
  * one `get-revision-notes` read), draws the "Applies to" scope row and its picker, places
  * ghost callouts for notes scoped to the open scene, and renders the overview and archive in
- * the novel's Audit tab, the Inspector list and the character sheet.
+ * the novel's Revision notes page, the Inspector list and the character sheet.
  *
  * Nothing here decides whether a note is open: that is the marker in the scene file. Closing
  * a callout deletes it from the document; main archives it on the next save.
@@ -40,6 +40,7 @@ const RevisionNotes = (() => {
       }
       redrawRows()
       redrawPriorities()
+      Tree.setNoteCount?.(novelRel, _payload?.open.length || 0)
       return _payload
     }).catch(() => null).finally(() => { if (_pending === request) _pending = null })
     _pending = request
@@ -88,7 +89,7 @@ const RevisionNotes = (() => {
   }
 
   function homeLabel(note) {
-    return [note.chapter_title, note.home_title].filter(Boolean).join(' · ')
+    return [...new Set([note.chapter_title, note.home_title].filter(Boolean))].join(' · ')
   }
 
   // ── priority ────────────────────────────────────────────────────────────────
@@ -396,11 +397,13 @@ const RevisionNotes = (() => {
   }
 
   // ── overview + archive (novel Audit tab) ────────────────────────────────────
-  const _view = { tab: 'open', chapter: '', character: '', group: 'chapter' }
+  // The notes on the left, the chosen one in full on the right. Checks is the pane's third tab.
+  const _view = { tab: 'open', chapter: '', character: '', group: 'chapter', selected: '', reading: false, novel: '' }
 
   async function renderOverview(container, novelRel) {
     if (!container) return
-    container.innerHTML = '<div class="read-loading">Loading revision notes…</div>'
+    if (_view.novel !== novelRel) Object.assign(_view, { tab: 'open', chapter: '', character: '', selected: '', reading: false, novel: novelRel })
+    if (!container.querySelector('.rv-split')) container.innerHTML = '<div class="read-loading">Loading revision notes…</div>'
     const payload = await load(novelRel, { force: true })
     if (!container.isConnected) return
     if (!payload) { container.innerHTML = '<div class="outliner-empty">Revision notes could not be loaded.</div>'; return }
@@ -412,31 +415,31 @@ const RevisionNotes = (() => {
     return true
   }
 
-  function drawOverview(container, novelRel) {
+  function noteDetail(note, done) {
+    const where = done
+      ? `Done ${note.closed ? new Date(note.closed).toLocaleDateString() : ''}${note.home_label ? ` · was in ${note.home_label}` : ''}`
+      : homeLabel(note) || 'In a scene'
+    const level = priorityOf(note.id)
+    return `<article class="rv-ov-note${done ? ' closed' : ''}" data-rv-note="${esc(note.id)}">
+      <button type="button" class="btn sm rv-back" data-rv-back>‹ All notes</button>
+      <p class="rv-where">${esc(where)}</p>
+      <div class="rv-note-body">${note.text ? noteHtml(note.text) : '<p>(empty note)</p>'}</div>
+      <div class="rv-ov-actions">${done
+        ? '<button type="button" class="btn" data-rv-act="reopen">Reopen</button><button type="button" class="btn danger" data-rv-act="delete">Delete forever</button>'
+        : `<button type="button" class="btn primary" data-rv-act="open">Go to this spot</button><button type="button" class="btn" data-rv-act="close">Mark done</button>
+          <label class="rv-prio-pick">Priority <select class="l-select" data-rv-priority>${Object.entries(PRIORITY_LABEL).map(([id, label]) =>
+            `<option value="${id}"${id === level ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`}</div>
+      <p class="rv-applies">${esc(scopeText(note.scope))}</p>
+      ${!done && note.near ? `<h2>Where it sits in the scene</h2><blockquote>${esc(note.near)}</blockquote>` : ''}
+    </article>`
+  }
+
+  function drawOverview(container, novelRel, { focus = false } = {}) {
     const payload = _payload
     const open = payload.open.filter(matchesFilters)
     const closed = payload.archive.filter(matchesFilters)
-    const noteRow = (note, closedNote) => {
-      const where = closedNote
-        ? `Closed ${note.closed ? new Date(note.closed).toLocaleDateString() : ''}${note.home_label ? ` · was in ${note.home_label}` : ''}`
-        : `In ${homeLabel(note) || 'a scene'}`
-      const level = priorityOf(note.id)
-      const badge = closedNote ? (level === 'normal' ? '' : `<span class="rv-prio-tag rv-prio-${level}">${esc(PRIORITY_LABEL[level])}</span>`)
-        : `<button type="button" class="rv-prio rv-prio-${level}" data-rv-act="priority" data-priority="${level}"
-            title="Priority: ${PRIORITY_LABEL[level]}. Click for ${PRIORITY_LABEL[PRIORITY_NEXT[level]]}.">${level === 'normal' ? 'Priority' : PRIORITY_LABEL[level]}</button>`
-      return `<article class="rv-ov-note${closedNote ? ' closed' : ''} rv-ov-${level}" data-rv-note="${esc(note.id)}">
-        <div class="rv-ov-copy">
-          <div class="rv-note-body">${note.text ? noteHtml(note.text) : '<p>(empty note)</p>'}</div>
-          <div class="rv-ov-meta">${badge}<span>${esc(where)}</span><span>${esc(scopeText(note.scope))}</span></div>
-        </div>
-        <div class="rv-ov-actions">${closedNote
-          ? '<button type="button" data-rv-act="reopen">Reopen</button><button type="button" data-rv-act="delete">Delete forever</button>'
-          : '<button type="button" data-rv-act="open">Go to note</button><button type="button" data-rv-act="close">Close</button>'}</div>
-      </article>`
-    }
-    let body = ''
+    const groups = []
     if (_view.tab === 'open') {
-      const groups = []
       const inChapter = (note, chapter) => note.chapter_id === chapter.id || note.scope?.chapters?.includes(chapter.id)
         || note.scope?.scenes?.some(id => payload.scenes.find(s => s.scene_id === id)?.chapter_id === chapter.id)
       if (_view.group === 'priority') {
@@ -458,57 +461,84 @@ const RevisionNotes = (() => {
         const loose = open.filter(note => !note.chapter_id && !note.scope?.book && !note.scope?.chapters?.length)
         if (loose.length && !_view.chapter) groups.push({ title: 'Outside chapters', notes: sortByPriority(loose) })
       }
-      body = groups.map(group => `<section class="rv-ov-group${group.level ? ` rv-ov-group-${group.level}` : ''}"><h4>${esc(group.title)} <span>${group.notes.length}</span></h4>
-        ${group.notes.map(note => noteRow(note, false)).join('')}</section>`).join('')
-        || `<div class="rv-ov-empty">${open.length || payload.open.length
-          ? 'No open notes match these filters.'
-          : 'No open revision notes. Press ⌘⇧R in any scene to park one.'}</div>`
-    } else {
-      body = closed.map(note => noteRow(note, true)).join('')
-        || '<div class="rv-ov-empty">Nothing in the archive yet. Notes you close land here.</div>'
-    }
-    container.innerHTML = `
-      <div class="rv-ov-head">
-        <strong>💡 Revision notes</strong>
-        <div class="rv-ov-tabs" role="tablist">
-          <button type="button" data-rv-tab="open" class="${_view.tab === 'open' ? 'active' : ''}">Open <b>${payload.open.length}</b></button>
-          <button type="button" data-rv-tab="closed" class="${_view.tab === 'closed' ? 'active' : ''}">Closed <b>${payload.archive.length}</b></button>
-        </div>
-        <div class="rv-ov-filters">
-          ${_view.tab === 'open' ? `<select data-rv-filter="group" aria-label="Group notes by">
-            <option value="chapter"${_view.group === 'chapter' ? ' selected' : ''}>By chapter</option>
-            <option value="priority"${_view.group === 'priority' ? ' selected' : ''}>By priority</option>
-          </select>` : ''}
-          ${_view.tab === 'open' ? `<select data-rv-filter="chapter" aria-label="Chapter">
-            <option value="">All chapters</option>
-            ${payload.chapters.map(ch => `<option value="${esc(ch.id)}"${_view.chapter === ch.id ? ' selected' : ''}>${esc(ch.title)}</option>`).join('')}
-          </select>` : ''}
-          ${payload.characters.length ? `<select data-rv-filter="character" aria-label="Character">
-            <option value="">All characters</option>
-            ${payload.characters.map(name => `<option${_view.character === name ? ' selected' : ''}>${esc(name)}</option>`).join('')}
-          </select>` : ''}
-        </div>
-      </div>
-      <div class="rv-ov-body">${body}</div>`
+    } else if (closed.length) groups.push({ title: '', notes: closed })
 
+    // Closing a note moves on to the one after it, so a run of small fixes needs no re-finding.
+    const listed = groups.flatMap(group => group.notes)
+    const chosen = listed.find(note => note.id === _view.selected) || listed[Math.min(_view.at || 0, listed.length - 1)] || null
+    _view.selected = chosen?.id || ''
+    _view.at = chosen ? listed.findIndex(note => note.id === chosen.id) : 0
+    const filtered = Boolean(_view.character || (_view.tab === 'open' && _view.chapter))
+    const empty = _view.tab === 'closed' ? 'Nothing here yet. Notes you mark done land here.'
+      : open.length || payload.open.length ? 'No open notes match this filter.'
+        : 'No open revision notes. Press ⌘⇧R in any scene to leave yourself one.'
+    const list = groups.map(group => `<section class="rv-ov-group${group.level ? ` rv-ov-group-${group.level}` : ''}">
+        ${group.title ? `<h4>${esc(group.title)} <span>${group.notes.length}</span></h4>` : ''}
+        ${group.notes.map(note => `<button type="button" class="rv-item" data-rv-item="${esc(note.id)}"${note.id === _view.selected ? ' aria-current="true"' : ''}>
+          ${prioFlag(note.id)}<span>${esc(note.text ? notePlain(note.text) : '(empty note)')}</span></button>`).join('')}</section>`).join('')
+    const tab = (id, label) => `<button type="button" data-rv-tab="${id}" aria-pressed="${_view.tab === id}">${label}</button>`
+
+    container.closest('[data-nlpane]')?.classList.toggle('show-checks', _view.tab === 'checks')
+    container.innerHTML = `
+      <header class="pg-head">
+        <div class="pg-head-text"><h1 class="page-title">Revision notes</h1></div>
+        <div class="pg-actions">
+          <div class="seg" role="group" aria-label="Show">
+            ${tab('open', `Open <b>${payload.open.length}</b>`)}${tab('closed', `Done <b>${payload.archive.length}</b>`)}${tab('checks', 'Checks')}
+          </div>
+          ${_view.tab === 'checks' ? '' : `<details class="pg-menu rv-filter"${_view.filterOpen ? ' open' : ''}><summary class="btn sm">${filtered ? 'Filtered' : 'Filter'}</summary>
+            <div class="pg-menu-list">
+              ${_view.tab === 'open' ? `<label>Group by <select data-rv-filter="group" class="l-select">
+                <option value="chapter"${_view.group === 'chapter' ? ' selected' : ''}>Chapter</option>
+                <option value="priority"${_view.group === 'priority' ? ' selected' : ''}>Priority</option></select></label>
+              <label>Chapter <select data-rv-filter="chapter" class="l-select"><option value="">All chapters</option>
+                ${payload.chapters.map(ch => `<option value="${esc(ch.id)}"${_view.chapter === ch.id ? ' selected' : ''}>${esc(ch.title)}</option>`).join('')}</select></label>` : ''}
+              ${payload.characters.length ? `<label>Character <select data-rv-filter="character" class="l-select"><option value="">Everyone</option>
+                ${payload.characters.map(name => `<option${_view.character === name ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>` : ''}
+              ${filtered ? '<button type="button" data-rv-clear>Clear filter</button>' : ''}
+            </div></details>`}
+        </div>
+      </header>
+      ${_view.tab === 'checks' ? '<div class="rv-split" hidden></div>'
+        : !chosen ? `<div class="rv-split" hidden></div><div class="rv-ov-empty">${empty}</div>`
+          : `<div class="rv-split${_view.reading ? ' reading' : ''}"><nav class="rv-list" aria-label="Notes">${list}</nav>${noteDetail(chosen, _view.tab === 'closed')}</div>`}`
+
+    container.querySelector('.rv-filter')?.addEventListener('toggle', event => { _view.filterOpen = event.target.open })
+    container.querySelector('[data-rv-clear]')?.addEventListener('click', () => {
+      Object.assign(_view, { chapter: '', character: '', filterOpen: false }); drawOverview(container, novelRel)
+    })
+    container.querySelectorAll('[data-rv-item]').forEach(button => {
+      button.onclick = () => { Object.assign(_view, { selected: button.dataset.rvItem, reading: true })
+        const scroller = document.getElementById('landing-scroll')
+        _view.listScroll = scroller?.scrollTop || 0
+        drawOverview(container, novelRel, { focus: true })
+        // On a narrow page the note takes the list's place, so start at its top.
+        const back = container.querySelector('.rv-back')
+        if (back?.offsetParent && scroller) scroller.scrollTop = 0
+      }
+    })
+    container.querySelector('[data-rv-back]')?.addEventListener('click', () => { _view.reading = false
+      drawOverview(container, novelRel, { focus: true })
+      const scroller = document.getElementById('landing-scroll')
+      if (scroller) scroller.scrollTop = _view.listScroll || 0
+    })
+    if (focus) container.querySelector('.rv-item[aria-current]')?.focus({ preventScroll: true })
     container.querySelectorAll('[data-rv-tab]').forEach(button => {
-      button.onclick = () => { _view.tab = button.dataset.rvTab; drawOverview(container, novelRel) }
+      button.onclick = () => { Object.assign(_view, { tab: button.dataset.rvTab, selected: '', at: 0, reading: false, filterOpen: false }); drawOverview(container, novelRel) }
     })
     container.querySelectorAll('[data-rv-filter]').forEach(select => {
       select.onchange = () => { _view[select.dataset.rvFilter] = select.value; drawOverview(container, novelRel) }
     })
     container.querySelectorAll('[data-rv-note]').forEach(card => {
       const id = card.dataset.rvNote
+      card.querySelector('[data-rv-priority]')?.addEventListener('change', async event => {
+        await setPriority(id, event.target.value)
+        drawOverview(container, novelRel)
+      })
       card.querySelectorAll('[data-rv-act]').forEach(button => {
         button.onclick = async () => {
           const act = button.dataset.rvAct
           if (act === 'open') { await goTo(id); return }
-          if (act === 'priority') {
-            button.disabled = true
-            if (await setPriority(id, PRIORITY_NEXT[priorityOf(id)])) drawOverview(container, novelRel)
-            else button.disabled = false
-            return
-          }
           if (act === 'delete' && !confirm('Delete this note forever? It cannot be reopened afterwards.')) return
           button.disabled = true
           // A scene open in the editor must be on disk before main edits its file.
