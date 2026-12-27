@@ -75,6 +75,7 @@
 [data-look=night][data-palette=paper]{--ch-bg:#1a242f; --ch-deep:#111921; --ch-raise:#273543; --ch-line:#344555; --ch-text:#e3eaf1; --ch-muted:#a0afbd; --ch-accent:#b5d6f5; --ch-on:#10233a}
 [data-look=night][data-palette=midnight]{--ch-bg:#070a0f; --ch-deep:#030507; --ch-raise:#161d28; --ch-line:#222c3b; --ch-text:#dbe2ec; --ch-muted:#8f9aac; --ch-accent:#a9c8f0; --ch-on:#0d1a2b}
 
+
 /* ── The frame ─────────────────────────────────────────────── */
 [data-look=common] #sidebar{
   --surface:var(--pj-tint); --surface2:var(--pj-tint2); --subtle:var(--muted);
@@ -92,6 +93,19 @@
 [data-look=night] #toolbar{border-bottom:0}
 [data-look=night] body:not(.focus) .view{background:var(--bg)}
 html[data-look=night]:not(.web-phone) body:not(.focus) .view{margin:0 var(--sp-2) 0 0;border-radius:var(--sp-3) var(--sp-3) 0 0}
+
+/* ── Painted-tile themes (tiles.css; settings.js sets data-tiles) ─
+ * A painted edge between the strip and the list, a wall two rows high at the foot of the list, and
+ * a frieze over the dashboard. Never on the writing page. */
+[data-tiles] #sidebar-rail{border-right:var(--sp-1) solid;
+  border-image:repeating-linear-gradient(var(--tile-1) 0 12px,var(--tile-2) 12px 18px,var(--tile-3) 18px 30px,var(--tile-2) 30px 36px) 1}
+[data-tiles] #sidebar:not(.list-off)::after{content:"";flex:none;height:96px;background:var(--tiles)}
+[data-tiles] #view-empty::before{content:"";flex:none;width:100%;height:48px;background:var(--tiles) 50% 0}
+/* A short window needs the room for the list. */
+@media (max-height:560px){[data-tiles] #sidebar::after{display:none}}
+/* In Commonplace the list would otherwise be the project's colour over the page's, which goes muddy. */
+:is([data-look=classic],[data-look=common])[data-tiles=light] #sidebar{--surface:var(--tile-list)}
+[data-look=common][data-tiles=light] #inspector-panel{background:var(--tile-list)}
 
 /* A selected row in the sidebar is solid in both new looks. */
 [data-look=common] #sidebar :is(.workspace-nav-row.active,.file-row.active){background:var(--pj-ink);color:var(--pj-on);border-left-color:transparent}

@@ -21630,6 +21630,20 @@ ${prefix}
     } catch {
     }
   }
+  var SCROLLERS = "#editor-wrap, #chapter-scroll, .versions-scroll";
+  function scrollCaretOnWeb(view) {
+    if (!document.documentElement.classList.contains("quill-web") || !(view.state.selection instanceof TextSelection)) return false;
+    const scroller = view.dom.closest(SCROLLERS);
+    if (!scroller) return false;
+    const caret = view.coordsAtPos(view.state.selection.head, 1);
+    const box = scroller.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const pinched = vv && vv.width < window.innerWidth - 1;
+    const bottom = vv && !pinched ? Math.min(box.bottom, vv.offsetTop + vv.height) : box.bottom;
+    if (caret.top < box.top) scroller.scrollTop -= box.top - caret.top + 5;
+    else if (caret.bottom > bottom) scroller.scrollTop += Math.min(caret.bottom - bottom + 5, caret.top - box.top - 5);
+    return true;
+  }
   var QUILL_INTERNAL_DRAG = "application/x-quill-internal";
   var QUILL_SCRAP_DRAG = "application/x-quill-scrap";
   function transformCopied(slice2, view) {
@@ -21671,6 +21685,7 @@ ${prefix}
         },
         props: {
           handleTextInput,
+          handleScrollToSelection: scrollCaretOnWeb,
           handleDrop: handleDrop2,
           transformCopied,
           clipboardTextParser(text, _context, _plain, view) {

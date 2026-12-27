@@ -23882,19 +23882,43 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
     if (vv && vv.width < window.innerWidth - 1) return;
     if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
   }
+  function scrollTextInstead(slid) {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !selection.isCollapsed) return;
+    const node2 = selection.focusNode;
+    const el2 = node2?.nodeType === 1 ? node2 : node2?.parentElement;
+    const scroller = el2?.closest?.('[contenteditable="true"]') && el2.closest("#editor-wrap, #chapter-scroll, .versions-scroll");
+    if (!scroller) return;
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    const caret = rect.height ? rect : el2.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    const room = caret.top - (view.top + view.height * 0.2);
+    if (room > 0) scroller.scrollTop += Math.min(slid, room);
+  }
   function pinPage() {
     const vv = window.visualViewport;
     if (!vv) return;
     let frame = 0;
+    const settle = () => {
+      frame = 0;
+      if (vv.width < window.innerWidth - 1) return;
+      const hidden = Math.max(0, Math.round(window.innerHeight - vv.height));
+      const room = `${hidden > 120 ? hidden : 0}px`;
+      if (root.style.getPropertyValue("--web-hidden") !== room) root.style.setProperty("--web-hidden", room);
+      const slid = window.scrollY;
+      unscrollPage();
+      if (slid > 0) scrollTextInstead(slid);
+    };
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(() => {
-        frame = 0;
-        unscrollPage();
-      });
+      if (!frame) frame = requestAnimationFrame(settle);
     };
     vv.addEventListener("resize", schedule);
     vv.addEventListener("scroll", schedule);
     window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("focus", schedule);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) schedule();
+    });
   }
   function trackKeyboard() {
     const vv = window.visualViewport;
@@ -24147,7 +24171,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-24T07:33:45.454Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-27T06:51:12.247Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

@@ -44,6 +44,9 @@ html.web-page-scaled #chapter-scroll>#chapter-body{max-width:none;margin-right:0
   transform:scale(var(--web-page-scale));transform-origin:top center}
 @media print{html.web-page-scaled #editor-inner,html.web-page-scaled #chapter-scroll>#chapter-body{transform:none}}
 
+/* Room to scroll the last line above the on-screen keyboard (--web-hidden, web/phone.js). */
+html.web-ipad:not(.web-phone) :is(#editor-inner,#chapter-scroll){padding-bottom:calc(40vh + var(--web-hidden,0px))}
+
 /* The selection word count sits at the top of the page on the iPad. At the bottom it was always
    behind the on-screen keyboard, or the shortcut bar a hardware keyboard shows in its place. */
 html.web-ipad #selection-wc{top:12px;bottom:auto}

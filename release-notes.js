@@ -13,6 +13,16 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-27', title: 'Painted-tile themes', items: [
+      'Five new pairs of themes, each with its own hand-drawn tiles along the top of the dashboard and the foot of the sidebar. They are in Settings → Appearance → Theme, and work in Classic, Commonplace and Night desk.',
+      'Sicilian: lemons, blue and terracotta. Santa Barbara: bougainvillea and mission arches over the ocean. Rosewater: roses, bats and a staked heart. Jacaranda: purple blossoms and moons. Hunter: a tabby, a lemon tree that is trying and the wharf dolphin.',
+      'Each has a night version: Sicilian night, After sunset, Vampire, Jacaranda dusk and Crimson, which has a crimson door, a vial of antivenom, and a knife and stake. The moon button switches between the two.',
+      'In Commonplace, these themes use their own color instead of each novel’s. Your novels’ colors still mark their cards.',
+    ] },
+    { date: '2026-12-27', title: 'Steadier typing on the iPad', items: [
+      'iPad: a fix for the screen flashing with every letter after you switch windows and come back.',
+      'iPad: the line you’re typing stays above the on-screen keyboard, even at the end of a scene.',
+    ] },
     { date: '2026-12-24', title: 'Ideas, reorganized', items: [
       'Catch an idea in seconds: type it at the top of Ideas and press Enter. It waits in Loose bits until you drag it onto a book, or press ⋯ to choose one. Pictures can be pasted or dropped in too.',
       'Each book idea opens as a Board, with columns for People, Relationship, Conflict, World, Scenes & lines and Ending, and Mood across the top. Your notes, fragments, tags and pictures are all there; fragments Quill can’t place wait in To sort.',

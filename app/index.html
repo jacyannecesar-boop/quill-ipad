@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="looks.css">
 <link rel="stylesheet" href="web.css">
 <link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="tiles.css">
 <link rel="stylesheet" href="year-review.css">
 </head>
 <body>
@@ -1441,15 +1442,24 @@
             <div class="settings-swatch-preview"><i></i><i></i><b></b></div><span>Match system</span>
           </button>
         </div>
+        <div class="settings-swatches pairs">
+          <button class="settings-swatch" data-palette-choice="sicily"><div class="settings-swatch-preview"></div><span>Sicilian</span></button>
+          <button class="settings-swatch" data-palette-choice="sicilynight"><div class="settings-swatch-preview"></div><span>Sicilian night</span></button>
+          <button class="settings-swatch" data-palette-choice="santabarbara"><div class="settings-swatch-preview"></div><span>Santa Barbara</span></button>
+          <button class="settings-swatch" data-palette-choice="aftersunset"><div class="settings-swatch-preview"></div><span>After sunset</span></button>
+          <button class="settings-swatch" data-palette-choice="rosewater"><div class="settings-swatch-preview"></div><span>Rosewater</span></button>
+          <button class="settings-swatch" data-palette-choice="vampire"><div class="settings-swatch-preview"></div><span>Vampire</span></button>
+          <button class="settings-swatch" data-palette-choice="jacaranda"><div class="settings-swatch-preview"></div><span>Jacaranda</span></button>
+          <button class="settings-swatch" data-palette-choice="jacarandadusk"><div class="settings-swatch-preview"></div><span>Jacaranda dusk</span></button>
+          <button class="settings-swatch" data-palette-choice="hunter"><div class="settings-swatch-preview"></div><span>Hunter</span></button>
+          <button class="settings-swatch" data-palette-choice="crimson"><div class="settings-swatch-preview"></div><span>Crimson</span></button>
+        </div>
+        <div class="settings-hint">The moon button goes between the day and night of a tiled theme.</div>
         <div class="settings-row" id="settings-system-row" hidden>
           <div><span class="settings-label">Match system uses</span><span class="settings-hint" id="settings-system-now"></span></div>
           <div class="settings-control settings-system-pick">
-            <div class="seg settings-seg" data-seg="systemLight" title="In light mode">
-              <button data-value="light">Light</button><button data-value="paper">Paper</button><button data-value="sepia">Sepia</button>
-            </div>
-            <div class="seg settings-seg" data-seg="systemDark" title="In dark mode">
-              <button data-value="dark">Dark</button><button data-value="midnight">Midnight</button>
-            </div>
+            <select id="settings-system-light" aria-label="In light mode"><option value="light">Light</option><option value="paper">Paper</option><option value="sepia">Sepia</option><option value="sicily">Sicilian</option><option value="santabarbara">Santa Barbara</option><option value="rosewater">Rosewater</option><option value="jacaranda">Jacaranda</option><option value="hunter">Hunter</option></select>
+            <select id="settings-system-dark" aria-label="In dark mode"><option value="dark">Dark</option><option value="midnight">Midnight</option><option value="sicilynight">Sicilian night</option><option value="aftersunset">After sunset</option><option value="vampire">Vampire</option><option value="jacarandadusk">Jacaranda dusk</option><option value="crimson">Crimson</option></select>
           </div>
         </div>
         <div class="settings-row">

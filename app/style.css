@@ -5364,9 +5364,15 @@ button.month-bar:focus-visible { outline: 2px solid var(--accent); outline-offse
 .settings-swatch-preview i:nth-child(2){width:22%}
 .settings-swatch-preview b{margin-left:auto;width:12px;height:12px;border-radius:50%;background:var(--sw-accent)}
 .settings-swatch span{display:block;padding:6px 10px}
+/* Painted-tile themes: day over night, with their own tiles for a preview. */
+/* Each day sits over its night; on a phone, beside it. */
+.settings-swatches.pairs{grid-template:auto auto / repeat(5,1fr); grid-auto-flow:column}
+@media (max-width:640px){.settings-swatches.pairs{grid-template:none / 1fr 1fr; grid-auto-flow:row}}
+.pairs .settings-swatch{display:flex;flex-direction:column;justify-content:flex-start}
+.pairs .settings-swatch-preview{align-self:stretch;flex:none;height:56px;padding:0;background:var(--tiles) 0 100%/auto 64px no-repeat var(--sw-bg);background-repeat:repeat-x}
 .settings-swatch[data-palette-choice=system] .settings-swatch-preview{background:linear-gradient(135deg,#f5f4f1 50%,#111110 50%)}
 .settings-footer{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid var(--border)}
-.settings-system-pick{flex-direction:column;align-items:flex-end;gap:6px}
+.settings-system-pick{flex-direction:column;align-items:stretch;gap:6px}
 .settings-row[hidden]{display:none}
 .settings-lt-progress{margin-top:8px;height:4px;border-radius:2px;background:var(--surface2);overflow:hidden}
 .settings-lt-progress>div{height:100%;width:0;background:var(--accent);transition:width 200ms ease}

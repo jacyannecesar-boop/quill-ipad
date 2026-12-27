@@ -5,12 +5,24 @@ const Settings = (() => {
   const NEW_KEY = 'quill_first_look'   // '1' until an empty library has been given Commonplace
 
   // Palettes sit on top of a light or dark base so the existing [data-theme=dark] rules still apply.
+  // pair: where the moon button goes. tiles: a painted-tile theme (tools/build-tiles.mjs);
+  // Commonplace takes its --tile-home instead of the project's.
   const PALETTES = {
     light:    { base: 'light', label: 'Light' },
     paper:    { base: 'light', label: 'Paper' },
     sepia:    { base: 'light', label: 'Sepia' },
     dark:     { base: 'dark',  label: 'Dark' },
     midnight: { base: 'dark',  label: 'Midnight' },
+    sicily:        { base: 'light', label: 'Sicilian',       pair: 'sicilynight',   tiles: true },
+    sicilynight:   { base: 'dark',  label: 'Sicilian night', pair: 'sicily',        tiles: true },
+    santabarbara:  { base: 'light', label: 'Santa Barbara',  pair: 'aftersunset',   tiles: true },
+    aftersunset:   { base: 'dark',  label: 'After sunset',   pair: 'santabarbara',  tiles: true },
+    rosewater:     { base: 'light', label: 'Rosewater',      pair: 'vampire',       tiles: true },
+    vampire:       { base: 'dark',  label: 'Vampire',        pair: 'rosewater',     tiles: true },
+    jacaranda:     { base: 'light', label: 'Jacaranda',      pair: 'jacarandadusk', tiles: true },
+    jacarandadusk: { base: 'dark',  label: 'Jacaranda dusk', pair: 'jacaranda',     tiles: true },
+    hunter:        { base: 'light', label: 'Hunter',         pair: 'crimson',       tiles: true },
+    crimson:       { base: 'dark',  label: 'Crimson',        pair: 'hunter',        tiles: true },
     system:   { base: null,    label: 'Match system' },
   }
 
@@ -147,6 +159,8 @@ const Settings = (() => {
     root.setAttribute('data-theme', base)
     if (effective !== base) root.setAttribute('data-palette', effective)
     else root.removeAttribute('data-palette')
+    if (PALETTES[effective].tiles) root.setAttribute('data-tiles', base)
+    else root.removeAttribute('data-tiles')
 
     const scale = UI_SCALE[_s.uiSize]
     window.quill?.setUiZoom?.(scale)
@@ -192,7 +206,7 @@ const Settings = (() => {
 
   // The open project's colour on the whole page, then anything tinted on its own.
   function _applyProjectColor() {
-    tint(document.documentElement, QuillLooks.projectColor(_project))
+    tint(document.documentElement, (PALETTES[_effectivePalette()].tiles && _cssVar('--tile-home')) || QuillLooks.projectColor(_project))
     document.querySelectorAll('body [data-pj]').forEach(el => tint(el, el.dataset.pj))
   }
 
@@ -236,8 +250,11 @@ const Settings = (() => {
   }
   function resetZoom() { set('zoom', 1) }
 
-  // The sidebar moon button: flip between the light and dark families.
-  function toggleDark() { set('palette', _baseTheme() === 'dark' ? 'light' : 'dark') }
+  // The sidebar moon button: flip between the light and dark families. A palette with a partner
+  // goes to it; the others go to plain Light or Dark.
+  function toggleDark() {
+    set('palette', PALETTES[_effectivePalette()].pair || (_baseTheme() === 'dark' ? 'light' : 'dark'))
+  }
 
   function resetAll() {
     if (!confirm('Reset every setting to its default? Your writing is not affected.')) return
@@ -299,6 +316,8 @@ const Settings = (() => {
     $('settings-autocapitalize').checked = _s.autoCapitalize
     $('settings-dialect').value = _s.dialect
     $('settings-ui-font').value = _s.uiFont
+    $('settings-system-light').value = _s.systemLight
+    $('settings-system-dark').value = _s.systemDark
     $('settings-heading-font').value = _s.headingFont
     if ($('settings-note-font')) $('settings-note-font').value = _s.noteFont
     if ($('settings-note-size')) $('settings-note-size').value = _s.noteSize
@@ -615,6 +634,8 @@ const Settings = (() => {
     $('settings-spellcheck').onchange = e => set('spellcheck', e.target.checked)
     $('settings-opening-letter').onchange = e => set('openingLetter', e.target.checked)
     $('settings-autocapitalize').onchange = e => set('autoCapitalize', e.target.checked)
+    $('settings-system-light').onchange = e => set('systemLight', e.target.value)
+    $('settings-system-dark').onchange = e => set('systemDark', e.target.value)
     $('settings-ui-font').onchange = e => set('uiFont', e.target.value)
     $('settings-heading-font').onchange = e => set('headingFont', e.target.value)
     const noteFont = $('settings-note-font')
