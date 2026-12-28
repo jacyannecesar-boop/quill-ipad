@@ -198,6 +198,7 @@
 .craft-part h4 { margin:0 0 var(--sp-1); font:600 var(--fs-md) var(--ui); color:var(--text); }
 .craft-part p { margin:0 0 var(--sp-2); font-size:var(--fs-md); line-height:1.6; color:var(--text); }
 .craft-part .hint { color:var(--muted); }
+.craft-classics { margin-top:var(--sp-3); }
 [data-craft-all] { margin-top:var(--sp-5); }
 .craft-empty { margin-top:var(--sp-5); font-size:var(--fs-md); }
 .craft-import { margin-top:var(--sp-5); }

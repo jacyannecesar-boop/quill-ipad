@@ -13,6 +13,13 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'A Craft guide for erotic scenes', items: [
+      'Craft has a seventh guide, Erotic scenes: building the wait, power and consent, choosing your words, and what happens afterwards.',
+    ] },
+    { date: '2026-12-28', title: 'Examples from your own books in Craft', items: [
+      'Craft can import examples as well as exercises: passages from novels you like, with notes on how they work. Open Craft → Exercises and imports, and press Import….',
+      'Imported examples come first in the guides they suit. The classic ones are folded away beneath them.',
+    ] },
     { date: '2026-12-28', title: 'Import exercises into Craft', items: [
       'Craft has an Exercises tab. Press Import exercises… to add a file of exercises, such as ones from a craft book you own. They stay in your library.',
       'Exercises that suit a kind of scene also show in that guide, and in the Reference panel.',

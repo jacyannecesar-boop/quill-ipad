@@ -23,6 +23,10 @@
     hunter:    { author: 'Denise Hunter', title: '7 Tips to Ratchet Up the Tension in Your Low-Spice Romance' },
     crane:     { author: 'M.M. Crane', title: '4 Questions To Ask When Writing Romantic Scenes' },
     lithubsex: { author: 'Lit Hub', title: 'How to Write a Good Sex Scene' },
+    miller:    { author: 'Beth Miller', title: '8 Dos and Don’ts of How to Write Sex Scenes That Work' },
+    harrington:{ author: 'R. K. Harrington', title: 'Heart-Racing Scenes: What Do Suspense and Sex Scenes Have in Common?' },
+    simmonds:  { author: 'Natali Simmonds', title: 'How to Write Intimate Scenes Without the Cringe' },
+    morrissey: { author: 'Bridget Morrissey', title: '3 Tips for Writing an Effective Love Scene' },
     child:     { author: 'Lee Child', title: 'A Simple Way to Create Suspense' },
     bordwell:  { author: 'David Bordwell', title: 'Hitchcock, Lessing, and the bomb under the table' },
     james:     { author: 'Steven James', title: 'Rewriting the 7 Rules of Dialogue' },
@@ -30,6 +34,24 @@
   }
 
   const PASSAGES = {
+    'awakening-lamp': {
+      author: 'Kate Chopin', work: 'The Awakening', where: 'Chapter 36, 1899',
+      text: 'She leaned over and kissed him—a soft, cool, delicate kiss, whose voluptuous sting penetrated his whole being—then she moved away from him. He followed, and took her in his arms, just holding her close to him. She put her hand up to his face and pressed his cheek against her own. The action was full of love and tenderness. He sought her lips again. Then he drew her down upon the sofa beside him and held her hand in both of his.',
+      notes: [
+        { at: 'then she moved away from him', note: 'She starts it, then steps back. The space she leaves is the invitation.' },
+        { at: 'He followed', note: 'Two words, and now both of them have chosen this.' },
+        { at: 'pressed his cheek against her own', note: 'The kiss is where it begins. The cheek is where it gets intimate.' },
+      ],
+    },
+    'chatterley-touch': {
+      author: 'D. H. Lawrence', work: 'Lady Chatterley’s Lover', where: 'Chapter 10, 1928',
+      text: '“Eh! what it is to touch thee!” he said, as his finger caressed the delicate, warm, secret skin of her waist and hips. He put his face down and rubbed his cheek against her belly and against her thighs again and again. And again she wondered a little over the sort of rapture it was to him. She did not understand the beauty he found in her, through touch upon her living secret body, almost the ecstasy of beauty. For passion alone is awake to it. And when passion is dead, or absent, then the magnificent throb of beauty is incomprehensible and even a little despicable; warm, live beauty of contact, so much deeper than the beauty of wisdom. She felt the glide of his cheek on her thighs and belly and buttocks, and the close brushing of his moustache and his soft thick hair, and her knees began to quiver. Far down in her she felt a new stirring, a new nakedness emerging.',
+      notes: [
+        { at: 'Eh! what it is to touch thee!', note: 'He speaks in his own dialect, at the moment he is least guarded. Nobody else in the book could say this line.' },
+        { at: 'She did not understand the beauty he found in her', note: 'Their bodies are close and their minds aren’t. The scene is about that gap.' },
+        { at: 'the close brushing of his moustache and his soft thick hair', note: 'After all the big ideas, this is the detail you can feel.' },
+      ],
+    },
     'kidnapped-wait': {
       author: 'Robert Louis Stevenson', work: 'Kidnapped', where: 'Chapter 10, 1886',
       text: 'While the brush lasted, I had not the time to think if I was frighted; but now, when all was still again, my mind ran upon nothing else. The thought of the sharp swords and the cold steel was strong in me; and presently, when I began to hear stealthy steps and a brushing of men’s clothes against the round-house wall, and knew they were taking their places in the dark, I could have found it in my mind to cry out aloud.',
@@ -267,6 +289,49 @@
       ],
     },
     {
+      id: 'erotic', title: 'Erotic scenes',
+      line: 'It isn’t what their bodies do. It’s what each of them lets the other see.',
+      questions: [
+        'Why these two, and why tonight?',
+        'What does each of them want besides sex?',
+        'Who has the power at the start, and who has it at the end?',
+        'How does each of them show that they want this?',
+        'What will be different between them afterwards?',
+      ],
+      reminders: [
+        { say: 'Build the wait.', more: 'Longing, hesitation and risk do most of the work. By the time they touch, it should feel like the only way this could go.', source: 'simmonds' },
+        { say: 'Desire needs a reason.', more: 'Readers don’t arrive already wanting what the characters want. Give them stakes that come from inside these people. Being gorgeous isn’t enough.', source: 'lithubsex' },
+        { say: 'Let them stay themselves, or surprise us.', more: 'Is the tidy one tidy in bed? The answer tells us something either way.', source: 'miller' },
+        { say: 'Choose two or three senses.', more: 'Pick the ones this person would notice and let the others go. A few strong sensations beat a full list.', source: 'harrington' },
+        { say: 'Let them talk, and think.', more: 'Sex is rarely silent. A joke, an instruction or an odd stray thought keeps two people in the scene.', source: 'miller' },
+        { say: 'Choose your words and commit.', more: 'Blunt or euphemistic can both work. Readers notice when the writer is embarrassed.', source: 'morrissey' },
+        { say: 'Make consent part of the heat.', more: 'A pause, a question, a chance to leave. Watching someone choose this is sexier than watching it happen to them.' },
+        { say: 'Write the minutes after.', more: 'What happens next matters as much as the act. Who speaks first, who gets up, who pretends it was nothing?', source: 'simmonds' },
+      ],
+      sentences: [
+        'Let the sentences lengthen as control slips, then stop short.',
+        'Keep track of hands. If we lose where someone is, we fall out of the scene.',
+        'Follow a touch with a reaction, and let the reaction change the next touch.',
+        'Use the words your narrator would use. The vocabulary should match the rest of the book.',
+        'Prefer a plain noun to a clever metaphor.',
+        'Watch for the same few verbs. If everyone keeps moaning and shuddering, find what this person does instead.',
+      ],
+      fixes: [
+        ['It reads like instructions.', 'Cut every move that doesn’t cause a feeling or a decision.'],
+        ['It’s hot, but it could be anyone.', 'Add something only these two would say, remember or be shy about.'],
+        ['It’s embarrassing to read back.', 'Look for the metaphor you’re hiding behind and say the plain thing.'],
+        ['It goes on too long.', 'Find where the power shifts. Keep what leads up to it and what follows, and summarise the rest.'],
+        ['The second love scene feels like the first.', 'Change what’s at stake. The first might ask “do you want me?” and the next “do you trust me?”'],
+        ['I don’t know how explicit to be.', 'Read three recent books in your genre and see where they stop. Then stay with what you’re comfortable signing.'],
+      ],
+      examples: ['awakening-lamp', 'chatterley-touch'],
+      drills: [
+        { drill: 'sensory-anchor', why: 'Write desire without using sight.' },
+        { drill: 'pacing-gym', why: 'Stretch the moment before the touch.' },
+        { drill: 'interiority', why: 'Find the thought under the thought.' },
+      ],
+    },
+    {
       id: 'suspense', title: 'Suspense and dread',
       line: 'Suspense is a question the reader needs answered, and a reason to fear the answer.',
       questions: [
@@ -384,11 +449,13 @@
 
   const guide = id => GUIDES.find(g => g.id === id) || null
 
-  /* Exercise packs: sets of exercises the writer imports as a JSON file. They live only in the
+  /* Packs: sets of exercises, annotated examples or both, which the writer imports as a JSON file. They live only in the
    * library (Style Lab/.craft), never in this repo, because they usually come from a book.
    *   { quillCraft: 1, id, title, author, exercises: [
    *     { id, title, chapter, page, aim, guides: [guide ids], parts: [
-   *       { title, task, words, subject, ask: [questions], optional }] }] }
+   *       { title, task, words, subject, ask: [questions], optional }] }],
+   *     examples: [{ id, author, work, where, text, guides: [guide ids], notes: [{ at, note }] }] }
+   * An example has the same shape as PASSAGES, and each `at` must be words from its text.
    * checkPack returns { ok, pack } with only the fields above, or { ok: false, error }.
    */
   const PACK_ID = /^[a-z0-9][a-z0-9-]{0,59}$/
@@ -412,15 +479,15 @@
       if (value.length > most) fail(`${where} is too long (${most} at most).`)
       return value
     }
-    const object = (value, where) => (value && typeof value === 'object' && !Array.isArray(value) ? value : fail(`${where} isn’t an exercise Quill can read.`))
+    const object = (value, where) => (value && typeof value === 'object' && !Array.isArray(value) ? value : fail(`${where} isn’t something Quill can read.`))
     const newId = (value, where, used) => {
       if (typeof value !== 'string' || !PACK_ID.test(value)) fail(`${where} needs an id of small letters, numbers and hyphens.`)
-      if (used.has(value)) fail(`Two exercises have the id “${value}”.`)
+      if (used.has(value)) fail(`Two entries have the id “${value}”.`)
       used.add(value)
       return value
     }
     try {
-      if (!data || typeof data !== 'object' || data.quillCraft !== 1) fail('This isn’t a Craft exercises file.')
+      if (!data || typeof data !== 'object' || data.quillCraft !== 1) fail('This isn’t a file made for Craft.')
       const used = new Set()
       const pack = {
         quillCraft: 1,
@@ -428,7 +495,7 @@
         title: text(data.title, 'The set’s title', { need: true }),
         author: text(data.author, 'The author'),
       }
-      pack.exercises = list(data.exercises, 'The list of exercises', MOST, true).map((raw, i) => {
+      pack.exercises = list(data.exercises, 'The list of exercises', MOST).map((raw, i) => {
         const ex = object(raw, `Exercise ${i + 1}`)
         const where = `Exercise ${i + 1}`
         return {
@@ -452,6 +519,28 @@
           }),
         }
       })
+      pack.examples = list(data.examples, 'The list of examples', MOST).map((raw, i) => {
+        const where = `Example ${i + 1}`
+        const p = object(raw, where)
+        const example = {
+          id: newId(p.id, where, used),
+          author: text(p.author, `${where}’s author`, { need: true }),
+          work: text(p.work, `${where}’s book`, { need: true }),
+          where: text(p.where, `${where}’s place in the book`),
+          text: text(p.text, `${where}’s passage`, { most: TEXT, need: true, line: false }),
+          guides: [...new Set(list(p.guides, `${where}’s guides`, FEW).filter(guide))],
+        }
+        if (!example.guides.length) fail(`${where} doesn’t name a guide to go in.`)
+        example.notes = list(p.notes, `${where}’s notes`, FEW).map((rawNote, j) => {
+          const at = `${where}, note ${j + 1}`
+          const n = object(rawNote, at)
+          const quoted = text(n.at, `${at}: the words it’s about`, { most: 600, need: true })
+          if (!example.text.replace(/\s+/g, ' ').includes(quoted)) fail(`${at} quotes words that aren’t in the passage.`)
+          return { at: quoted, note: text(n.note, `${at}: the note`, { most: 1000, need: true }) }
+        })
+        return example
+      })
+      if (!pack.exercises.length && !pack.examples.length) fail('There are no exercises or examples in this file.')
       return { ok: true, pack }
     } catch (error) { return { ok: false, error: error.message } }
   }

@@ -11969,12 +11969,38 @@ wait $child
           hunter: { author: "Denise Hunter", title: "7 Tips to Ratchet Up the Tension in Your Low-Spice Romance" },
           crane: { author: "M.M. Crane", title: "4 Questions To Ask When Writing Romantic Scenes" },
           lithubsex: { author: "Lit Hub", title: "How to Write a Good Sex Scene" },
+          miller: { author: "Beth Miller", title: "8 Dos and Don\u2019ts of How to Write Sex Scenes That Work" },
+          harrington: { author: "R. K. Harrington", title: "Heart-Racing Scenes: What Do Suspense and Sex Scenes Have in Common?" },
+          simmonds: { author: "Natali Simmonds", title: "How to Write Intimate Scenes Without the Cringe" },
+          morrissey: { author: "Bridget Morrissey", title: "3 Tips for Writing an Effective Love Scene" },
           child: { author: "Lee Child", title: "A Simple Way to Create Suspense" },
           bordwell: { author: "David Bordwell", title: "Hitchcock, Lessing, and the bomb under the table" },
           james: { author: "Steven James", title: "Rewriting the 7 Rules of Dialogue" },
           frese: { author: "Heather Frese", title: "5 Tips for Writing About Grief" }
         };
         const PASSAGES = {
+          "awakening-lamp": {
+            author: "Kate Chopin",
+            work: "The Awakening",
+            where: "Chapter 36, 1899",
+            text: "She leaned over and kissed him\u2014a soft, cool, delicate kiss, whose voluptuous sting penetrated his whole being\u2014then she moved away from him. He followed, and took her in his arms, just holding her close to him. She put her hand up to his face and pressed his cheek against her own. The action was full of love and tenderness. He sought her lips again. Then he drew her down upon the sofa beside him and held her hand in both of his.",
+            notes: [
+              { at: "then she moved away from him", note: "She starts it, then steps back. The space she leaves is the invitation." },
+              { at: "He followed", note: "Two words, and now both of them have chosen this." },
+              { at: "pressed his cheek against her own", note: "The kiss is where it begins. The cheek is where it gets intimate." }
+            ]
+          },
+          "chatterley-touch": {
+            author: "D. H. Lawrence",
+            work: "Lady Chatterley\u2019s Lover",
+            where: "Chapter 10, 1928",
+            text: "\u201CEh! what it is to touch thee!\u201D he said, as his finger caressed the delicate, warm, secret skin of her waist and hips. He put his face down and rubbed his cheek against her belly and against her thighs again and again. And again she wondered a little over the sort of rapture it was to him. She did not understand the beauty he found in her, through touch upon her living secret body, almost the ecstasy of beauty. For passion alone is awake to it. And when passion is dead, or absent, then the magnificent throb of beauty is incomprehensible and even a little despicable; warm, live beauty of contact, so much deeper than the beauty of wisdom. She felt the glide of his cheek on her thighs and belly and buttocks, and the close brushing of his moustache and his soft thick hair, and her knees began to quiver. Far down in her she felt a new stirring, a new nakedness emerging.",
+            notes: [
+              { at: "Eh! what it is to touch thee!", note: "He speaks in his own dialect, at the moment he is least guarded. Nobody else in the book could say this line." },
+              { at: "She did not understand the beauty he found in her", note: "Their bodies are close and their minds aren\u2019t. The scene is about that gap." },
+              { at: "the close brushing of his moustache and his soft thick hair", note: "After all the big ideas, this is the detail you can feel." }
+            ]
+          },
           "kidnapped-wait": {
             author: "Robert Louis Stevenson",
             work: "Kidnapped",
@@ -12240,6 +12266,50 @@ wait $child
             ]
           },
           {
+            id: "erotic",
+            title: "Erotic scenes",
+            line: "It isn\u2019t what their bodies do. It\u2019s what each of them lets the other see.",
+            questions: [
+              "Why these two, and why tonight?",
+              "What does each of them want besides sex?",
+              "Who has the power at the start, and who has it at the end?",
+              "How does each of them show that they want this?",
+              "What will be different between them afterwards?"
+            ],
+            reminders: [
+              { say: "Build the wait.", more: "Longing, hesitation and risk do most of the work. By the time they touch, it should feel like the only way this could go.", source: "simmonds" },
+              { say: "Desire needs a reason.", more: "Readers don\u2019t arrive already wanting what the characters want. Give them stakes that come from inside these people. Being gorgeous isn\u2019t enough.", source: "lithubsex" },
+              { say: "Let them stay themselves, or surprise us.", more: "Is the tidy one tidy in bed? The answer tells us something either way.", source: "miller" },
+              { say: "Choose two or three senses.", more: "Pick the ones this person would notice and let the others go. A few strong sensations beat a full list.", source: "harrington" },
+              { say: "Let them talk, and think.", more: "Sex is rarely silent. A joke, an instruction or an odd stray thought keeps two people in the scene.", source: "miller" },
+              { say: "Choose your words and commit.", more: "Blunt or euphemistic can both work. Readers notice when the writer is embarrassed.", source: "morrissey" },
+              { say: "Make consent part of the heat.", more: "A pause, a question, a chance to leave. Watching someone choose this is sexier than watching it happen to them." },
+              { say: "Write the minutes after.", more: "What happens next matters as much as the act. Who speaks first, who gets up, who pretends it was nothing?", source: "simmonds" }
+            ],
+            sentences: [
+              "Let the sentences lengthen as control slips, then stop short.",
+              "Keep track of hands. If we lose where someone is, we fall out of the scene.",
+              "Follow a touch with a reaction, and let the reaction change the next touch.",
+              "Use the words your narrator would use. The vocabulary should match the rest of the book.",
+              "Prefer a plain noun to a clever metaphor.",
+              "Watch for the same few verbs. If everyone keeps moaning and shuddering, find what this person does instead."
+            ],
+            fixes: [
+              ["It reads like instructions.", "Cut every move that doesn\u2019t cause a feeling or a decision."],
+              ["It\u2019s hot, but it could be anyone.", "Add something only these two would say, remember or be shy about."],
+              ["It\u2019s embarrassing to read back.", "Look for the metaphor you\u2019re hiding behind and say the plain thing."],
+              ["It goes on too long.", "Find where the power shifts. Keep what leads up to it and what follows, and summarise the rest."],
+              ["The second love scene feels like the first.", "Change what\u2019s at stake. The first might ask \u201Cdo you want me?\u201D and the next \u201Cdo you trust me?\u201D"],
+              ["I don\u2019t know how explicit to be.", "Read three recent books in your genre and see where they stop. Then stay with what you\u2019re comfortable signing."]
+            ],
+            examples: ["awakening-lamp", "chatterley-touch"],
+            drills: [
+              { drill: "sensory-anchor", why: "Write desire without using sight." },
+              { drill: "pacing-gym", why: "Stretch the moment before the touch." },
+              { drill: "interiority", why: "Find the thought under the thought." }
+            ]
+          },
+          {
             id: "suspense",
             title: "Suspense and dread",
             line: "Suspense is a question the reader needs answered, and a reason to fear the answer.",
@@ -12380,15 +12450,15 @@ wait $child
             if (value.length > most) fail(`${where} is too long (${most} at most).`);
             return value;
           };
-          const object = (value, where) => value && typeof value === "object" && !Array.isArray(value) ? value : fail(`${where} isn\u2019t an exercise Quill can read.`);
+          const object = (value, where) => value && typeof value === "object" && !Array.isArray(value) ? value : fail(`${where} isn\u2019t something Quill can read.`);
           const newId = (value, where, used) => {
             if (typeof value !== "string" || !PACK_ID.test(value)) fail(`${where} needs an id of small letters, numbers and hyphens.`);
-            if (used.has(value)) fail(`Two exercises have the id \u201C${value}\u201D.`);
+            if (used.has(value)) fail(`Two entries have the id \u201C${value}\u201D.`);
             used.add(value);
             return value;
           };
           try {
-            if (!data || typeof data !== "object" || data.quillCraft !== 1) fail("This isn\u2019t a Craft exercises file.");
+            if (!data || typeof data !== "object" || data.quillCraft !== 1) fail("This isn\u2019t a file made for Craft.");
             const used = /* @__PURE__ */ new Set();
             const pack = {
               quillCraft: 1,
@@ -12396,7 +12466,7 @@ wait $child
               title: text(data.title, "The set\u2019s title", { need: true }),
               author: text(data.author, "The author")
             };
-            pack.exercises = list2(data.exercises, "The list of exercises", MOST, true).map((raw, i2) => {
+            pack.exercises = list2(data.exercises, "The list of exercises", MOST).map((raw, i2) => {
               const ex = object(raw, `Exercise ${i2 + 1}`);
               const where = `Exercise ${i2 + 1}`;
               return {
@@ -12420,6 +12490,28 @@ wait $child
                 })
               };
             });
+            pack.examples = list2(data.examples, "The list of examples", MOST).map((raw, i2) => {
+              const where = `Example ${i2 + 1}`;
+              const p = object(raw, where);
+              const example = {
+                id: newId(p.id, where, used),
+                author: text(p.author, `${where}\u2019s author`, { need: true }),
+                work: text(p.work, `${where}\u2019s book`, { need: true }),
+                where: text(p.where, `${where}\u2019s place in the book`),
+                text: text(p.text, `${where}\u2019s passage`, { most: TEXT, need: true, line: false }),
+                guides: [...new Set(list2(p.guides, `${where}\u2019s guides`, FEW).filter(guide))]
+              };
+              if (!example.guides.length) fail(`${where} doesn\u2019t name a guide to go in.`);
+              example.notes = list2(p.notes, `${where}\u2019s notes`, FEW).map((rawNote, j) => {
+                const at = `${where}, note ${j + 1}`;
+                const n = object(rawNote, at);
+                const quoted = text(n.at, `${at}: the words it\u2019s about`, { most: 600, need: true });
+                if (!example.text.replace(/\s+/g, " ").includes(quoted)) fail(`${at} quotes words that aren\u2019t in the passage.`);
+                return { at: quoted, note: text(n.note, `${at}: the note`, { most: 1e3, need: true }) };
+              });
+              return example;
+            });
+            if (!pack.exercises.length && !pack.examples.length) fail("There are no exercises or examples in this file.");
             return { ok: true, pack };
           } catch (error) {
             return { ok: false, error: error.message };
@@ -23726,12 +23818,12 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
         return dir;
       }
       function readCraftPack(file) {
-        if (fs.statSync(file).size > MAX_CRAFT_BYTES) return { ok: false, error: "That file is too large to be a set of exercises." };
+        if (fs.statSync(file).size > MAX_CRAFT_BYTES) return { ok: false, error: "That file is too large to import into Craft." };
         let data;
         try {
           data = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
         } catch {
-          return { ok: false, error: "That file isn\u2019t readable as a Craft exercises file." };
+          return { ok: false, error: "That file isn\u2019t readable as a file made for Craft." };
         }
         return Craft.checkPack(data);
       }
@@ -23752,9 +23844,9 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
         let file = filePath;
         if (!file) {
           const { filePaths, canceled } = await dialog2.showOpenDialog({
-            title: "Import exercises into Craft",
+            title: "Import into Craft",
             defaultPath: path5.join(os.homedir(), "Downloads"),
-            filters: [{ name: "Craft exercises", extensions: ["json"] }],
+            filters: [{ name: "Craft files", extensions: ["json"] }],
             properties: ["openFile"]
           });
           if (canceled || !filePaths?.length) return { ok: false, canceled: true };
@@ -23771,7 +23863,7 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
         const target2 = path5.join(craftDir(), `${pack.id}.json`);
         if (fs.existsSync(target2) && !replace) return { ok: false, exists: true, title: pack.title, filePath: file };
         atomicWriteFileSync(target2, JSON.stringify(pack, null, 2), "utf8");
-        return { ok: true, id: pack.id, title: pack.title, count: pack.exercises.length };
+        return { ok: true, id: pack.id, title: pack.title, exercises: pack.exercises.length, examples: pack.examples.length };
       });
       ipcMain2.handle("craft-remove-pack", (_, { id } = {}) => {
         if (!Craft.PACK_ID.test(String(id || ""))) return { ok: false, error: "That set does not exist." };
@@ -25130,7 +25222,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:16:26.944Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:27:22.203Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

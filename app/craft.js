@@ -3,7 +3,8 @@
  * The words are in ../craft.js (window.QuillCraft). One renderer draws both places:
  *   Craft.open()                     the page, on the guide used last
  *   Craft.mount(el, { compact })     a guide inside any element (the panel passes compact)
- * Exercises come from sets the writer imports (../craft.js, checkPack); Quill ships with none.
+ * Exercises, and examples from the writer's own books, come from sets they import (../craft.js,
+ * checkPack); Quill ships with none. Imported examples come first and fold the classics away.
  * Your passages are Style Lab's saved passages with this guide's id in their `guides` list.
  */
 const Craft = (() => {
@@ -34,16 +35,14 @@ const Craft = (() => {
       <p>${esc(r.more)}</p>${credit(r.source)}
     </details>`
 
-  const classicHTML = id => {
-    const p = PASSAGES[id]
-    return `
-      <article class="card static craft-passage">
+  const exampleHTML = p => `
+      <article class="card static craft-passage"${p.id ? ` data-example="${esc(p.id)}"` : ''}>
         <div class="card-title">${esc(p.author)} · <em>${esc(p.work)}</em></div>
-        <div class="card-meta">${esc(p.where)}</div>
+        ${p.where ? `<div class="card-meta">${esc(p.where)}</div>` : ''}
         <blockquote>${prose(p.text)}</blockquote>
-        <ul class="craft-notes">${p.notes.map(n => `<li><q>${esc(n.at)}</q> ${esc(n.note)}</li>`).join('')}</ul>
+        ${p.notes.length ? `<ul class="craft-notes">${p.notes.map(n => `<li><q>${esc(n.at)}</q> ${esc(n.note)}</li>`).join('')}</ul>` : ''}
       </article>`
-  }
+  const classicsHTML = g => g.examples.map(id => exampleHTML(PASSAGES[id])).join('')
 
   const ownHTML = p => `
     <article class="card static craft-passage" data-own="${esc(p.id)}">
@@ -93,7 +92,8 @@ const Craft = (() => {
     })
   }
 
-  // In a scene guide: the exercises that suit it. The section stays hidden until there are some.
+  // In a scene guide: the imported exercises and examples that suit it. The Exercises section stays
+  // hidden until there are some.
   async function renderMatching(el, id) {
     const all = await packs()
     const box = el.querySelector('[data-craft-exercises]')
@@ -102,6 +102,17 @@ const Craft = (() => {
     box.innerHTML = html
     box.closest('[data-craft-section]').hidden = !html
     wireWriting(box, all)
+    const mine = all.flatMap(pack => pack.examples.filter(p => p.guides.includes(id)))
+    if (mine.length) el.querySelector('[data-craft-examples]').innerHTML = `${mine.map(exampleHTML).join('')}
+      <details class="craft-reminder craft-classics"><summary>Classic examples</summary>${classicsHTML(window.QuillCraft.guide(id))}</details>`
+  }
+
+  const counted = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+  // Where a set's examples went, since they show in the guides and not here.
+  function examplesHTML(pack) {
+    if (!pack.examples.length) return ''
+    const names = GUIDES.filter(g => pack.examples.some(p => p.guides.includes(g.id))).map(g => g.title)
+    return `<p class="hint">${counted(pack.examples.length, 'example')}, in: ${names.map(esc).join(', ')}.</p>`
   }
 
   // The Exercises tab: every imported set, in its own order, under its chapters.
@@ -116,12 +127,12 @@ const Craft = (() => {
         return head + exerciseHTML(ex, pack)
       }).join('')
       return `<section class="section" data-pack="${esc(pack.id)}">
-        <h2 class="section-label">${esc(pack.title)}${compact ? '' : `<span class="section-actions"><button type="button" class="btn ghost sm" data-remove="${esc(pack.id)}">Remove…</button></span>`}</h2>${items}</section>`
+        <h2 class="section-label">${esc(pack.title)}${compact ? '' : `<span class="section-actions"><button type="button" class="btn ghost sm" data-remove="${esc(pack.id)}">Remove…</button></span>`}</h2>${examplesHTML(pack)}${items}</section>`
     }).join('')
     box.innerHTML = `
-      ${all.length ? '' : '<p class="hint craft-empty">No exercises yet. Import a file of exercises, for example from a craft book you own. They’re kept in your library and nowhere else.</p>'}
+      ${all.length ? '' : '<p class="hint craft-empty">Nothing imported yet. Import a file of exercises from a craft book you own, or of examples from novels you like. They’re kept in your library and nowhere else.</p>'}
       ${sets}
-      ${compact ? '' : `<div class="btn-row craft-import"><button type="button" class="btn${all.length ? '' : ' primary'}" data-import>Import exercises…</button><span class="hint" role="status" data-import-status>${esc(message)}</span></div>`}`
+      ${compact ? '' : `<div class="btn-row craft-import"><button type="button" class="btn${all.length ? '' : ' primary'}" data-import>Import…</button><span class="hint" role="status" data-import-status>${esc(message)}</span></div>`}`
     wireWriting(box, all)
     if (compact) return
     const status = text => { box.querySelector('[data-import-status]').textContent = text }
@@ -134,7 +145,7 @@ const Craft = (() => {
         }
         if (result.canceled) return
         if (!result.ok) { status(`Not imported. ${result.error}`); return }
-        renderExercises(box, compact, `Imported ${result.count} exercise${result.count === 1 ? '' : 's'}.`)
+        renderExercises(box, compact, `Imported ${[result.exercises && counted(result.exercises, 'exercise'), result.examples && counted(result.examples, 'example')].filter(Boolean).join(' and ')}.`)
       } catch (error) { status(`Not imported. ${error.message}`) }
     }
     box.querySelectorAll('[data-remove]').forEach(b => {
@@ -209,7 +220,7 @@ const Craft = (() => {
       part('reminders', 'Reminders', g.reminders.map(reminderHTML).join(''), true),
       part('sentences', 'On the sentence level', `<ul class="craft-list">${g.sentences.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`),
       part('fixes', 'When it isn’t working', `<dl class="craft-fixes">${g.fixes.map(([sign, cure]) => `<div><dt>${esc(sign)}</dt><dd>${esc(cure)}</dd></div>`).join('')}</dl>`),
-      part('examples', 'Examples', g.examples.map(classicHTML).join('')),
+      part('examples', 'Examples', `<div data-craft-examples>${classicsHTML(g)}</div>`),
       part('own', 'Your passages', '<div data-craft-own></div>'),
       part('exercises', 'Exercises', '<div data-craft-exercises></div>'),
       part('practise', 'Practise this', `
@@ -222,7 +233,7 @@ const Craft = (() => {
 
   function mount(el, { compact = false, id = lastGuide() } = {}) {
     const g = window.QuillCraft.guide(id)
-    const tabs = [...GUIDES, { id: 'exercises', title: 'Exercises' }]
+    const tabs = [...GUIDES, { id: 'exercises', title: 'Exercises and imports' }]
     remember(id)
     el.classList.add('craft')
     el.classList.toggle('compact', compact)
