@@ -20,7 +20,7 @@ window.QuillHelp = (() => {
       ['Scene break', 'The * * * button marks a break inside a scene.'],
       ['Move to new scene', 'For restructuring. Select a passage and choose this from the right-click menu or the ⋯ menu: it leaves this scene and becomes a new one right after it, with its comments and revision notes. With nothing selected, Split scene here moves everything after the cursor.'],
       ['Stubs', 'Type [anything in brackets] (or ⌘[) to leave a placeholder. Stubs are listed in the Inspector and left out of word counts.'],
-      ['Craft', 'Guides for action, emotional register, romance, erotic scenes, suspense, dialogue and quiet scenes: questions, reminders, and examples from classic novels. You can import exercises there too, and examples from your own books. The open book in the strip at the left, or the Craft tab in the Reference panel (⌘R) to keep one beside your scene.'],
+      ['Craft', 'A deck of cards for the scene you’re writing: questions, reminders, fixes, examples and exercises, one at a time. Keep the useful ones in your hand. Under Imports, add exercises and examples from your own books. The open book in the strip at the left, or the Craft tab in the Reference panel (⌘R) to keep one beside your scene.'],
       ['Focus mode', 'Hides everything except the page. Press Esc to come back.'],
     ]],
     ['Notes and revision', [

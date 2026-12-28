@@ -13,6 +13,15 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Craft is a deck of cards', items: [
+      'Say what you’re writing, pick a pile (Ask yourself, Remember, Fix it, Examples or Practise) and read one card at a time. Move with the buttons, the arrow keys or a swipe.',
+      'Example cards highlight the phrases their notes talk about.',
+      'Keep up to six cards in your hand. They also show in the Craft tab of the Reference panel (⌘R), beside your scene.',
+      'Importing exercises and examples is under Imports, at the top right.',
+    ] },
+    { date: '2026-12-28', title: 'Download a book from Style Study', items: [
+      'Each book on your shelf has a Download EPUB button. You get the original file if Quill can still find it. If not, Quill rebuilds one from the text it kept, with chapters and italics but no cover or pictures.',
+    ] },
     { date: '2026-12-28', title: 'A Craft guide for erotic scenes', items: [
       'Craft has a seventh guide, Erotic scenes: building the wait, power and consent, choosing your words, and what happens afterwards.',
     ] },

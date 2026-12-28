@@ -289,7 +289,7 @@ const StyleStudy = (() => {
       const pos = StyleReader.savedPosition(b.id)
       const outdated = (b.parserVersion || 1) < 2
       const status = h('div', { class: 'card-meta ss-book-meta faint' })
-      grid.append(h('div', { class: 'card ss-book', 'data-book': b.id, onclick: e => { if (!e.target.closest('.ss-x, .ss-book-update')) StyleReader.open(b.id) } },
+      grid.append(h('div', { class: 'card ss-book', 'data-book': b.id, onclick: e => { if (!e.target.closest('.ss-x, .ss-book-update, .ss-book-save')) StyleReader.open(b.id) } },
         h('div', { class: 'card-title ss-book-title', text: b.title }),
         h('div', { class: 'card-meta ss-book-meta', text: [b.author, `${b.chapters} chapters`, `${Math.round((b.words || 0) / 1000)}k words`].filter(Boolean).join(' · ') }),
         h('div', { class: 'card-meta ss-book-meta ss-continue', text: pos ? 'Continue reading ›' : `Imported ${String(b.importedAt).slice(0, 10)}` }),
@@ -299,6 +299,17 @@ const StyleStudy = (() => {
           if (r && r.ok) renderHome()
           else status.textContent = (r && !r.canceled && r.error) || ''
         } }, 'Update text') : null,
+        h('button', { class: 'btn sm ss-book-save', onclick: async e => {
+          const button = e.currentTarget
+          button.disabled = true
+          status.textContent = ''
+          const r = await window.quill.styleStudyExportEpub({ id: b.id }).catch(err => ({ ok: false, error: err.message }))
+          button.disabled = false
+          if (r.canceled) return
+          status.textContent = !r.ok ? `Not saved. ${r.error || ''}`
+            : r.original ? 'This is the original file.'
+            : 'Rebuilt from the text Quill kept: chapters and italics, without the cover or pictures.'
+        } }, 'Download EPUB'),
         status,
         h('button', { class: 'btn ghost sm icon ss-x', title: 'Remove from shelf (studies are kept)', onclick: async () => {
           if (!confirm(`Remove “${b.title}” from the shelf? Your studies from it are kept.`)) return

@@ -3012,6 +3012,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
       num = (n) => Number(n || 0).toLocaleString();
       words = (n) => `${num(n)} word${n === 1 ? "" : "s"}`;
       MIME = {
+        epub: "application/epub+zip",
         zip: "application/zip",
         md: "text/markdown",
         pdf: "application/pdf",
@@ -3704,6 +3705,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         deleteStyleLabPassage: (args) => ipcRenderer2.invoke("delete-stylelab-passage", args),
         // style study
         styleStudyImportEpub: (args) => ipcRenderer2.invoke("stylelab-import-epub", args),
+        styleStudyExportEpub: (args) => ipcRenderer2.invoke("stylelab-export-epub", args),
         styleStudyListBooks: () => ipcRenderer2.invoke("stylelab-list-books"),
         styleStudyGetBook: (args) => ipcRenderer2.invoke("stylelab-get-book", args),
         styleStudyDeleteBook: (args) => ipcRenderer2.invoke("stylelab-delete-book", args),
@@ -11317,7 +11319,59 @@ wait $child
           return { ok: false, error: "This EPUB could not be read: " + (err2 && err2.message || String(err2)) };
         }
       }
-      module.exports = { parseEpub, readZip: readZip2, xhtmlToBlocks, italicClassesFromCss, conversionEvidence, decodeEntities, LIMITS, PARSER_VERSION };
+      function bookToEpub(book) {
+        const x2 = (s) => String(s == null ? "" : s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const inline = (p) => {
+          let out2 = "", at = 0;
+          const text = String(p.t || "");
+          for (const [start7, end] of p.i || []) {
+            out2 += `${x2(text.slice(at, start7))}<em>${x2(text.slice(start7, end))}</em>`;
+            at = end;
+          }
+          return (out2 + x2(text.slice(at))).replace(/\n/g, "<br/>");
+        };
+        const doc = (title, body) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>${x2(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>
+${body}
+</body></html>`;
+        const files = book.chapters.map((chapter, n) => ({
+          name: `chapter-${n + 1}.xhtml`,
+          title: chapter.title,
+          html: doc(chapter.title, [`<h1>${x2(chapter.title)}</h1>`, ...chapter.paragraphs.map((p) => {
+            const tag = p.h ? "h2" : "p";
+            return `<${tag}>${p.pb ? '<span epub:type="pagebreak"></span>' : ""}${inline(p)}</${tag}>`;
+          })].join("\n"))
+        }));
+        const out = {
+          // Readers expect mimetype first and uncompressed; it is too short for zipSync to compress.
+          mimetype: "application/epub+zip",
+          "META-INF/container.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+          "OEBPS/content.opf": `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="id">${x2(book.publicationId || `quill:${book.id || book.contentHash || "book"}`)}</dc:identifier>
+<dc:title>${x2(book.title || "Untitled")}</dc:title>${book.author ? `
+<dc:creator>${x2(book.author)}</dc:creator>` : ""}
+<dc:language>und</dc:language>
+<meta property="dcterms:modified">${(/* @__PURE__ */ new Date()).toISOString().slice(0, 19)}Z</meta>
+</metadata>
+<manifest>
+<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="css" href="style.css" media-type="text/css"/>
+${files.map((f, n) => `<item id="c${n + 1}" href="${f.name}" media-type="application/xhtml+xml"/>`).join("\n")}
+</manifest>
+<spine>${files.map((_, n) => `<itemref idref="c${n + 1}"/>`).join("")}</spine>
+</package>`,
+          "OEBPS/nav.xhtml": doc("Contents", `<nav epub:type="toc"><h1>Contents</h1><ol>
+${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")}
+</ol></nav>`),
+          "OEBPS/style.css": "p { margin: 0; text-indent: 1.4em } h1 + p, h2 + p { text-indent: 0 } h1, h2 { text-align: center; margin: 2em 0 1em }"
+        };
+        for (const f of files) out[`OEBPS/${f.name}`] = f.html;
+        return out;
+      }
+      module.exports = { parseEpub, bookToEpub, readZip: readZip2, xhtmlToBlocks, italicClassesFromCss, conversionEvidence, decodeEntities, LIMITS, PARSER_VERSION };
     }
   });
 
@@ -13748,7 +13802,7 @@ ${line}`;
       var Sales = require_author_sales();
       var LanguageTool = require_languagetool();
       var Thesaurus = require_thesaurus();
-      var { parseEpub } = require_epub();
+      var { parseEpub, bookToEpub } = require_epub();
       var Study = require_study();
       var Craft = require_craft();
       var AIContext = require_aicontext();
@@ -23963,6 +24017,38 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
         atomicWriteFileSync(bookIndexFile(), JSON.stringify(index, null, 2), "utf8");
         return index[at];
       }
+      ipcMain2.handle("stylelab-export-epub", async (_, { id } = {}) => {
+        if (!BOOK_ID.test(String(id || ""))) return { ok: false, error: "Unknown book." };
+        let book;
+        try {
+          book = JSON.parse(fs.readFileSync(path5.join(bookshelfDir(), `${id}.json`), "utf8"));
+          if (!Array.isArray(book.chapters) || !book.chapters.length) throw new Error("no text");
+        } catch {
+          return { ok: false, error: "This book\u2019s text could not be read." };
+        }
+        let original = null;
+        try {
+          if (book.sourcePath && fs.statSync(book.sourcePath).size <= MAX_EPUB_BYTES) {
+            const bytes = fs.readFileSync(book.sourcePath);
+            const parsed = parseEpub(bytes);
+            if (parsed.ok && parsed.book.contentHash === book.contentHash) original = bytes;
+          }
+        } catch {
+        }
+        const name2 = String(book.title || "").replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").replace(/\s+/g, " ").replace(/^[. ]+/, "").trim().slice(0, 120) || "Book";
+        const { filePath, canceled } = await dialog2.showSaveDialog({
+          title: `Save \u201C${book.title}\u201D`,
+          defaultPath: path5.join(os.homedir(), "Downloads", `${name2}.epub`),
+          filters: [{ name: "EPUB", extensions: ["epub"] }]
+        });
+        if (canceled || !filePath) return { ok: false, canceled: true };
+        try {
+          atomicWriteFileSync(filePath, original || zipSync2(bookToEpub(book)));
+        } catch (error) {
+          return { ok: false, error: error.message };
+        }
+        return { ok: true, original: !!original };
+      });
       ipcMain2.handle("stylelab-set-book-repair", (_, { id, repair } = {}) => {
         if (!BOOK_ID.test(String(id || ""))) return { ok: false };
         const entry = updateBookIndex(id, { repair: repair === null ? null : !!repair });
@@ -25222,7 +25308,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:27:22.203Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T22:47:15.777Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

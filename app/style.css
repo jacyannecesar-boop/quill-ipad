@@ -6043,6 +6043,7 @@ body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 .ss-x:hover { color:var(--danger); }
 .ss-book .ss-x, .ss-later .ss-x { position:absolute; top:var(--sp-2); right:var(--sp-2); }
 .ss-book-title { margin-right:var(--sp-5); }
+.ss-book .btn.sm:not(.ss-x) { align-self:flex-start; margin-top:var(--sp-3); }
 .ss-book-meta { margin-top:var(--sp-1); }
 .ss-book-meta.faint { color:var(--subtle); }
 .ss-later-list { display:flex; flex-direction:column; gap:var(--sp-2); }
