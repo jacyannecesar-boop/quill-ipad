@@ -2,7 +2,7 @@
  * Shortcut keys come from QuillShortcuts (toolbar.js), the same list the tooltips use. */
 window.QuillHelp = (() => {
   const GROUPS = [
-    ['Writing',   ['bold', 'italic', 'underline', 'strike', 'quote', 'bullets', 'numbers', 'sceneBreak', 'revisionNote', 'stub', 'synonyms']],
+    ['Writing',   ['undo', 'redo', 'bold', 'italic', 'underline', 'strike', 'quote', 'bullets', 'numbers', 'sceneBreak', 'revisionNote', 'stub', 'synonyms']],
     ['Finding',   ['find', 'searchAll']],
     ['Panels',    ['sidebar', 'rail', 'inspector', 'beats', 'reference', 'focus']],
     ['App',       ['newFile', 'save', 'settings', 'nextLook', 'zoomIn', 'zoomOut', 'zoomReset', 'shortcuts']],

@@ -47,13 +47,13 @@ html.web-phone .tb-btn{height:44px;min-width:44px;font-size:17px;flex-shrink:0}
 html.web-phone .tb-btn svg{width:20px;height:20px}
 html.web-phone #tb-right{margin-left:auto;flex-shrink:0}
 /* Left to the iPad and the Mac: type settings, find, the side panels, Board, Read Draft, focus.
-   Block quote, the lists and Copy scene are in the More menu, so the bar fits the screen without scrolling. */
+   Undo, Redo, block quote, the lists and Copy scene are in the More menu, so the bar fits the screen without scrolling. */
 html.web-phone #toolbar>[data-fmt="formatBlock,blockquote"],html.web-phone #toolbar>[data-fmt="insertUnorderedList"],
 html.web-phone #toolbar>[data-fmt="insertOrderedList"],
 html.web-phone #rail-toggle-btn,html.web-phone #toolbar .tb-sep,html.web-phone #font-picker,html.web-phone #font-size-stepper,
 html.web-phone #find-btn,html.web-phone #notes-btn,html.web-phone #outline-btn,html.web-phone #split-btn,
 html.web-phone #board-btn,html.web-phone #read-btn,html.web-phone #focus-btn,html.web-phone #snapshot-btn,
-html.web-phone #copy-scene-btn,
+html.web-phone #copy-scene-btn,html.web-phone #undo-btn,html.web-phone #redo-btn,
 html.web-phone #more-shortcuts{display:none !important}
 
 /* The More menu opens upward from the bar. toolbar.js places it below the button, which here

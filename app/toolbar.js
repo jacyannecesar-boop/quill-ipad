@@ -17,6 +17,8 @@ window.QuillShortcuts = (() => {
     shortcuts:    { keys: '⌘/',  label: 'Keyboard shortcuts' },
     find:         { keys: '⌘F',  label: 'Find and replace in this scene' },
     searchAll:    { keys: '⌘⇧F', label: 'Search all your writing' },
+    undo:         { keys: '⌘Z',  label: 'Undo' },
+    redo:         { keys: '⌘⇧Z', label: 'Redo' },
     bold:         { keys: '⌘B',  label: 'Bold' },
     italic:       { keys: '⌘I',  label: 'Italic' },
     underline:    { keys: '⌘U',  label: 'Underline' },

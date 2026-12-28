@@ -13,6 +13,10 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Undo and Redo buttons', items: [
+      'Undo and Redo are on the toolbar, left of Bold, when you’re in a scene, a journal entry or a whole chapter. On the iPhone they’re at the top of the ⋯ menu.',
+      'They dim when there’s nothing to take back, and they work with the iPad’s keyboard put away.',
+    ] },
     { date: '2026-12-28', title: 'Smoother typewriter scrolling', items: [
       'Fixed: with typewriter scrolling on, adding to the middle of a scene made the page crawl while you typed and lurch when you paused. The line you’re on now glides to its place and stays there.',
       'Fixed: at some window widths, the page hopped down a row and back each time Quill saved.',

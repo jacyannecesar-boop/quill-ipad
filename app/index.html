@@ -133,6 +133,13 @@
       <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
     <div class="tb-sep" data-views="editor chapter"></div>
+    <button class="tb-btn" id="undo-btn" data-keep-focus data-toolbar-action="undo" data-tip="Undo" data-shortcut="undo" data-views="editor chapter" aria-disabled="true">
+      <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button class="tb-btn" id="redo-btn" data-keep-focus data-toolbar-action="redo" data-tip="Redo" data-shortcut="redo" data-views="editor chapter" aria-disabled="true">
+      <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+    </button>
+    <div class="tb-sep" data-views="editor chapter"></div>
     <button class="tb-btn" data-save-selection data-fmt="bold" data-tip="Bold" data-shortcut="bold" data-views="editor chapter"><b>B</b></button>
     <button class="tb-btn" data-save-selection data-fmt="italic" data-tip="Italic" data-shortcut="italic" data-views="editor chapter"><i>I</i></button>
     <button class="tb-btn" data-save-selection data-fmt="formatBlock,blockquote" data-tip="Block quote" data-shortcut="quote" data-views="editor chapter" data-kinds="journal other">
@@ -204,6 +211,10 @@
   </div>
 
   <div class="tb-menu" id="more-menu" role="menu" aria-label="More tools" hidden>
+    <div class="tb-menu-label">Edit</div>
+    <button role="menuitem" data-toolbar-action="undo" data-tip="Undo" data-shortcut="undo" aria-disabled="true"><span>↩</span> Undo</button>
+    <button role="menuitem" data-toolbar-action="redo" data-tip="Redo" data-shortcut="redo" aria-disabled="true"><span>↪</span> Redo</button>
+    <div class="tb-menu-sep"></div>
     <div class="tb-menu-label">Formatting</div>
     <button role="menuitem" data-fmt="underline" data-tip="Underline" data-shortcut="underline"><span style="text-decoration:underline">U</span> Underline</button>
     <button role="menuitem" data-fmt="strikeThrough" data-tip="Strikethrough" data-shortcut="strike"><span style="text-decoration:line-through">S</span> Strikethrough</button>

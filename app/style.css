@@ -391,6 +391,7 @@ body.focus #toolbar{height:0;overflow:hidden;border:none}
   display:flex;align-items:center;justify-content:center;gap:3px;transition:background var(--ease),color var(--ease)}
 .tb-btn:hover{background:var(--surface2);color:var(--text)}
 .tb-btn.active{color:var(--accent);background:var(--adim)}
+.tb-btn[aria-disabled="true"],#more-menu button[aria-disabled="true"]{opacity:.35;cursor:default;background:none;color:var(--muted)}
 .tb-btn svg{width:13px;height:13px;stroke-width:2;fill:none;stroke:currentColor;pointer-events:none}
 .tb-btn:focus-visible,#more-menu button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tb-btn b,.tb-btn i{font-size:13px;font-family:var(--heading)}

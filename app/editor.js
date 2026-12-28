@@ -275,6 +275,7 @@ const Editor = (() => {
         scheduleAfterEdit()
       },
     })
+    EditHistory.init()
     window.quill.onEditorCommand?.(handleEditorCommand)
     _applyTypewriterPadding()
 
@@ -1546,11 +1547,7 @@ const Editor = (() => {
     if (command === 'thesaurus') { ThesaurusPopover.open(); return }
     if (command === 'next-look') { Settings.nextLook(); return }
     if (command === 'revision-note') { RevisionNotes.insertHere(); return }
-    const active = document.activeElement
-    const inDocument = active?.id === 'entry-body' || active?.closest?.('#entry-body')
-    if (inDocument && command === 'undo') window.QuillEditor.undo()
-    else if (inDocument && command === 'redo') window.QuillEditor.redo()
-    else if (command === 'undo' || command === 'redo') document.execCommand(command)
+    if (command === 'undo' || command === 'redo') EditHistory.step(command)
   }
 
   function currentPath() { return _path }
@@ -2421,6 +2418,52 @@ function fmt(cmd, val) {
   window._savedSelTarget = null
 }
 
+// Undo and redo, for the toolbar buttons and the Edit menu. They act on whatever is being
+// written in: the page, or the title, a note or another field while that has the cursor.
+// With no cursor anywhere (the iPad with its keyboard down) they act on the page.
+const EditHistory = (() => {
+  const _buttons = { undo: [], redo: [] }   // each is on the toolbar and in the ⋯ menu
+
+  const page = () => {
+    const view = document.getElementById('toolbar')?.dataset.view
+    return view === 'chapter' ? window.QuillChapter : view === 'editor' ? window.QuillEditor : null
+  }
+
+  function inField() {
+    const active = document.activeElement
+    if (!active || active.closest('#entry-body, #chapter-body')) return false
+    return active.isContentEditable || active.matches('textarea, input:not([type=checkbox],[type=radio],[type=range],[type=button])')
+  }
+
+  function step(command) {
+    const target = inField() ? null : page()
+    if (target) target[command]()
+    else document.execCommand(command)
+    refresh()
+  }
+
+  // aria-disabled, not disabled: a press on a disabled button takes the cursor out of the page,
+  // which on the iPad also drops the keyboard.
+  function refresh() {
+    const field = inField()
+    const state = page()?.historyState?.() || {}
+    for (const command of ['undo', 'redo']) {
+      const off = String(!(field ? document.queryCommandEnabled(command) : state[command]))
+      for (const btn of _buttons[command]) if (btn.getAttribute('aria-disabled') !== off) btn.setAttribute('aria-disabled', off)
+    }
+  }
+
+  function init() {
+    for (const command of ['undo', 'redo']) _buttons[command] = [...document.querySelectorAll(`[data-toolbar-action="${command}"]`)]
+    for (const event of ['quill-history', 'focusin', 'input']) document.addEventListener(event, refresh)
+    document.addEventListener('focusout', () => setTimeout(refresh, 0))
+    new MutationObserver(refresh).observe(document.getElementById('toolbar'), { attributes: true, attributeFilter: ['data-view'] })
+    refresh()
+  }
+
+  return { init, step, refresh }
+})()
+
 function insertStub() {
   restoreSelection()
   window.QuillEditor.insertStub()
@@ -2442,6 +2485,8 @@ function insertWritingBreak(type) {
 const TOOLBAR_ACTIONS = {
   'scene-break':  () => insertWritingBreak('scene'),
   'stub':         () => insertStub(),
+  'undo':         () => EditHistory.step('undo'),
+  'redo':         () => EditHistory.step('redo'),
   'hatch-cancel': () => document.getElementById('idea-hatch-cancel').click(),
   'home':         () => App.loadDashboard(),
 }

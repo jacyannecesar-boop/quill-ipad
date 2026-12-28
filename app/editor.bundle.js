@@ -20549,16 +20549,16 @@ ${prefix}
     }
     return result;
   }
-  function histTransaction(history2, state, redo3) {
+  function histTransaction(history2, state, redo4) {
     let preserveItems = mustPreserveItems(state);
     let histOptions = historyKey.get(state).spec.config;
-    let pop = (redo3 ? history2.undone : history2.done).popEvent(state, preserveItems);
+    let pop = (redo4 ? history2.undone : history2.done).popEvent(state, preserveItems);
     if (!pop)
       return null;
     let selection = pop.selection.resolve(pop.transform.doc);
-    let added = (redo3 ? history2.done : history2.undone).addTransform(pop.transform, state.selection.getBookmark(), histOptions, preserveItems);
-    let newHist = new HistoryState(redo3 ? added : pop.remaining, redo3 ? pop.remaining : added, null, 0, -1);
-    return pop.transform.setSelection(selection).setMeta(historyKey, { redo: redo3, historyState: newHist });
+    let added = (redo4 ? history2.done : history2.undone).addTransform(pop.transform, state.selection.getBookmark(), histOptions, preserveItems);
+    let newHist = new HistoryState(redo4 ? added : pop.remaining, redo4 ? pop.remaining : added, null, 0, -1);
+    return pop.transform.setSelection(selection).setMeta(historyKey, { redo: redo4, historyState: newHist });
   }
   var cachedPreserveItems = false;
   var cachedPreserveItemsPlugins = null;
@@ -20607,13 +20607,13 @@ ${prefix}
       }
     });
   }
-  function buildCommand(redo3, scroll) {
+  function buildCommand(redo4, scroll) {
     return (state, dispatch) => {
       let hist = historyKey.getState(state);
-      if (!hist || (redo3 ? hist.undone : hist.done).eventCount == 0)
+      if (!hist || (redo4 ? hist.undone : hist.done).eventCount == 0)
         return false;
       if (dispatch) {
-        let tr = histTransaction(hist, state, redo3);
+        let tr = histTransaction(hist, state, redo4);
         if (tr)
           dispatch(scroll ? tr.scrollIntoView() : tr);
       }
@@ -20624,6 +20624,14 @@ ${prefix}
   var redo = buildCommand(true, true);
   var undoNoScroll = buildCommand(false, false);
   var redoNoScroll = buildCommand(true, false);
+  function undoDepth(state) {
+    let hist = historyKey.getState(state);
+    return hist ? hist.done.eventCount : 0;
+  }
+  function redoDepth(state) {
+    let hist = historyKey.getState(state);
+    return hist ? hist.undone.eventCount : 0;
+  }
 
   // node_modules/@tiptap/extensions/dist/index.js
   var CharacterCount = Extension.create({
@@ -27199,6 +27207,15 @@ ${fromBody}`;
     return true;
   }
 
+  // renderer/src/editor/history.js
+  function historyState(editor4) {
+    if (!editor4 || editor4.isDestroyed) return { undo: false, redo: false };
+    return { undo: undoDepth(editor4.state) > 0, redo: redoDepth(editor4.state) > 0 };
+  }
+  function announceHistory() {
+    document.dispatchEvent(new Event("quill-history"));
+  }
+
   // renderer/src/editor/editor-instance.js
   var spellcheckAttr = () => window.QuillSettings?.get("spellcheck") === false ? "false" : "true";
   var autocapitalizeAttr = () => window.QuillSettings?.get("autoCapitalize") === true ? "sentences" : "off";
@@ -27218,8 +27235,10 @@ ${fromBody}`;
       content: content || void 0,
       onUpdate: () => {
         if (_opts.onUpdate) _opts.onUpdate();
-      }
+      },
+      onTransaction: announceHistory
     });
+    announceHistory();
     if (_openingLetter) setOpeningLetter(_editor, true);
     if (_grammarInline) setGrammarInline(_editor, true).catch((error) => {
       console.error("Could not start inline grammar checking:", error);
@@ -27321,6 +27340,9 @@ ${fromBody}`;
   }
   function redo2() {
     return _editor ? _editor.commands.redo() : false;
+  }
+  function historyState2() {
+    return historyState(_editor);
   }
   function setSearch2(query, options) {
     return setSearch(_editor, query, options);
@@ -27510,8 +27532,10 @@ ${fromBody}`;
       content,
       onUpdate: () => {
         if (_opts2.onUpdate) _opts2.onUpdate();
-      }
+      },
+      onTransaction: announceHistory
     });
+    announceHistory();
     if (_grammarInlineOn()) setGrammarInline3(true);
   }
   function _grammarInlineOn() {
@@ -27563,6 +27587,15 @@ ${fromBody}`;
   }
   function applyFormat2(cmd, val) {
     return formatWith(_editor2, cmd, val);
+  }
+  function undo3() {
+    return _editor2 ? _editor2.commands.undo() : false;
+  }
+  function redo3() {
+    return _editor2 ? _editor2.commands.redo() : false;
+  }
+  function historyState3() {
+    return historyState(_editor2);
   }
   function order() {
     return _order.slice();
@@ -27641,6 +27674,7 @@ ${fromBody}`;
     insertBreak,
     undo: undo2,
     redo: redo2,
+    historyState: historyState2,
     setSearch: setSearch2,
     clearSearch: clearSearch2,
     searchState: searchState2,
@@ -27697,6 +27731,9 @@ ${fromBody}`;
     replaceWord: replaceWord3,
     insertRevisionNote: insertRevisionNote3,
     goToRevisionNote: goToRevisionNote3,
-    applyFormat: applyFormat2
+    applyFormat: applyFormat2,
+    undo: undo3,
+    redo: redo3,
+    historyState: historyState3
   };
 })();
