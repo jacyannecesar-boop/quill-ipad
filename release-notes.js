@@ -13,6 +13,9 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Moving text isn’t writing', items: [
+      'Fixed: moving a passage from one scene to another, or to another place in the same scene, counted it as words written in the dashboard, your daily goal and View history. Only new words and real cuts count now.',
+    ] },
     { date: '2026-12-28', title: 'Undo and Redo buttons', items: [
       'Undo and Redo are on the toolbar, left of Bold, when you’re in a scene, a journal entry or a whole chapter. On the iPhone they’re at the top of the ⋯ menu.',
       'They dim when there’s nothing to take back, and they work with the iPad’s keyboard put away.',

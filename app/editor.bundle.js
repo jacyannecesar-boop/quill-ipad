@@ -113,6 +113,72 @@
           }
           return { cut: midA.length - kept, written: midB.length - kept };
         }
+        const MOVE_MIN_WORDS = 6;
+        const runKey = (tokens, at) => tokens.slice(at, at + MOVE_MIN_WORDS).join(" ");
+        function sharedRuns(a, b, used = new Uint8Array(b.length)) {
+          const starts = /* @__PURE__ */ new Map();
+          for (let j = 0; j + MOVE_MIN_WORDS <= b.length; j++) {
+            const key3 = runKey(b, j);
+            if (starts.has(key3)) starts.get(key3).push(j);
+            else starts.set(key3, [j]);
+          }
+          const runs = [];
+          for (let i3 = 0; i3 + MOVE_MIN_WORDS <= a.length; ) {
+            let best = null;
+            for (const j of starts.get(runKey(a, i3)) || []) {
+              let size = 0;
+              while (i3 + size < a.length && j + size < b.length && a[i3 + size] !== null && a[i3 + size] === b[j + size] && !used[j + size]) size++;
+              if (size >= MOVE_MIN_WORDS && (!best || size > best.size)) best = { a: i3, b: j, size };
+            }
+            if (!best) {
+              i3++;
+              continue;
+            }
+            used.fill(1, best.b, best.b + best.size);
+            runs.push(best);
+            i3 += best.size;
+          }
+          return runs;
+        }
+        function movedWords(drafts) {
+          let moved = 0;
+          const gained = [];
+          const sources = [];
+          for (const { before, after, cut: cut2 } of drafts) {
+            const a = wordTokens(before), b = wordTokens(after);
+            let start = 0;
+            while (start < a.length && start < b.length && a[start] === b[start]) start++;
+            let endA = a.length, endB = b.length;
+            while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+              endA--;
+              endB--;
+            }
+            const midA = a.slice(start, endA), midB = b.slice(start, endB);
+            const runs = sharedRuns(midA, midB);
+            let stayed = 0;
+            const upTo = [];
+            runs.forEach((run2, i3) => {
+              let before2 = 0;
+              for (let j = 0; j < i3; j++) if (runs[j].b < run2.b && upTo[j] > before2) before2 = upTo[j];
+              upTo[i3] = before2 + run2.size;
+              stayed = Math.max(stayed, upTo[i3]);
+            });
+            const within = Math.min(cut2, runs.reduce((sum, run2) => sum + run2.size, 0) - stayed);
+            moved += within;
+            for (const run2 of runs) {
+              midA.fill(null, run2.a, run2.a + run2.size);
+              midB.fill(null, run2.b, run2.b + run2.size);
+            }
+            if (cut2 > within) sources.push({ lost: midA, room: cut2 - within });
+            for (const word of midB) gained.push(word);
+            gained.push(null);
+          }
+          const used = new Uint8Array(gained.length);
+          for (const { lost, room } of sources) {
+            moved += Math.min(room, sharedRuns(lost, gained, used).reduce((sum, run2) => sum + run2.size, 0));
+          }
+          return moved;
+        }
         function countPlain(text) {
           return countWords(stripStubs(stripRevisionNotes(stripInsetFences(text))));
         }
@@ -195,6 +261,7 @@
           countPlain,
           wordTokens,
           diffWords,
+          movedWords,
           NOTE_LINE,
           encodeNoteText,
           decodeNoteText,

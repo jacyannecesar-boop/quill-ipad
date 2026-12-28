@@ -98,6 +98,74 @@
     return { cut:midA.length - kept, written:midB.length - kept }
   }
 
+  // ── Moved text ──────────────────────────────────────────────────────────────
+  // A passage of at least MOVE_MIN_WORDS that leaves one place and turns up in another was
+  // moved, not cut and written again. Anything shorter can match by coincidence.
+  const MOVE_MIN_WORDS = 6
+  const runKey = (tokens, at) => tokens.slice(at, at + MOVE_MIN_WORDS).join(' ')
+
+  // Pairs up the runs `a` and `b` share, longest first at each point in `a`, using each word of
+  // `b` once (`used`, which callers may carry over). A null token never matches: it is a gap.
+  function sharedRuns(a, b, used = new Uint8Array(b.length)) {
+    const starts = new Map()
+    for (let j = 0; j + MOVE_MIN_WORDS <= b.length; j++) {
+      const key = runKey(b, j)
+      if (starts.has(key)) starts.get(key).push(j); else starts.set(key, [j])
+    }
+    const runs = []
+    for (let i = 0; i + MOVE_MIN_WORDS <= a.length;) {
+      let best = null
+      for (const j of starts.get(runKey(a, i)) || []) {
+        let size = 0
+        while (i + size < a.length && j + size < b.length && a[i + size] !== null
+          && a[i + size] === b[j + size] && !used[j + size]) size++
+        if (size >= MOVE_MIN_WORDS && (!best || size > best.size)) best = { a:i, b:j, size }
+      }
+      if (!best) { i++; continue }
+      used.fill(1, best.b, best.b + best.size)
+      runs.push(best)
+      i += best.size
+    }
+    return runs
+  }
+
+  // How many of the words cut from these drafts were only moved, within a scene or from one to
+  // another. Each draft is { before, after, cut }, `cut` being what diffWords found.
+  function movedWords(drafts) {
+    let moved = 0
+    const gained = []
+    const sources = []
+    for (const { before, after, cut } of drafts) {
+      const a = wordTokens(before), b = wordTokens(after)
+      let start = 0
+      while (start < a.length && start < b.length && a[start] === b[start]) start++
+      let endA = a.length, endB = b.length
+      while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB-- }
+      const midA = a.slice(start, endA), midB = b.slice(start, endB)
+      const runs = sharedRuns(midA, midB)
+      // The heaviest set of runs still in their old order stayed put; the rest changed places.
+      let stayed = 0
+      const upTo = []
+      runs.forEach((run, i) => {
+        let before = 0
+        for (let j = 0; j < i; j++) if (runs[j].b < run.b && upTo[j] > before) before = upTo[j]
+        upTo[i] = before + run.size
+        stayed = Math.max(stayed, upTo[i])
+      })
+      const within = Math.min(cut, runs.reduce((sum, run) => sum + run.size, 0) - stayed)
+      moved += within
+      for (const run of runs) { midA.fill(null, run.a, run.a + run.size); midB.fill(null, run.b, run.b + run.size) }
+      if (cut > within) sources.push({ lost:midA, room:cut - within })
+      for (const word of midB) gained.push(word)
+      gained.push(null)
+    }
+    const used = new Uint8Array(gained.length)
+    for (const { lost, room } of sources) {
+      moved += Math.min(room, sharedRuns(lost, gained, used).reduce((sum, run) => sum + run.size, 0))
+    }
+    return moved
+  }
+
   // Counts prose in plain text — an innerText read, or a Markdown body already stripped of
   // its delimiters. Stubs are removed first.
   function countPlain(text) {
@@ -190,7 +258,7 @@
   }
 
   return {
-    STUB_PATTERN, stubRegExp, stripStubs, removeStubs, countWords, countPlain, wordTokens, diffWords,
+    STUB_PATTERN, stubRegExp, stripStubs, removeStubs, countWords, countPlain, wordTokens, diffWords, movedWords,
     NOTE_LINE, encodeNoteText, decodeNoteText, noteLine, parseNoteLine, findNotes,
     stripRevisionNotes, mintNoteId,
     INSET_KINDS, insetOpenLine, insetCloseLine, parseInsetFence, stripInsetFences,

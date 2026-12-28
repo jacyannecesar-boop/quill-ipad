@@ -4793,6 +4793,72 @@ ${raw}` : raw;
           }
           return { cut: midA.length - kept2, written: midB.length - kept2 };
         }
+        const MOVE_MIN_WORDS = 6;
+        const runKey = (tokens, at) => tokens.slice(at, at + MOVE_MIN_WORDS).join(" ");
+        function sharedRuns(a, b, used = new Uint8Array(b.length)) {
+          const starts = /* @__PURE__ */ new Map();
+          for (let j = 0; j + MOVE_MIN_WORDS <= b.length; j++) {
+            const key = runKey(b, j);
+            if (starts.has(key)) starts.get(key).push(j);
+            else starts.set(key, [j]);
+          }
+          const runs = [];
+          for (let i2 = 0; i2 + MOVE_MIN_WORDS <= a.length; ) {
+            let best = null;
+            for (const j of starts.get(runKey(a, i2)) || []) {
+              let size = 0;
+              while (i2 + size < a.length && j + size < b.length && a[i2 + size] !== null && a[i2 + size] === b[j + size] && !used[j + size]) size++;
+              if (size >= MOVE_MIN_WORDS && (!best || size > best.size)) best = { a: i2, b: j, size };
+            }
+            if (!best) {
+              i2++;
+              continue;
+            }
+            used.fill(1, best.b, best.b + best.size);
+            runs.push(best);
+            i2 += best.size;
+          }
+          return runs;
+        }
+        function movedWords(drafts) {
+          let moved = 0;
+          const gained = [];
+          const sources = [];
+          for (const { before, after, cut } of drafts) {
+            const a = wordTokens(before), b = wordTokens(after);
+            let start7 = 0;
+            while (start7 < a.length && start7 < b.length && a[start7] === b[start7]) start7++;
+            let endA = a.length, endB = b.length;
+            while (endA > start7 && endB > start7 && a[endA - 1] === b[endB - 1]) {
+              endA--;
+              endB--;
+            }
+            const midA = a.slice(start7, endA), midB = b.slice(start7, endB);
+            const runs = sharedRuns(midA, midB);
+            let stayed = 0;
+            const upTo = [];
+            runs.forEach((run2, i2) => {
+              let before2 = 0;
+              for (let j = 0; j < i2; j++) if (runs[j].b < run2.b && upTo[j] > before2) before2 = upTo[j];
+              upTo[i2] = before2 + run2.size;
+              stayed = Math.max(stayed, upTo[i2]);
+            });
+            const within = Math.min(cut, runs.reduce((sum, run2) => sum + run2.size, 0) - stayed);
+            moved += within;
+            for (const run2 of runs) {
+              midA.fill(null, run2.a, run2.a + run2.size);
+              midB.fill(null, run2.b, run2.b + run2.size);
+            }
+            if (cut > within) sources.push({ lost: midA, room: cut - within });
+            for (const word of midB) gained.push(word);
+            gained.push(null);
+          }
+          const used = new Uint8Array(gained.length);
+          for (const { lost, room } of sources) {
+            moved += Math.min(room, sharedRuns(lost, gained, used).reduce((sum, run2) => sum + run2.size, 0));
+          }
+          return moved;
+        }
         function countPlain(text) {
           return countWords(stripStubs(stripRevisionNotes(stripInsetFences(text))));
         }
@@ -4875,6 +4941,7 @@ ${raw}` : raw;
           countPlain,
           wordTokens,
           diffWords,
+          movedWords,
           NOTE_LINE,
           encodeNoteText,
           decodeNoteText,
@@ -13502,7 +13569,7 @@ ${line}`;
       var crypto2 = (init_crypto(), __toCommonJS(crypto_exports));
       var { fmLine, parseFM, frontmatterBounds, frontmatterPrefix, setFrontmatterField, cleanTag } = require_frontmatter();
       var Appearances = require_appearances();
-      var { countWords, diffWords, stripStubs, removeStubs, stubRegExp, stripRevisionNotes, stripInsetFences, findNotes, parseNoteLine, noteLine, mintNoteId } = require_words();
+      var { countWords, diffWords, movedWords, stripStubs, removeStubs, stubRegExp, stripRevisionNotes, stripInsetFences, findNotes, parseNoteLine, noteLine, mintNoteId } = require_words();
       var Revisions = require_revisions();
       var Achievements = require_achievements();
       var FunFacts = require_funfacts();
@@ -16816,6 +16883,19 @@ ${sceneRaw}`;
         } catch {
         }
       }
+      function movedDraftWords(scenes) {
+        if (!Object.values(scenes).some((scene) => Number(scene?.cut) > 0)) return 0;
+        try {
+          return movedWords(Object.entries(scenes).map(([rel, scene]) => {
+            let after = "";
+            const full = inRoot(rel);
+            if (safeChildStat(full)?.isFile()) after = parseFM(fs.readFileSync(full, "utf8")).body;
+            return { before: proseText(scene?.start || ""), after: proseText(after), cut: Number(scene?.cut) || 0 };
+          }));
+        } catch {
+          return 0;
+        }
+      }
       var SCENE_EDIT_DAYS_KEEP = 400;
       var _sceneEditDaysNoted = /* @__PURE__ */ new Set();
       function noteSceneEditDay(full, rel, beforeBody, afterBody) {
@@ -17544,7 +17624,8 @@ ${tags}`);
         }, 0);
         if (observedCut > 0) stats.censusCutByDay[today] += observedCut;
         const draftCut = Object.values(draftScenes).reduce((sum, scene) => sum + (Number(scene?.cut) || 0), 0);
-        stats.wordsCutByDay[today] = stats.censusCutByDay[today] + draftCut;
+        const movedToday = Math.min(draftCut, movedDraftWords(draftScenes));
+        stats.wordsCutByDay[today] = stats.censusCutByDay[today] + draftCut - movedToday;
         stats.wordsAddedByDay[today] = Math.max(0, currentTotal - stats.sceneDayBaselines[today]);
         stats.wordsByDay[today] = stats.wordsAddedByDay[today];
         stats.wordSnapshots[today] = currentTotal;
@@ -17574,6 +17655,8 @@ ${tags}`);
           const goalDays = new Set(stats.goalMetDays || []);
           goalDays.add(today);
           stats.goalMetDays = Array.from(goalDays).sort().slice(-3650);
+        } else if (movedToday > 0 && Array.isArray(stats.goalMetDays)) {
+          stats.goalMetDays = stats.goalMetDays.filter((day) => day !== today);
         }
         const achievements = refreshAchievements(stats);
         const cutoffStr = localDateKey(addLocalDays(/* @__PURE__ */ new Date(), -30));
@@ -24867,7 +24950,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T19:16:36.383Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:00:13.687Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
