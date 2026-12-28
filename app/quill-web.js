@@ -3487,6 +3487,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         getFile: (rel) => ipcRenderer2.invoke("get-file", rel),
         saveFile: (args) => ipcRenderer2.invoke("save-file", args),
         newFile: (args) => ipcRenderer2.invoke("new-file", args),
+        sceneFromPassage: (args) => ipcRenderer2.invoke("scene-from-passage", args),
         duplicateScene: (args) => ipcRenderer2.invoke("duplicate-scene", args),
         newFolder: (args) => ipcRenderer2.invoke("new-folder", args),
         suggestName: (args) => ipcRenderer2.invoke("suggest-name", args),
@@ -13880,8 +13881,10 @@ ${line}`;
           clearTimeout(closeFallback);
           ipcMain2.removeListener("quill-close-ready", closeReady);
         });
-        win2.webContents.on("context-menu", (e, params) => {
+        win2.webContents.on("context-menu", async (e, params) => {
           const menu = new Menu2();
+          const moveLabel = params.isEditable ? await win2.webContents.executeJavaScript(`typeof PassageMove === 'undefined' ? '' : PassageMove.contextLabel(${Number(params.x) || 0}, ${Number(params.y) || 0})`).catch(() => "") : "";
+          if (win2.isDestroyed()) return;
           if (params.misspelledWord) {
             if (params.dictionarySuggestions.length > 0) {
               params.dictionarySuggestions.forEach((suggestion) => {
@@ -13915,6 +13918,13 @@ ${line}`;
               label: single ? `Synonyms for \u201C${word}\u201D` : "Synonyms",
               accelerator: "CmdOrCtrl+Shift+T",
               click: () => win2.webContents.send("quill-editor-command", "thesaurus")
+            }));
+            menu.append(new MenuItem2({ type: "separator" }));
+          }
+          if (moveLabel) {
+            menu.append(new MenuItem2({
+              label: moveLabel,
+              click: () => win2.webContents.send("quill-editor-command", "move-passage")
             }));
             menu.append(new MenuItem2({ type: "separator" }));
           }
@@ -14404,6 +14414,45 @@ ${backup ? "If you leave, a local copy is kept and Style Study will offer to res
         } catch {
         }
         return { ok: true, path: path5.relative(ROOT, dest).replace(/\\/g, "/"), title };
+      });
+      ipcMain2.handle("scene-from-passage", (_, { rel, title, body, comments = [] } = {}) => {
+        let dest = "";
+        try {
+          const src = inRoot(rel || "");
+          if (!String(rel || "").endsWith(".md") || !safeChildStat(src)?.isFile() || !novelDirForScene(src)) {
+            return { ok: false, error: "Scene not found." };
+          }
+          if (!String(body || "").trim()) return { ok: false, error: "There is nothing to move." };
+          const dir = path5.dirname(src);
+          const { meta: meta2 } = parseFM(fs.readFileSync(src, "utf8"));
+          const name2 = String(title || "").replace(/[\r\n]+/g, " ").trim() || nextSceneTitle(dir);
+          writeSnapshot(src, { name: "Before moving a passage" });
+          const now = /* @__PURE__ */ new Date();
+          const base = slug(name2, localDateKey(now));
+          let filename = `${base}.md`;
+          for (let n = 1; fs.existsSync(path5.join(dir, filename)); n++) filename = `${base}-${n}.md`;
+          const sid = sceneId();
+          let raw = buildFM(name2, now.toISOString().slice(0, 16).replace("T", " "), [], "", "", meta2.font || "lora", sid);
+          for (const key of ["scene_status", "scene_pov", "scene_setting"]) {
+            if (meta2[key]) raw = setFrontmatterField(raw, key, meta2[key]);
+          }
+          dest = path5.join(dir, filename);
+          atomicWriteFileSync(dest, frontmatterPrefix(raw) + body, "utf8");
+          if (Array.isArray(comments) && comments.length) {
+            atomicWriteFileSync(path5.join(dir, `${path5.basename(filename, ".md")}.comments.json`), JSON.stringify({ v: 2, comments }), "utf8");
+          }
+          const present = fs.readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("."));
+          const order = insertBefore(readMeta(dir).file_order || [], present, filename, "").filter((f) => f !== filename);
+          order.splice(order.indexOf(path5.basename(src)) + 1, 0, filename);
+          writeMeta(dir, { file_order: order });
+          const newRel = path5.relative(ROOT, dest).replace(/\\/g, "/");
+          noteSceneDraft(dest, newRel, "", body);
+          noteSceneEditDay(dest, newRel, "", body);
+          syncRevisionsOnSave(dest, "", body, sid, name2);
+          return { ok: true, path: newRel, title: name2 };
+        } catch (error) {
+          return { ok: false, error: error.message };
+        }
       });
       ipcMain2.handle("new-folder", (_, { parent, name: name2, folder_type, auto_name, before }) => {
         let ft = folder_type || "novel";
@@ -24950,7 +24999,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:00:13.687Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:09:37.146Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

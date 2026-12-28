@@ -137,9 +137,9 @@ window.Dnd = (() => {
   }
 
   // A short-lived "Undo" after a move that changed files on disk. Shares the revision-note
-  // toast's element and styling.
+  // toast's element and styling. `open` adds an Open button for something that was just made.
   let _toastTimer = null
-  function undoToast(message, undo, ms = 8000) {
+  function undoToast(message, undo, ms = 8000, open = null) {
     let node = document.getElementById('rv-toast')
     if (!node) {
       node = document.createElement('div')
@@ -148,11 +148,12 @@ window.Dnd = (() => {
       document.body.appendChild(node)
     }
     node.innerHTML = `<span>${escapeHtml(message)}</span>`
-    if (undo) {
+    for (const [label, action] of [['Open', open], ['Undo', undo]]) {
+      if (!action) continue
       const button = document.createElement('button')
       button.type = 'button'
-      button.textContent = 'Undo'
-      button.onclick = () => { node.classList.remove('show'); undo() }
+      button.textContent = label
+      button.onclick = () => { node.classList.remove('show'); action() }
       node.appendChild(button)
     }
     node.classList.add('show')

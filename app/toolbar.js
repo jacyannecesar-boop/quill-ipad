@@ -92,6 +92,7 @@ window.Toolbar = (() => {
     const btn = document.getElementById('more-btn')
     const menu = document.getElementById('more-menu')
     if (!btn || !menu) return
+    if (typeof PassageMove !== 'undefined') PassageMove.labelMenu()
     menu.hidden = false
     const r = btn.getBoundingClientRect()
     const width = menu.offsetWidth

@@ -13,6 +13,11 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Turn a passage into its own scene', items: [
+      'Select a passage and choose Move to new scene from the right-click menu or the ⋯ menu. It leaves the scene you’re in and becomes a new one right after it, with its formatting, comments and revision notes.',
+      'With nothing selected, Split scene here moves everything after the cursor.',
+      'You stay where you are, so you can move several passages in a row. Open and Undo appear at the foot of the page, and a snapshot of the scene is kept.',
+    ] },
     { date: '2026-12-28', title: 'Moving text isn’t writing', items: [
       'Fixed: moving a passage from one scene to another, or to another place in the same scene, counted it as words written in the dashboard, your daily goal and View history. Only new words and real cuts count now.',
     ] },

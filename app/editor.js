@@ -1546,11 +1546,13 @@ const Editor = (() => {
   function handleEditorCommand(command) {
     if (command === 'thesaurus') { ThesaurusPopover.open(); return }
     if (command === 'next-look') { Settings.nextLook(); return }
+    if (command === 'move-passage') { PassageMove.start(); return }
     if (command === 'revision-note') { RevisionNotes.insertHere(); return }
     if (command === 'undo' || command === 'redo') EditHistory.step(command)
   }
 
   function currentPath() { return _path }
+  function inNovelScene() { return Boolean(_path && _isNovelScene && !_loadingDocument && _loadedMd !== null) }
 
   // Main edited the open scene's file (an overview close or reopen); show what is on disk.
   async function reloadFromDisk() {
@@ -1580,7 +1582,7 @@ const Editor = (() => {
     _flushTime()
   }
 
-  return { init, syncOpeningLetter, openFile, restorePlace, save, scheduleSave, currentPath, followRename, reloadFromDisk, flushPending, cancelPendingOpen, freeze, unfreeze, syncSynopsisFromBoard, syncStatusFromOutliner,
+  return { init, syncOpeningLetter, openFile, restorePlace, save, scheduleSave, currentPath, inNovelScene, followRename, reloadFromDisk, flushPending, cancelPendingOpen, freeze, unfreeze, syncSynopsisFromBoard, syncStatusFromOutliner,
            toggleInspector, toggleNotes: toggleInspector,
            toggleTypewriter, toggleIndentMode, applyFontSize, exportDoc, toggleFind, closeFind, getTimeSpent, sceneSeconds, followTime, reloadSceneSeconds:_loadSceneSeconds, stopTimeTracking,
            handleEditorCommand }
@@ -2099,6 +2101,19 @@ const Comments = (() => {
     if (e.detail?.path && e.detail.path === _path) reload()
   })
 
+  // Comments that left with a passage (passage-move.js), and their way back if that is undone.
+  function all() { fresh(); return _comments.map(c => ({ ...c })) }
+  function drop(ids) {
+    _comments = _comments.filter(c => !ids.includes(c.id))
+    CommentPopover.close()
+    scheduleSave(); render()
+  }
+  function putBack(list) {
+    _comments.push(...list.filter(c => !_comments.some(have => have.id === c.id)))
+    _stale = true
+    scheduleSave(); render()
+  }
+
   // add a freeform note comment (from AI ask popover)
   function addNote(text, noteContent) {
     if (addFromSelection('note', noteContent, true)) return
@@ -2113,7 +2128,7 @@ const Comments = (() => {
   function followRename(from, to) { _path = rebasePath(_path, from, to) }
 
   return { load, reload, addFromSelection, addNote, onDocumentUpdate, show, flush, render,
-    get, remove, setType, applyNote, typeConfig, scheduleSave, followRename }
+    get, all, drop, putBack, remove, setType, applyNote, typeConfig, scheduleSave, followRename }
 })()
 
 // ── Stubs ────────────────────────────────────────────────────

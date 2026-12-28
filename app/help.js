@@ -18,6 +18,7 @@ window.QuillHelp = (() => {
       ['Scenes and chapters', 'Scenes are the files you write in. Chapters and acts are folders that hold them, in the sidebar under Manuscript.'],
       ['Edit whole chapter', 'Opens every scene in a chapter as one long page. Find it on the chapter page.'],
       ['Scene break', 'The * * * button marks a break inside a scene.'],
+      ['Move to new scene', 'For restructuring. Select a passage and choose this from the right-click menu or the ⋯ menu: it leaves this scene and becomes a new one right after it, with its comments and revision notes. With nothing selected, Split scene here moves everything after the cursor.'],
       ['Stubs', 'Type [anything in brackets] (or ⌘[) to leave a placeholder. Stubs are listed in the Inspector and left out of word counts.'],
       ['Craft', 'Guides for action, emotional register, romance, suspense, dialogue and quiet scenes: questions, reminders, and examples from classic novels. The open book in the strip at the left, or the Craft tab in the Reference panel (⌘R) to keep one beside your scene.'],
       ['Focus mode', 'Hides everything except the page. Press Esc to come back.'],

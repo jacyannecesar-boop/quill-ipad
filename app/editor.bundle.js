@@ -5088,22 +5088,22 @@
     tr.step(new ReplaceAroundStep(start, end, gapStart, gapEnd, new Slice(before.append(after), openStart, openEnd), before.size - openStart, true));
   }
   function findWrapping(range, nodeType, attrs = null, innerRange = range) {
-    let around = findWrappingOutside(range, nodeType);
-    let inner = around && findWrappingInside(innerRange, nodeType);
+    let around2 = findWrappingOutside(range, nodeType);
+    let inner = around2 && findWrappingInside(innerRange, nodeType);
     if (!inner)
       return null;
-    return around.map(withAttrs).concat({ type: nodeType, attrs }).concat(inner.map(withAttrs));
+    return around2.map(withAttrs).concat({ type: nodeType, attrs }).concat(inner.map(withAttrs));
   }
   function withAttrs(type) {
     return { type, attrs: null };
   }
   function findWrappingOutside(range, type) {
     let { parent, startIndex, endIndex } = range;
-    let around = parent.contentMatchAt(startIndex).findWrapping(type);
-    if (!around)
+    let around2 = parent.contentMatchAt(startIndex).findWrapping(type);
+    if (!around2)
       return null;
-    let outer = around.length ? around[0] : type;
-    return parent.canReplaceWith(startIndex, endIndex, outer) ? around : null;
+    let outer = around2.length ? around2[0] : type;
+    return parent.canReplaceWith(startIndex, endIndex, outer) ? around2 : null;
   }
   function findWrappingInside(range, type) {
     let { parent, startIndex, endIndex } = range;
@@ -13762,8 +13762,8 @@
         const $fromNode = $from.node();
         const fromSelectionAtStart = $from.parentOffset === 0;
         const isTextSelection2 = $fromNode.isText || $fromNode.isTextblock;
-        const hasContent = $fromNode.content.size > 0;
-        if (fromSelectionAtStart && isTextSelection2 && hasContent && isOnlyBlockContent) from2 = Math.max(0, from2 - 1);
+        const hasContent2 = $fromNode.content.size > 0;
+        if (fromSelectionAtStart && isTextSelection2 && hasContent2 && isOnlyBlockContent) from2 = Math.max(0, from2 - 1);
         tr.replaceWith(from2, to, nodes);
       }
       if (options.updateSelection) selectionToInsertionEnd2(tr, tr.steps.length - 1, -1);
@@ -27274,6 +27274,99 @@ ${fromBody}`;
     return true;
   }
 
+  // renderer/src/editor/passage-move.mjs
+  var isBlank2 = (node) => node.isTextblock && !node.textContent.trim() && node.childCount === 0;
+  var isSeam = (node) => isBlank2(node) || node.type.name === "sceneBreak";
+  var hasContent = (doc3) => {
+    let found2 = false;
+    doc3.descendants((node) => {
+      if (found2) return false;
+      if (node.type.name === "revisionNote" || node.isText && node.text.trim()) found2 = true;
+      return !found2;
+    });
+    return found2;
+  };
+  var wordChar2 = (char) => /[\p{L}\p{N}'’]/u.test(char || "");
+  function around(doc3, pos) {
+    const $pos = doc3.resolve(pos);
+    if (!$pos.parent.isTextblock) return ["", ""];
+    const at = $pos.parentOffset;
+    const text = (from2, to) => from2 < 0 || to > $pos.parent.content.size ? "" : $pos.parent.textBetween(from2, to, "", "\uFFFC");
+    return [text(at - 1, at), text(at, at + 1)];
+  }
+  function trimEnds(doc3) {
+    const blocks3 = [];
+    doc3.forEach((node) => blocks3.push(node));
+    while (blocks3.length > 1 && isSeam(blocks3[0])) blocks3.shift();
+    while (blocks3.length > 1 && isSeam(blocks3[blocks3.length - 1])) blocks3.pop();
+    return doc3.type.create(doc3.attrs, blocks3);
+  }
+  function commentIds(doc3) {
+    const ids = /* @__PURE__ */ new Set();
+    doc3.descendants((node) => node.marks.forEach((mark) => {
+      if (mark.type.name === "comment" && mark.attrs.cid) ids.add(mark.attrs.cid);
+    }));
+    return ids;
+  }
+  function planMove(state) {
+    const { doc: doc3, selection } = state;
+    const split2 = selection.empty;
+    let from2 = selection.from;
+    let to = split2 ? doc3.content.size : selection.to;
+    if (selection instanceof AllSelection) return { ok: false, reason: "everything" };
+    if (split2) {
+      let [before, after] = around(doc3, from2);
+      while (wordChar2(before) && wordChar2(after)) {
+        from2--;
+        [before, after] = around(doc3, from2);
+      }
+    }
+    const moved = trimEnds(doc3.cut(from2, to));
+    if (!hasContent(moved)) return { ok: false, reason: "nothing" };
+    const $from = doc3.resolve(from2), $to = doc3.resolve(to);
+    const sameBlock = $from.sameParent($to) && $from.parent.isTextblock;
+    const tr = state.tr;
+    tr.deleteRange(from2, to);
+    let seam = tr.mapping.map(from2, -1);
+    const [left, right] = around(tr.doc, seam);
+    if (sameBlock) {
+      if (/\s/.test(right) && (!left || /\s/.test(left))) tr.delete(seam, seam + 1);
+      else if (/\s/.test(left) && !right) tr.delete(seam - 1, seam);
+    } else if (left && right) {
+      tr.split(seam);
+      seam += 1;
+      if (/\s/.test(around(tr.doc, seam + 1)[1])) tr.delete(seam + 1, seam + 2);
+    }
+    const seamBlocks = () => {
+      const $seam = tr.doc.resolve(Math.min(tr.mapping.map(from2, -1), tr.doc.content.size));
+      const index = Math.min($seam.index(0), tr.doc.childCount - 1);
+      let start = 0;
+      for (let i3 = 0; i3 < index; i3++) start += tr.doc.child(i3).nodeSize;
+      return { index, start };
+    };
+    for (let guard = 0; guard < 20 && tr.doc.childCount > 1; guard++) {
+      const { index, start } = seamBlocks();
+      let drop = null;
+      let pos = start - (index > 0 ? tr.doc.child(index - 1).nodeSize : 0);
+      for (let i3 = Math.max(0, index - 1); i3 <= Math.min(index + 1, tr.doc.childCount - 1); i3++) {
+        const node = tr.doc.child(i3);
+        const next = i3 + 1 < tr.doc.childCount ? tr.doc.child(i3 + 1) : null;
+        const atEdge = isSeam(node) && (i3 === 0 || !next);
+        const doubled = node.type.name === "sceneBreak" && next?.type.name === "sceneBreak";
+        if (atEdge || doubled || isBlank2(node)) {
+          drop = { from: pos, to: pos + node.nodeSize };
+          break;
+        }
+        pos += node.nodeSize;
+      }
+      if (!drop) break;
+      tr.delete(drop.from, drop.to);
+    }
+    if (!hasContent(tr.doc)) return { ok: false, reason: "everything" };
+    const staying = commentIds(tr.doc);
+    return { ok: true, split: split2, moved, tr, commentIds: [...commentIds(moved)].filter((id) => !staying.has(id)) };
+  }
+
   // renderer/src/editor/history.js
   function historyState(editor4) {
     if (!editor4 || editor4.isDestroyed) return { undo: false, redo: false };
@@ -27449,6 +27542,36 @@ ${fromBody}`;
   }
   function goToComment(cid) {
     return selectComment(_editor, cid);
+  }
+  function planPassageMove(comments = []) {
+    if (!_editor || _editor.isDestroyed) return { ok: false, reason: "nothing" };
+    const editor4 = _editor;
+    const before = editor4.state.doc;
+    const plan = planMove(editor4.state);
+    if (!plan.ok) return plan;
+    const leaving = comments.filter((comment) => plan.commentIds.includes(comment.id));
+    let after = null;
+    return {
+      ok: true,
+      split: plan.split,
+      markdown: serializeMarkdown(plan.moved.toJSON()),
+      text: plan.moved.textBetween(0, plan.moved.content.size, "\n", " "),
+      commentIds: plan.commentIds,
+      comments: syncCommentAnchors({ state: { doc: plan.moved } }, leaving),
+      apply() {
+        if (editor4 !== _editor || !editor4.state.doc.eq(before)) return false;
+        editor4.view.dispatch(plan.tr);
+        after = editor4.state.doc;
+        return true;
+      },
+      restore() {
+        if (!_editor || _editor.isDestroyed || !after) return false;
+        if (getMarkdown() !== serializeMarkdown(after.toJSON())) return false;
+        const { state, view } = _editor;
+        view.dispatch(state.tr.replaceWith(0, state.doc.content.size, state.schema.nodeFromJSON(before.toJSON()).content));
+        return true;
+      }
+    };
   }
   function goToPassage2(text) {
     return goToPassage(_editor, text);
@@ -27756,6 +27879,7 @@ ${fromBody}`;
     getCommentAnchors,
     goToComment,
     goToPassage: goToPassage2,
+    planPassageMove,
     refreshWritingBehavior: refreshWritingBehavior2,
     runGrammarCheck: runGrammarCheck2,
     warmGrammar: warmGrammar2,
