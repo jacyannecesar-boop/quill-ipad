@@ -13,6 +13,10 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Word counts after a restore', items: [
+      'Fixed: restoring one novel from a ZIP counted the words it brought back as written that day.',
+      'Dashboard → View history → Fix a day’s count lets you correct any of the last 30 days. Your streak and daily goal follow.',
+    ] },
     { date: '2026-12-27', title: 'Saving on the iPad is safer', items: [
       'Fixed: after a while in the background, the iPad could cut Quill off from its storage. Backups failed with a “database connection is closing” message, and new writing wasn’t being saved. Quill now reconnects by itself.',
       'If saving ever does stop working, Quill tells you and offers a backup. Back Up Now works even then, and Quill won’t reload for an update while anything is unsaved.',

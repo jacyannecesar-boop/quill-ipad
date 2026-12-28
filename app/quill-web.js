@@ -3533,6 +3533,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         syncCaseCharacter: (args) => ipcRenderer2.invoke("sync-case-character", args),
         exportPrint: (args) => ipcRenderer2.invoke("export-print", args),
         getStats: () => ipcRenderer2.invoke("get-stats"),
+        setDayWords: (args) => ipcRenderer2.invoke("set-day-words", args),
         getFunFacts: () => ipcRenderer2.invoke("get-fun-facts"),
         getYearReview: (year) => ipcRenderer2.invoke("get-year-review", year),
         saveStats: (args) => ipcRenderer2.invoke("save-stats", args),
@@ -12739,6 +12740,19 @@ ${str(e.text).trim()}
           out[key] = days;
           broughtIn[key] = brought;
         }
+        const fixes = { ...isPlain(mine.dayFixes) ? mine.dayFixes : {} };
+        for (const [day, fix] of Object.entries(isPlain(theirs.dayFixes) ? theirs.dayFixes : {})) {
+          if (!fixes[day] || String(fix?.at) > String(fixes[day].at)) fixes[day] = fix;
+        }
+        delete out.dayFixes;
+        if (Object.keys(fixes).length) out.dayFixes = fixes;
+        for (const [day, fix] of Object.entries(fixes)) {
+          if (day === today || !Number.isFinite(fix?.words)) continue;
+          for (const key of ["wordsAddedByDay", "wordsByDay"]) {
+            out[key][day] = fix.words;
+            if (broughtIn[key][day] > fix.words) broughtIn[key][day] = fix.words;
+          }
+        }
         for (const key of STATS_DAY_LISTS) {
           const have = new Set(mine[key] || []);
           const fresh2 = (theirs[key] || []).filter((day) => day !== today && !have.has(day));
@@ -12849,6 +12863,51 @@ ${body}
         return out;
       }
       module.exports = { MANIFEST, STATS, IGNORED, isData, isScene, sha256: sha2563, copyName, detectMoves, sceneIds, chooseBase, planMerge, planItems, nextBase, nextIds, combineJson, combineIdeas, combineStats, combineAchievements, combineProjectTime, retitleScene, orderWithCopies };
+    }
+  });
+
+  // day-words.js
+  var require_day_words = __commonJS({
+    "day-words.js"(exports, module) {
+      var count = (value) => Math.max(0, Number(value) || 0);
+      function setDayWords(stats, { date, words: words2, today, at = (/* @__PURE__ */ new Date()).toISOString() }) {
+        if (!/^\d{4}-\d\d-\d\d$/.test(String(date)) || Number.isNaN(Date.parse(date)) || date > today) throw new Error("Choose a day up to today.");
+        if (!Number.isInteger(words2) || words2 < 0 || words2 > 2e5) throw new Error("Enter a whole number of words.");
+        for (const key of ["wordsAddedByDay", "wordsByDay", "sceneDayBaselines"]) stats[key] = stats[key] || {};
+        const before = count(stats.wordsAddedByDay[date] ?? stats.wordsByDay[date]);
+        stats.wordsAddedByDay[date] = stats.wordsByDay[date] = words2;
+        if (date === today) {
+          if (Number.isFinite(stats.lastSceneCensusTotal)) stats.sceneDayBaselines[today] = stats.lastSceneCensusTotal - words2;
+        } else {
+          stats.dayFixes = { ...stats.dayFixes, [date]: { words: words2, at } };
+        }
+        const novels = Object.values(stats.projectProgress || {}).filter((novel) => novel && typeof novel === "object").sort((a, b) => count(b.wordsByDay?.[date]) - count(a.wordsByDay?.[date]) || (Number(b.lastEdited?.mtimeMs) || 0) - (Number(a.lastEdited?.mtimeMs) || 0));
+        let change = words2 - before;
+        for (const novel of novels) {
+          if (!change) break;
+          const had = count(novel.wordsByDay?.[date]);
+          const now = Math.max(0, had + change);
+          change -= now - had;
+          if (now === had) continue;
+          novel.wordsByDay = { ...novel.wordsByDay, [date]: now };
+          if (date === today && Number.isFinite(novel.lastTotal)) novel.dayBaselines = { ...novel.dayBaselines, [today]: novel.lastTotal - now };
+        }
+        const cut = count(stats.wordsCutByDay?.[date]);
+        const mark = (key, on) => {
+          const days = new Set(stats[key] || []);
+          if (on) days.add(date);
+          else days.delete(date);
+          stats[key] = [...days].sort().slice(-3650);
+        };
+        mark("writeDays", words2 + cut > 0);
+        if (count(stats.dailyGoal)) mark("goalMetDays", words2 + cut >= count(stats.dailyGoal));
+        for (const key of ["wordsAddedByDay", "wordsByDay"]) {
+          const brought = stats.broughtIn?.[key];
+          if (brought && brought[date] > words2) brought[date] = words2;
+        }
+        return stats;
+      }
+      module.exports = { setDayWords };
     }
   });
 
@@ -13051,6 +13110,7 @@ ${line}`;
       var AIContext = require_aicontext();
       var ChatGPT = require_chatgpt_web();
       var BackupMerge = require_backup_merge();
+      var DayWords = require_day_words();
       var SceneMerge = require_scene_merge();
       var ROOT = __quillProcess.env.QUILL_LIBRARY_ROOT || path5.join(os.homedir(), "Documents", "Quill");
       if (!fs.existsSync(ROOT)) fs.mkdirSync(ROOT, { recursive: true });
@@ -17119,6 +17179,16 @@ ${tags}`);
         atomicWriteFileSync(STATS_FILE, JSON.stringify(stats), "utf8");
         return { ok: true, achievements };
       });
+      ipcMain2.handle("set-day-words", (_, { date, words: words2 } = {}) => {
+        try {
+          const stats = readStats();
+          DayWords.setDayWords(stats, { date, words: words2, today: localDateKey() });
+          atomicWriteFileSync(STATS_FILE, JSON.stringify(stats), "utf8");
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: error.message };
+        }
+      });
       ipcMain2.handle("get-achievements", () => {
         let stats;
         try {
@@ -20434,9 +20504,11 @@ ${sc.text}`);
             if (!safeChildStat(source)?.isDirectory()) throw new Error("The selected project is missing from the backup.");
             const manifest = scope === "library" ? takeSyncManifest(extractedRoot) : null;
             const safetyArchive = await createPreRestoreSafetyArchive();
+            const censusBefore = manuscriptProjectCensus();
             if (scope === "library") swapRestoredDirectory(source, ROOT, "library");
             else swapRestoredDirectory(source, path5.join(ROOT, segment(project.name)), "project");
             if (scope === "library") recordLibraryRestore(manifest);
+            else rebaselineAfterMerge(censusBefore, manuscriptProjectCensus());
             inspectedRestoreArchives.delete(token);
             return { ok: true, scope, project: project?.name || "", safetyArchive };
           } catch (error2) {
@@ -20566,6 +20638,10 @@ ${sc.text}`);
             const change = totalOf(after, project.id) - totalOf(before, project.id);
             if (Number.isFinite(project.lastTotal)) project.lastTotal += change;
             if (Number.isFinite(project.dayBaselines?.[today])) project.dayBaselines[today] += change;
+            if (project.present === false && change > 0) {
+              project.lastTotal = totalOf(after, project.id);
+              project.present = true;
+            }
           }
           atomicWriteFileSync(STATS_FILE, JSON.stringify(stats), "utf8");
         } catch {
@@ -24367,7 +24443,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T05:37:03.235Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T05:45:24.839Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

@@ -4644,7 +4644,17 @@ ${fileContext}`
           <span>${firstLabel}</span>
           <span>${lastLabel}</span>
         </div>
-
+        <details class="history-fix" id="history-fix">
+          <summary class="dash-text-btn">Fix a day’s count</summary>
+          <form class="history-fix-row">
+            <select id="history-fix-day" aria-label="Day">${entries.slice().reverse().map(([date], index) =>
+              `<option value="${date}"${index === 1 ? ' selected' : ''}>${new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}${index === 0 ? ' (today)' : ''}</option>`).join('')}</select>
+            <input id="history-fix-words" class="l-field" type="number" inputmode="numeric" min="0" max="200000" step="1" required aria-label="Words written that day">
+            <span>words</span>
+            <button class="btn sm" type="submit">Save</button>
+          </form>
+          <p id="history-fix-status" class="history-fix-status" role="status">Your scenes don’t change, only the count.</p>
+        </details>
 
         <div class="history-rep-row">
           <div class="history-rep-pill">
@@ -4677,6 +4687,29 @@ ${fileContext}`
     overlay.onclick = e => { if (e.target === overlay) overlay.remove() }
     wireMonthHistory(overlay, stats.monthly, fmt)
     renderFunFacts(overlay)
+    wireDayFix(overlay, monthWords)
+  }
+
+  // Corrects a day whose words landed on another one, then shows the history again.
+  function wireDayFix(overlay, monthWords) {
+    const day = overlay.querySelector('#history-fix-day'), words = overlay.querySelector('#history-fix-words')
+    const show = () => { words.value = monthWords[day.value] || 0 }
+    day.onchange = show
+    show()
+    overlay.querySelector('.history-fix-row').onsubmit = async event => {
+      event.preventDefault()
+      const date = day.value, label = day.selectedOptions[0].textContent, value = Number(words.value)
+      const result = await window.quill.setDayWords({ date, words:value }).catch(error => ({ ok:false, error:error.message }))
+      if (!result?.ok) { overlay.querySelector('#history-fix-status').textContent = result?.error || 'That count could not be saved.'; return }
+      await openHistoryModal()
+      const fix = document.getElementById('history-fix')
+      fix.open = true
+      fix.querySelector('#history-fix-day').value = date
+      fix.querySelector('#history-fix-words').value = value
+      fix.querySelector('#history-fix-status').textContent = `${label} now shows ${value.toLocaleString()} words.`
+      fix.scrollIntoView({ block:'center' })
+      loadDashboard()
+    }
   }
 
   // Five facts at a time, all-time or for the last 30 days; ↺ More deals five others, favoring
