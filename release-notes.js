@@ -13,6 +13,12 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Craft guides for the scene you’re writing', items: [
+      'Craft has six guides: action and fights, emotional register, romance and intimacy, suspense and dread, dialogue and arguments, and quiet and grief scenes. Open it from the open book in the strip at the left.',
+      'Each has questions to ask before you write, reminders, what to try when it isn’t working, and short passages from classic novels with notes on how they work.',
+      'To keep a guide beside your scene, open the Reference panel (⌘R) and choose Craft.',
+      'Add passages from books you love to any guide, on the guide itself or from Style Lab’s Saved passages.',
+    ] },
     { date: '2026-12-28', title: 'Word counts after a restore', items: [
       'Fixed: restoring one novel from a ZIP counted the words it brought back as written that day.',
       'Dashboard → View history → Fix a day’s count lets you correct any of the last 30 days. Your streak and daily goal follow.',

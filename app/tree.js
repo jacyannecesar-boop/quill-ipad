@@ -292,6 +292,7 @@ const Tree = (() => {
       search: () => App.openGlobalSearch(),
       ideas: () => { App.showView('ideas'); Ideas.showList() },
       stylelab: () => App.openFolder('Style Lab', 'stylelab'),
+      craft: () => App.openCraft(),
       author: () => App.openAuthorHQ(),
     }
     const rail = document.querySelectorAll('[data-rail]')
@@ -720,6 +721,8 @@ const Tree = (() => {
         StyleLab.openSavedPassages()
       }
     }, currentView === 'saved-passages'))
+
+    groupWrap.appendChild(makeChild('Craft', () => App.openCraft(), currentView === 'craft'))
 
     wrap.appendChild(header)
     wrap.appendChild(groupWrap)

@@ -2215,6 +2215,7 @@ const App = (() => {
     tabBar.querySelectorAll('.split-tab').forEach(t => t.remove())
     const tabs = [
       { id: 'characters', label: 'Characters' },
+      { id: 'craft', label: 'Craft' },
       ...wbSections.map(s => ({ id: 'wb-' + s.name, label: s.title || s.name, section: s }))
     ]
     const fragment = document.createDocumentFragment()
@@ -2228,6 +2229,7 @@ const App = (() => {
         tabBar.querySelectorAll('.split-tab').forEach(t => t.classList.toggle('active', t.dataset.stab === tab.id))
         body.querySelectorAll('.split-pane').forEach(p => p.classList.toggle('active', p.dataset.spane === tab.id))
         if (tab.id === 'characters') loadSplitChars(novelPath)
+        else if (tab.id === 'craft') loadSplitCraft()
         else if (tab.section) loadSplitWbSection(tab.section)
       }
       fragment.appendChild(btn)
@@ -2251,8 +2253,11 @@ const App = (() => {
     const activeTab = tabs.find(t => t.id === _splitActive) || tabs[0]
     if (!activeTab) return
     if (activeTab.id === 'characters') loadSplitChars(novelPath)
+    else if (activeTab.id === 'craft') loadSplitCraft()
     else if (activeTab.section) loadSplitWbSection(activeTab.section)
   }
+
+  const loadSplitCraft = () => Craft.mount(document.getElementById('split-pane-craft'), { compact: true })
 
   async function loadSplitChars(novelPath) {
     const el = document.getElementById('split-pane-characters')
@@ -4179,6 +4184,22 @@ ${fileContext}`
     try { await AuthorHQ.open() } catch (e) { console.error('Author HQ failed to open', e) }
   }
 
+  // The scene guides (craft.js).
+  async function openCraft() {
+    await flushPendingWork()
+    Editor.stopTimeTracking?.()
+    _currentFile = null
+    _currentFolder = ''
+    _currentFolderType = 'general'
+    Tree.setActive?.(null)
+    await Tree.exitProjectFocus?.()
+    showView('craft')
+    updateToolbarContext('empty')
+    Toolbar.setKind('')
+    setToolbarLocation('Craft')
+    await Craft.open()
+  }
+
   async function loadDashboard() {
     await flushPendingWork()
     Editor.stopTimeTracking?.()
@@ -4779,7 +4800,7 @@ ${fileContext}`
            toggleSidebar, toggleRail, toggleFocus, toggleBoard, openBoard, toggleBrainstorm, loadDashboard,
            openNovelWorkspace, setManuscriptFont, updateBackBtn, updateConceptArtBtn, openTrashModal,
            openGlobalSearch, openSavedSearch, openCollection, flushPendingWork, requestName, openBackupChoice,
-           toggleOutline, openAuthorHQ }
+           toggleOutline, openAuthorHQ, openCraft }
 })()
 
 document.addEventListener('DOMContentLoaded', () => App.init())

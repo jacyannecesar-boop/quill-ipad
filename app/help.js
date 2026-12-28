@@ -19,6 +19,7 @@ window.QuillHelp = (() => {
       ['Edit whole chapter', 'Opens every scene in a chapter as one long page. Find it on the chapter page.'],
       ['Scene break', 'The * * * button marks a break inside a scene.'],
       ['Stubs', 'Type [anything in brackets] (or ⌘[) to leave a placeholder. Stubs are listed in the Inspector and left out of word counts.'],
+      ['Craft', 'Guides for action, emotional register, romance, suspense, dialogue and quiet scenes: questions, reminders, and examples from classic novels. The open book in the strip at the left, or the Craft tab in the Reference panel (⌘R) to keep one beside your scene.'],
       ['Focus mode', 'Hides everything except the page. Press Esc to come back.'],
     ]],
     ['Notes and revision', [
@@ -42,7 +43,7 @@ window.QuillHelp = (() => {
       ['Find events with AI', 'On the Timeline: choose chapters, and AI suggests an event for each scene with none yet (when, time, how long, where, who). Real dates go on the calendar, “the next morning” into the trays.'],
       ['Bridge', 'For when you’re stuck in the middle (Structure tab → Stuck?). Read back your last scenes, pick the next scene you can see, list what has to be true by then, and chain scene cards to get there. Cards go to Unsorted as scene ideas. Suggest scenes with AI offers options to keep or rewrite.'],
       ['Timeline', 'Events on a story calendar (month, week, day), with Before, After and Undated trays.'],
-      ['Reference panel', 'Characters and World Bible entries beside your page (⌘R).'],
+      ['Reference panel', 'Characters, World Bible entries and Craft guides beside your page (⌘R).'],
       ['Collections', '⌘-click scenes in the sidebar, or save a search, to group scenes. Collections appear under the manuscript once you have one.'],
     ]],
     ['Keeping work safe', [
@@ -169,6 +170,7 @@ window.QuillHelp = (() => {
     characters: async ({ novel }) => App.openNovelWorkspace(novel, 'characters'),
     timeline: async ({ novel }) => App.openNovelWorkspace(novel, 'timeline'),
     guide: async () => guide(),
+    craft: async () => App.openCraft(),
   }
 
   // Why a step can't run here, or '' when it can.
@@ -179,6 +181,14 @@ window.QuillHelp = (() => {
     if (needs === 'scene' && !ctx.scene) return 'Open a scene first'
     if (needs === 'chapter' && !ctx.chapter) return 'Add a chapter first'
     return ''
+  }
+
+  // Runs one action from elsewhere in the app. Returns why it couldn't, or ''.
+  async function run(action) {
+    const ctx = await stuckContext()
+    const why = blocked(action, ctx)
+    if (!why) await ACTION_HANDLERS[action](ctx)
+    return why
   }
 
   function stepButton(step, ctx, primary) {
@@ -289,5 +299,5 @@ window.QuillHelp = (() => {
     else shortcuts()
   }
 
-  return { open, refreshNewsDot }
+  return { open, run, refreshNewsDot }
 })()

@@ -1551,6 +1551,8 @@ Critical rules:
           </div>
           <div class="sl-passage-text">${esc(p.text)}</div>
           <div class="sl-passage-actions">
+            ${(p.guides || []).map(g => `<button type="button" class="chip" data-craft-off="${esc(g)}" title="Take out of this craft guide">${esc(QuillCraft.guide(g)?.title || g)} ×</button>`).join('')}
+            <select class="field auto" data-craft-on aria-label="Add to a craft guide"><option value="">Add to a craft guide…</option>${QuillCraft.GUIDES.filter(g => !(p.guides || []).includes(g.id)).map(g => `<option value="${esc(g.id)}">${esc(g.title)}</option>`).join('')}</select>
             <button class="btn sm sl-passage-study" data-study-id="${esc(p.id)}">Study this passage →</button>
           </div>
         </div>
@@ -1559,7 +1561,7 @@ Critical rules:
       wrap.querySelectorAll('.sl-passage-card').forEach(card => {
         card.onclick = (e) => {
           if (e.target.closest('.sl-passage-del')) return
-          if (e.target.closest('.sl-passage-study')) return
+          if (e.target.closest('.sl-passage-actions')) return
           const id = card.dataset.id
           const p  = passages.find(x => x.id === id)
           if (!p) return
@@ -1574,6 +1576,14 @@ Critical rules:
           if (p) startStudyWithPassage(p)
         }
       })
+      const tag = async (card, guide, on) => {
+        const result = await window.quill.tagStyleLabPassage({ id: card.dataset.id, guide, on }).catch(error => ({ error: error.message }))
+        if (!result.ok) { card.querySelector('.card-meta').textContent = `Not saved. ${result.error}`; return }
+        passages.find(x => x.id === card.dataset.id).guides = result.guides
+        renderList()
+      }
+      wrap.querySelectorAll('[data-craft-on]').forEach(select => { select.onchange = () => select.value && tag(select.closest('.sl-passage-card'), select.value, true) })
+      wrap.querySelectorAll('[data-craft-off]').forEach(btn => { btn.onclick = () => tag(btn.closest('.sl-passage-card'), btn.dataset.craftOff, false) })
       wrap.querySelectorAll('.sl-passage-del').forEach(btn => {
         btn.onclick = async (e) => {
           e.stopPropagation()
@@ -1601,5 +1611,5 @@ Critical rules:
   // What If (stylelab-whatif.js) runs on the same settings, feedback format and context drawer.
   const kit = { DRILLS, BRUTALITY_LEVELS, BRUTALITY_LABELS, buildSystemPrompt, parseFeedback, feedbackCoreHTML, bumpStats, attachDrillContext, saveSettings }
 
-  return { open, openDrill, renderLanding, openSettings, renderSettingsPane, openSavedPassages, getStats, getSettings, resolvedModel, recordStudyRep, libraryPassages: PASSAGES, kit }
+  return { open, openDrill, renderLanding, openSettings, renderSettingsPane, openSavedPassages, startStudyWithPassage, getStats, getSettings, resolvedModel, recordStudyRep, libraryPassages: PASSAGES, kit }
 })()

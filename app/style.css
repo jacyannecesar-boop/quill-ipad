@@ -4553,7 +4553,7 @@ body.project-workspace #toolbar[data-view="landing"] #read-btn{display:none!impo
 .sl-passage-source { color:var(--muted); font-weight:400; }
 .sl-passage-del:hover { color:var(--danger); }
 .sl-passage-text { font-family:var(--prose); font-style:italic; font-size:var(--fs-lg); line-height:1.7; color:var(--text); white-space:pre-wrap; }
-.sl-passage-actions { margin-top:var(--sp-3); display:flex; justify-content:flex-end; }
+.sl-passage-actions { margin-top:var(--sp-3); display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); justify-content:flex-end; cursor:default; }
 #view-saved-passages { overflow-y:auto; }
 #saved-passages-inner { max-width:var(--w-page); margin:0 auto; padding:var(--sp-6) var(--sp-5) var(--sp-7); }
 

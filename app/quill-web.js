@@ -3696,6 +3696,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         setVoiceReference: (args) => ipcRenderer2.invoke("set-voice-reference", args),
         getStyleLabPassages: () => ipcRenderer2.invoke("get-stylelab-passages"),
         saveStyleLabPassage: (args) => ipcRenderer2.invoke("save-stylelab-passage", args),
+        tagStyleLabPassage: (args) => ipcRenderer2.invoke("tag-stylelab-passage", args),
         deleteStyleLabPassage: (args) => ipcRenderer2.invoke("delete-stylelab-passage", args),
         // style study
         styleStudyImportEpub: (args) => ipcRenderer2.invoke("stylelab-import-epub", args),
@@ -11879,6 +11880,418 @@ wait $child
     }
   });
 
+  // craft.js
+  var require_craft = __commonJS({
+    "craft.js"(exports, module) {
+      (function(root2, factory) {
+        const api = factory();
+        if (typeof module !== "undefined" && module.exports) module.exports = api;
+        else root2.QuillCraft = api;
+      })(typeof self !== "undefined" ? self : globalThis, function() {
+        const SOURCES = {
+          leguin: { author: "Ursula K. Le Guin", title: "Steering the Craft", book: true },
+          darwin: { author: "Emma Darwin", title: "Psychic Distance: What It Is and How To Use It" },
+          eppig: { author: "Rita Chang-Eppig", title: "How to Write a Fight Scene" },
+          bens: { author: "Jeff Bens", title: "How to Write a Good Fight Scene" },
+          hoch: { author: "Carla Hoch", title: "12 Things to Consider When Writing Fight Scenes" },
+          mountford: { author: "Peter Mountford", title: "Writing Big Feelings (Minus the Maudlin)" },
+          hunter: { author: "Denise Hunter", title: "7 Tips to Ratchet Up the Tension in Your Low-Spice Romance" },
+          crane: { author: "M.M. Crane", title: "4 Questions To Ask When Writing Romantic Scenes" },
+          lithubsex: { author: "Lit Hub", title: "How to Write a Good Sex Scene" },
+          child: { author: "Lee Child", title: "A Simple Way to Create Suspense" },
+          bordwell: { author: "David Bordwell", title: "Hitchcock, Lessing, and the bomb under the table" },
+          james: { author: "Steven James", title: "Rewriting the 7 Rules of Dialogue" },
+          frese: { author: "Heather Frese", title: "5 Tips for Writing About Grief" }
+        };
+        const PASSAGES = {
+          "kidnapped-wait": {
+            author: "Robert Louis Stevenson",
+            work: "Kidnapped",
+            where: "Chapter 10, 1886",
+            text: "While the brush lasted, I had not the time to think if I was frighted; but now, when all was still again, my mind ran upon nothing else. The thought of the sharp swords and the cold steel was strong in me; and presently, when I began to hear stealthy steps and a brushing of men\u2019s clothes against the round-house wall, and knew they were taking their places in the dark, I could have found it in my mind to cry out aloud.",
+            notes: [
+              { at: "I had not the time to think if I was frighted", note: "Fear is kept out of the fight and saved for the lull, where there is room to feel it." },
+              { at: "a brushing of men\u2019s clothes against the round-house wall", note: "He can\u2019t see them, so the threat arrives as one small, exact sound." }
+            ]
+          },
+          "kidnapped-skylight": {
+            author: "Robert Louis Stevenson",
+            work: "Kidnapped",
+            where: "Chapter 10, 1886",
+            text: "Then there came a single call on the sea-pipe, and that was the signal. A knot of them made one rush of it, cutlass in hand, against the door; and at the same moment, the glass of the skylight was dashed in a thousand pieces, and a man leaped through and landed on the floor. Before he got his feet, I had clapped a pistol to his back, and might have shot him, too; only at the touch of him (and him alive) my whole flesh misgave me, and I could no more pull the trigger than I could have flown.\n\nHe had dropped his cutlass as he jumped, and when he felt the pistol, whipped straight round and laid hold of me, roaring out an oath; and at that either my courage came again, or I grew so much afraid as came to the same thing; for I gave a shriek and shot him in the midst of the body.",
+            notes: [
+              { at: "the glass of the skylight was dashed in a thousand pieces", note: "Door, then skylight, then floor. You always know where the danger is coming from." },
+              { at: "my whole flesh misgave me", note: "The turn is inside David: he has the shot and can\u2019t take it. That costs him the advantage." },
+              { at: "whipped straight round and laid hold of me", note: "Each move answers the one before. The pistol makes the man turn, and the grab makes David fire." }
+            ]
+          },
+          "red-badge": {
+            author: "Stephen Crane",
+            work: "The Red Badge of Courage",
+            where: "Chapter 19, 1895",
+            text: "In the mad scramble he was aware that the color sergeant flinched suddenly, as if struck by a bludgeon. He faltered, and then became motionless, save for his quivering knees. He made a spring and a clutch at the pole. At the same instant his friend grabbed it from the other side. They jerked at it, stout and furious, but the color sergeant was dead, and the corpse would not relinquish its trust. For a moment there was a grim encounter. The dead man, swinging with bended back, seemed to be obstinately tugging, in ludicrous and awful ways, for the possession of the flag.",
+            notes: [
+              { at: "He faltered, and then became motionless", note: "Out of a whole battle, the scene narrows to one man and one object." },
+              { at: "They jerked at it, stout and furious", note: "A plain goal, getting the flag, gives every movement a reason." },
+              { at: "The dead man, swinging with bended back", note: "The longest look goes to the strangest detail, and that is what you remember." }
+            ]
+          },
+          "turn-rooks": {
+            author: "Henry James",
+            work: "The Turn of the Screw",
+            where: "Chapter 3, 1898",
+            text: "It was as if, while I took in\u2014what I did take in\u2014all the rest of the scene had been stricken with death. I can hear again, as I write, the intense hush in which the sounds of evening dropped. The rooks stopped cawing in the golden sky, and the friendly hour lost, for the minute, all its voice. But there was no other change in nature, unless indeed it were a change that I saw with a stranger sharpness. The gold was still in the sky, the clearness in the air, and the man who looked at me over the battlements was as definite as a picture in a frame.",
+            notes: [
+              { at: "The rooks stopped cawing in the golden sky", note: "The feeling changes because a sound stops. No one has to say \u201Ceerie\u201D." },
+              { at: "The gold was still in the sky", note: "The evening stays lovely, and the mismatch is what unsettles you." }
+            ]
+          },
+          "jane-window": {
+            author: "Charlotte Bront\xEB",
+            work: "Jane Eyre",
+            where: "Chapter 1, 1847",
+            text: "There was no possibility of taking a walk that day. We had been wandering, indeed, in the leafless shrubbery an hour in the morning; but since dinner (Mrs. Reed, when there was no company, dined early) the cold winter wind had brought with it clouds so sombre, and a rain so penetrating, that further outdoor exercise was now out of the question.\n\nI was glad of it: I never liked long walks, especially on chilly afternoons: dreadful to me was the coming home in the raw twilight, with nipped fingers and toes, and a heart saddened by the chidings of Bessie, the nurse, and humbled by the consciousness of my physical inferiority to Eliza, John, and Georgiana Reed.",
+            notes: [
+              { at: "clouds so sombre, and a rain so penetrating", note: "The weather sets the register before we meet anyone." },
+              { at: "I was glad of it", note: "Then her reaction cuts against it. Mood is what the character makes of the weather." },
+              { at: "nipped fingers and toes, and a heart saddened", note: "Body and feeling share one list, so the cold stands for how she is treated." }
+            ]
+          },
+          "persuasion-child": {
+            author: "Jane Austen",
+            work: "Persuasion",
+            where: "Chapter 9, 1817",
+            text: "In another moment, however, she found herself in the state of being released from him; some one was taking him from her, though he had bent down her head so much, that his little sturdy hands were unfastened from around her neck, and he was resolutely borne away, before she knew that Captain Wentworth had done it.\n\nHer sensations on the discovery made her perfectly speechless. She could not even thank him. She could only hang over little Charles, with most disordered feelings. His kindness in stepping forward to her relief, the manner, the silence in which it had passed, the little particulars of the circumstance, with the conviction soon forced on her by the noise he was studiously making with the child, that he meant to avoid hearing her thanks, and rather sought to testify that her conversation was the last of his wants\u2026",
+            notes: [
+              { at: "some one was taking him from her", note: "She feels the help before she knows whose it is, and so do we." },
+              { at: "his little sturdy hands were unfastened from around her neck", note: "He never touches her. The small, exact action near her neck carries all of it." },
+              { at: "the noise he was studiously making with the child", note: "He hides behind the child. What he avoids tells us more than a speech would." }
+            ]
+          },
+          "jane-equal": {
+            author: "Charlotte Bront\xEB",
+            work: "Jane Eyre",
+            where: "Chapter 23, 1847",
+            text: "\u201CI tell you I must go!\u201D I retorted, roused to something like passion. \u201CDo you think I can stay to become nothing to you? Do you think I am an automaton?\u2014a machine without feelings? and can bear to have my morsel of bread snatched from my lips, and my drop of living water dashed from my cup? Do you think, because I am poor, obscure, plain, and little, I am soulless and heartless? You think wrong!\u2014I have as much soul as you,\u2014and full as much heart! And if God had gifted me with some beauty and much wealth, I should have made it as hard for you to leave me, as it is now for me to leave you. I am not talking to you now through the medium of custom, conventionalities, nor even of mortal flesh;\u2014it is my spirit that addresses your spirit; just as if both had passed through the grave, and we stood at God\u2019s feet, equal,\u2014as we are!\u201D",
+            notes: [
+              { at: "I tell you I must go!", note: "She declares herself while trying to leave. The two wants pull in opposite directions." },
+              { at: "poor, obscure, plain, and little", note: "What she risks is being laughed at for exactly these things, so she says them first." },
+              { at: "as it is now for me to leave you", note: "The confession arrives sideways, inside an argument about something else." }
+            ]
+          },
+          "dracula-mirror": {
+            author: "Bram Stoker",
+            work: "Dracula",
+            where: "Chapter 2, 1897",
+            text: "Suddenly I felt a hand on my shoulder, and heard the Count\u2019s voice saying to me, \u201CGood-morning.\u201D I started, for it amazed me that I had not seen him, since the reflection of the glass covered the whole room behind me. In starting I had cut myself slightly, but did not notice it at the moment. Having answered the Count\u2019s salutation, I turned to the glass again to see how I had been mistaken. This time there could be no error, for the man was close to me, and I could see him over my shoulder. But there was no reflection of him in the mirror! The whole room behind me was displayed; but there was no sign of a man in it, except myself.",
+            notes: [
+              { at: "Good-morning", note: "The most ordinary word in the scene is the one that frightens." },
+              { at: "the reflection of the glass covered the whole room behind me", note: "The rule is laid down first: he should have seen anyone there." },
+              { at: "This time there could be no error", note: "He checks. Ruling out the easy explanation is what turns a jolt into dread." }
+            ]
+          },
+          "dracula-wall": {
+            author: "Bram Stoker",
+            work: "Dracula",
+            where: "Chapter 3, 1897",
+            text: "What I saw was the Count\u2019s head coming out from the window. I did not see the face, but I knew the man by the neck and the movement of his back and arms. In any case I could not mistake the hands which I had had so many opportunities of studying. I was at first interested and somewhat amused, for it is wonderful how small a matter will interest and amuse a man when he is a prisoner. But my very feelings changed to repulsion and terror when I saw the whole man slowly emerge from the window and begin to crawl down the castle wall over that dreadful abyss, _face down_ with his cloak spreading out around him like great wings. At first I could not believe my eyes. I thought it was some trick of the moonlight, some weird effect of shadow; but I kept looking, and it could be no delusion. I saw the fingers and toes grasp the corners of the stones, worn clear of the mortar by the stress of years, and by thus using every projection and inequality move downwards with considerable speed, just as a lizard moves along a wall.",
+            notes: [
+              { at: "I was at first interested and somewhat amused", note: "He starts out calm, so there is somewhere to fall from." },
+              { at: "I saw the whole man slowly emerge", note: "Head, hands, then all of him. The reveal comes in pieces, in the order he sees them." },
+              { at: "I thought it was some trick of the moonlight", note: "His doubt holds the answer back for one more sentence." }
+            ]
+          },
+          "pride-catherine": {
+            author: "Jane Austen",
+            work: "Pride and Prejudice",
+            where: "Chapter 56, 1813",
+            text: "\u201CTrue. You _are_ a gentleman\u2019s daughter. But what was your mother? Who are your uncles and aunts? Do not imagine me ignorant of their condition.\u201D\n\n\u201CWhatever my connections may be,\u201D said Elizabeth, \u201Cif your nephew does not object to them, they can be nothing to _you_.\u201D\n\n\u201CTell me, once for all, are you engaged to him?\u201D\n\nThough Elizabeth would not, for the mere purpose of obliging Lady Catherine, have answered this question, she could not but say, after a moment\u2019s deliberation,\u2014\n\n\u201CI am not.\u201D\n\nLady Catherine seemed pleased.\n\n\u201CAnd will you promise me never to enter into such an engagement?\u201D\n\n\u201CI will make no promise of the kind.\u201D",
+            notes: [
+              { at: "But what was your mother?", note: "Beaten on one point, Lady Catherine changes the ground. Each line is a new attempt." },
+              { at: "Lady Catherine seemed pleased.", note: "Four words of narration let her think she has won, just before the reversal." },
+              { at: "I will make no promise of the kind.", note: "The refusal is short and flat. Elizabeth gave the small answer freely and holds the one that matters." }
+            ]
+          },
+          "pride-proposal": {
+            author: "Jane Austen",
+            work: "Pride and Prejudice",
+            where: "Chapter 34, 1813",
+            text: "\u201CIn vain have I struggled. It will not do. My feelings will not be repressed. You must allow me to tell you how ardently I admire and love you.\u201D\n\nElizabeth\u2019s astonishment was beyond expression. She stared, coloured, doubted, and was silent. This he considered sufficient encouragement, and the avowal of all that he felt and had long felt for her immediately followed. He spoke well; but there were feelings besides those of the heart to be detailed, and he was not more eloquent on the subject of tenderness than of pride. His sense of her inferiority, of its being a degradation, of the family obstacles which judgment had always opposed to inclination, were dwelt on with a warmth which seemed due to the consequence he was wounding, but was very unlikely to recommend his suit.",
+            notes: [
+              { at: "It will not do.", note: "He opens a proposal by describing a defeat. His pride is audible before anyone names it." },
+              { at: "She stared, coloured, doubted, and was silent.", note: "Her answer is four beats of silence, and he misreads it." },
+              { at: "he was not more eloquent on the subject of tenderness than of pride", note: "The insulting part is summarised. You don\u2019t have to give a whole speech in full." }
+            ]
+          },
+          "dead-snow": {
+            author: "James Joyce",
+            work: "Dubliners",
+            where: "\u201CThe Dead\u201D, 1914",
+            text: "A few light taps upon the pane made him turn to the window. It had begun to snow again. He watched sleepily the flakes, silver and dark, falling obliquely against the lamplight. The time had come for him to set out on his journey westward. Yes, the newspapers were right: snow was general all over Ireland. It was falling on every part of the dark central plain, on the treeless hills, falling softly upon the Bog of Allen and, farther westward, softly falling into the dark mutinous Shannon waves. It was falling, too, upon every part of the lonely churchyard on the hill where Michael Furey lay buried. It lay thickly drifted on the crooked crosses and headstones, on the spears of the little gate, on the barren thorns. His soul swooned slowly as he heard the snow falling faintly through the universe and faintly falling, like the descent of their last end, upon all the living and the dead.",
+            notes: [
+              { at: "A few light taps upon the pane", note: "After a painful conversation, the scene turns to something small outside the window." },
+              { at: "falling softly upon the Bog of Allen and, farther westward, softly falling", note: "The words repeat and swap places, so the sentence moves the way the snow does." },
+              { at: "the lonely churchyard on the hill where Michael Furey lay buried", note: "The view pulls back across the whole country, then lands on the one grave that matters." }
+            ]
+          },
+          "dubois-eventide": {
+            author: "W. E. B. Du Bois",
+            work: "The Souls of Black Folk",
+            where: "Chapter 11, a memoir of his son, 1903",
+            text: "He died at eventide, when the sun lay like a brooding sorrow above the western hills, veiling its face; when the winds spoke not, and the trees, the great green trees he loved, stood motionless. I saw his breath beat quicker and quicker, pause, and then his little soul leapt like a star that travels in the night and left a world of darkness in its train. The day changed not; the same tall trees peeped in at the windows, the same green grass glinted in the setting sun. Only in the chamber of death writhed the world\u2019s most piteous thing\u2014a childless mother.",
+            notes: [
+              { at: "He died at eventide", note: "The fact comes first, in four plain words. Nothing is held back for effect." },
+              { at: "The day changed not", note: "The world\u2019s indifference hurts more than a storm would." },
+              { at: "the same green grass glinted in the setting sun", note: "Ordinary things carry on, looked at closely by someone who can\u2019t." }
+            ]
+          }
+        };
+        const GUIDES = [
+          {
+            id: "action",
+            title: "Action and fights",
+            line: "A fight is an argument carried on by other means: someone wants something, someone is in the way, and it costs.",
+            questions: [
+              "What does each person want from this fight, besides winning?",
+              "What can your character lose here that they can\u2019t get back?",
+              "What is in this place that could help, hurt or trap someone?",
+              "Where does the fight turn, and what causes it?",
+              "What is different afterwards: an injury, a secret out, a line crossed?"
+            ],
+            reminders: [
+              { say: "Cause, then effect, then the next choice.", more: "Write it as a chain. The blow lands, it changes what she can do, and so she does this. If you can swap two moves without breaking anything, the chain is missing." },
+              { say: "Pick the big moves and skip the rest.", more: "Hoch suggests thinking of the movements a comic book would draw, and stepping back after about three so the reader can breathe.", source: "hoch" },
+              { say: "Let the place shape the fight.", more: "A stairwell, a wet floor or a crowded bar decides who has the advantage and what is in reach. Plant what you\u2019ll need before the first blow.", source: "hoch" },
+              { say: "How someone fights shows who they are.", more: "Do they use what\u2019s to hand, fight fair, freeze, or keep going after it\u2019s won? Stress brings it out.", source: "eppig" },
+              { say: "Stay in the body.", more: "Ringing ears, numb hands and a taste of metal reach readers who have never thrown a punch. Technique usually doesn\u2019t.", source: "eppig" },
+              { say: "Why they\u2019re fighting matters more than how.", more: "The reason sets the stakes, and the stakes set how hard and how long they\u2019ll go.", source: "hoch" },
+              { say: "You can slow down at the worst moment.", more: "Speed isn\u2019t the only choice at the climax. Time can stretch, and she may see one thing very clearly.", source: "bens" }
+            ],
+            sentences: [
+              "Use exact verbs. \u201CHe shoved her into the counter\u201D beats \u201Che attacked her\u201D.",
+              "Put events in the order she notices them: sound, then impact, then understanding.",
+              "Mix lengths. A run of fragments gets monotonous, and a long sentence can carry one continuous rush.",
+              "Name people again when \u201Che\u201D could be either man.",
+              "Hold long thoughts for the lull. In the middle of it, a thought is a few words."
+            ],
+            fixes: [
+              ["I can\u2019t tell where anyone is.", "Before the first move, fix three things: the way out, the danger and your character. Mention one again each time someone changes position."],
+              ["It reads like choreography.", "Cut every move that changes nothing. Add what your character hopes will happen, and what happens instead."],
+              ["It\u2019s exciting but it doesn\u2019t matter.", "Give the fight a goal other than survival: reach the phone, keep him talking, don\u2019t let her see."],
+              ["It\u2019s over too fast.", "Add a turn. Something that was working stops working."],
+              ["I freeze up trying to draft it.", "Write the bare list first: starts, gets worse, turns, ends, costs. Fill in the blows when you revise."]
+            ],
+            examples: ["kidnapped-skylight", "red-badge", "kidnapped-wait"],
+            drills: [
+              { drill: "pacing-gym", why: "Write one beat at three speeds, and see which moments deserve the slow one." },
+              { drill: "beat-prose", why: "Turn a single beat into 150 words." }
+            ]
+          },
+          {
+            id: "register",
+            title: "Emotional register",
+            line: "Register is the feeling under the scene. It comes from what your character notices, how close we stand, and how the sentences sound.",
+            questions: [
+              "What should the reader feel by the last line? Name one thing.",
+              "What is your character feeling, and is it the same thing?",
+              "What would they notice in this room because they feel that way?",
+              "How close are we: watching from across the room, or inside their head?",
+              "Where does the feeling change?"
+            ],
+            reminders: [
+              { say: "The reader\u2019s feeling and the character\u2019s are separate jobs.", more: "Describing her sadness doesn\u2019t make us sad. Show the situation plainly and trust the reader to get there.", source: "mountford" },
+              { say: "Go for the less obvious emotion.", more: "If the main feeling is clear from the situation, write the one beside it: irritation at a funeral, relief after bad news.", source: "mountford" },
+              { say: "Choose your distance.", more: "Far out gives context. Close in gives sensation and unfiltered thought. Ask how near you want the reader at this moment.", source: "darwin" },
+              { say: "Move between near and far.", more: "Staying far out gets dull, and staying pressed in close gets claustrophobic. Moving to and fro gives a scene its energy.", source: "darwin" },
+              { say: "Let the setting pass through the character.", more: "The same kitchen is safe or unbearable depending on who is standing in it. Pick the details that person would pick." },
+              { say: "Listen to it.", more: "Le Guin starts with sound: rhythm carries pace and movement, and you control it by hearing it. Read the page aloud and notice where it goes choppy or drones.", source: "leguin" }
+            ],
+            sentences: [
+              "Two or three chosen details do more than a full inventory.",
+              "Check the verbs. Light can fall, leak, glare or pool, and each sets a different mood.",
+              "Long, winding sentences tend to suit longing and unease. Short plain ones tend to suit shock and certainty.",
+              "Look for named feelings (\u201Cshe felt sad\u201D) and try the line without them.",
+              "To come in closer, drop \u201Cshe saw\u201D, \u201Cshe heard\u201D and \u201Cshe thought\u201D."
+            ],
+            fixes: [
+              ["The mood is flat.", "Pick one sense other than sight and give the scene a single recurring sound, smell or temperature."],
+              ["It\u2019s melodramatic.", "Take out the tears and the big words. Give her something practical to do with her hands."],
+              ["The tone jumps around.", "Mark the one place the feeling turns. Everything before it leans one way, and everything after leans the other."],
+              ["I\u2019ve told the feeling instead of showing it.", "Ask what she does differently because of it, and write that."],
+              ["The mood is right but nothing happens.", "Mood needs a want. Give her something to get, or avoid, before the scene ends."]
+            ],
+            examples: ["turn-rooks", "jane-window"],
+            drills: [
+              { drill: "interiority", why: "Practise surface thought, buried feeling and the physical tell." },
+              { drill: "pov-lens", why: "Describe a place through what someone wants or fears there." },
+              { drill: "sensory-anchor", why: "Build a mood without using sight." }
+            ]
+          },
+          {
+            id: "romance",
+            title: "Romance and intimacy",
+            line: "Two people want something from each other and aren\u2019t sure it\u2019s safe to ask.",
+            questions: [
+              "What is keeping them apart right now, in this room?",
+              "What does each of them want, and what are they afraid to ask for?",
+              "What does one of them see that nobody else would notice?",
+              "What changes between them by the end of the scene?",
+              "Could this scene belong to any other couple? What makes it theirs?"
+            ],
+            reminders: [
+              { say: "Every romantic scene changes something.", more: "Trust, jealousy, need, fear of loss: move it one step. If they leave the scene as they came in, the slow burn starts to feel repetitive.", source: "hunter" },
+              { say: "Slow down for the small contact.", more: "A glance, a sleeve, a hand taken away too late. Start small and build as they get closer emotionally.", source: "hunter" },
+              { say: "Wanting and not having is the engine.", more: "Interrupt the almost-kiss, with a doubt or an old wound as well as a phone call. Anticipation is part of the payoff.", source: "hunter" },
+              { say: "Know what each of them could lose.", more: "Falling in love means being seen. What are they holding on to that this person could make them give up?", source: "crane" },
+              { say: "A love scene asks a question about them and answers it.", more: "If it doesn\u2019t alter where the relationship is going, it may not need to be there.", source: "crane" },
+              { say: "Bodies are in a real space.", more: "One writer in Lit Hub\u2019s collection points out that logistics are sexy. Working out where people actually are keeps a scene from floating off into metaphor.", source: "lithubsex" },
+              { say: "Write it like any other scene.", more: "Another makes the case that a sex scene follows the same rules as the rest: character, power, contradiction, awkwardness.", source: "lithubsex" }
+            ],
+            sentences: [
+              "Be exact about one detail, such as a wrist or a breath, and leave the rest alone.",
+              "Let dialogue stay slightly off the subject. They talk about the coffee.",
+              "Stretch the sentence before the touch, and keep the touch itself simple.",
+              "Watch for stock phrases like electricity, sparks and stopped hearts. Ask what this person would think instead.",
+              "Match the heat to the rest of the book, so the scene doesn\u2019t feel borrowed."
+            ],
+            fixes: [
+              ["There\u2019s no chemistry.", "Give them something to disagree about that they both care about, and let each notice something true about the other."],
+              ["The love scene feels mechanical.", "Cut back to the moments where someone decides, hesitates or is surprised."],
+              ["It\u2019s too sweet.", "Bring the obstacle into the room. One of them remembers why this is a bad idea."],
+              ["They got together and the tension died.", "Ask what being together now puts at risk. Closeness gives them more to lose."],
+              ["I don\u2019t know how to end it.", "End on the change: the thing said, not said, or now impossible to take back."]
+            ],
+            examples: ["persuasion-child", "jane-equal"],
+            drills: [
+              { drill: "rewrite-cliche", why: "Take a romance clich\xE9 and make it precise." },
+              { drill: "dialogue-spar", why: "Two people, conflicting wants, nothing said outright." },
+              { drill: "sensory-anchor", why: "Write closeness without using sight." }
+            ]
+          },
+          {
+            id: "suspense",
+            title: "Suspense and dread",
+            line: "Suspense is a question the reader needs answered, and a reason to fear the answer.",
+            questions: [
+              "What question is the reader holding as the scene begins?",
+              "Who knows more here: the reader, the character or the threat?",
+              "What is the character trying to do while the danger gets closer?",
+              "What is running out: time, light, options, trust?",
+              "Which answer will you give, and what new question does it open?"
+            ],
+            reminders: [
+              { say: "Ask a question, then make them wait.", more: "Child compares it to making a family hungry by holding back dinner. It works for a whole book, a page or a single sentence.", source: "child" },
+              { say: "Let the reader see the bomb.", more: "In Hitchcock\u2019s example, an unseen bomb gives a few seconds of surprise. One we know about makes the small talk above it unbearable.", source: "bordwell" },
+              { say: "Or keep us as blind as the character.", more: "Limiting what we know lets us share the shock. Decide which one this scene wants, because they pull in different directions.", source: "bordwell" },
+              { say: "Put a clock in it.", more: "Hitchcock\u2019s table scene also has a clock everyone can see. A deadline turns waiting into pressure.", source: "bordwell" },
+              { say: "Start from normal.", more: "Dread needs something to spoil. Set up the routine, then get one thing slightly wrong." },
+              { say: "Pay some of it off.", more: "If nothing is ever answered, readers stop trusting you. Give a real answer and let it make things worse." }
+            ],
+            sentences: [
+              "Delay the key word. Put the thing she sees at the end of the sentence.",
+              "Give sounds and shapes before names: a scrape first, then what made it.",
+              "Slow down and get more specific as the threat gets nearer.",
+              "Skip \u201Csuddenly\u201D. A short sentence after a long one does the same job.",
+              "Leave a gap. What she decides not to look at is worth a line."
+            ],
+            fixes: [
+              ["It isn\u2019t scary.", "Say what she stands to lose, then let us see the threat before she does."],
+              ["The reveal falls flat.", "Plant the detail earlier and let the reader half-guess. Then make the truth a little worse than the guess."],
+              ["The tension leaks out.", "Look for places where she is safe, comfortable or certain. Take one of them away."],
+              ["It feels like I\u2019m cheating the reader.", "If your narrator knows something, let us feel them avoiding it. Hiding it completely and revealing it later feels like a trick."],
+              ["It\u2019s all one note.", "Give a moment of relief, a joke or a locked door that holds, and then take it back."]
+            ],
+            examples: ["dracula-mirror", "dracula-wall"],
+            drills: [
+              { drill: "pacing-gym", why: "Stretch one moment without adding events." },
+              { drill: "sensory-anchor", why: "Build the threat from sound, smell and touch." }
+            ]
+          },
+          {
+            id: "dialogue",
+            title: "Dialogue and arguments",
+            line: "People talk to get something. The scene lies in what they try, and what they won\u2019t say.",
+            questions: [
+              "What does each person want from this conversation?",
+              "What won\u2019t they say out loud, and why?",
+              "Who has the upper hand at the start? Who has it at the end?",
+              "What are they doing with their hands while they talk?",
+              "What gets said that can\u2019t be unsaid?"
+            ],
+            reminders: [
+              { say: "Ask what they need to accomplish.", more: "James suggests replacing \u201Cwhat does she need to say?\u201D with that question. Clashing goals make the tension for you.", source: "james" },
+              { say: "Let them dodge.", more: "People change the subject, answer a different question or reply to what they think was meant.", source: "james" },
+              { say: "Small talk can hold the big thing.", more: "If we know what\u2019s really going on, a conversation about lemonade can be about the marriage.", source: "james" },
+              { say: "Don\u2019t bury everything.", more: "Not every scene wants subtext. In a chase, or once someone finally breaks, let them say it straight.", source: "james" },
+              { say: "Change tactics.", more: "When charm fails, she tries guilt, then facts, then silence. An argument that repeats one move goes nowhere." },
+              { say: "Both sides should have a point.", more: "Write each person as if they\u2019re right. The best line in the scene can belong to the one you disagree with." }
+            ],
+            sentences: [
+              "Come in late and get out early. Cut the greetings and the goodbyes.",
+              "Use an action instead of a tag when it shows something: she kept folding the same shirt.",
+              "\u201CSaid\u201D disappears. \u201CRetorted\u201D and \u201Cexclaimed\u201D don\u2019t.",
+              "Summarise the parts we can guess, and give the turning point word for word.",
+              "Read it aloud. If two people sound the same, change what they notice before you change their slang."
+            ],
+            fixes: [
+              ["They\u2019re explaining things they both know.", "Turn the information into a weapon or a mistake. Someone gets it wrong, or uses it to hurt."],
+              ["The argument goes in circles.", "Give it a new fact halfway through, or have someone try to leave."],
+              ["Everyone is too articulate.", "Interrupt them. Let someone answer the wrong part, or not answer at all."],
+              ["It\u2019s all talking heads.", "Give them a task that gets harder as the conversation does."],
+              ["The confrontation is a let-down.", "Check that someone loses something they had when it started."]
+            ],
+            examples: ["pride-catherine", "pride-proposal"],
+            drills: [
+              { drill: "dialogue-spar", why: "Two characters, conflicting wants, no monologues." },
+              { drill: "voice-match", why: "Check that a character sounds like themselves." }
+            ]
+          },
+          {
+            id: "quiet",
+            title: "Quiet and grief scenes",
+            line: "Little happens on the outside. The scene is about what someone can\u2019t yet do, say or believe.",
+            questions: [
+              "What has just happened, and what hasn\u2019t sunk in yet?",
+              "What ordinary task is your character doing or avoiding?",
+              "Which object in the room is hard to look at?",
+              "What do they feel that they\u2019d be ashamed to admit?",
+              "What small thing is different by the end?"
+            ],
+            reminders: [
+              { say: "Keep the crying to a minimum.", more: "Watching someone weep rarely moves a reader. One line of it, late, can be enough.", source: "mountford" },
+              { say: "Go through the senses.", more: "Frese gives her grieving narrator a splinter and a biting wind, and never says that she\u2019s sad.", source: "frese" },
+              { say: "Grief brings strange company.", more: "Anger, boredom, hunger, even laughter. The surprising feeling is often the truest one on the page.", source: "mountford" },
+              { say: "It doesn\u2019t move in a straight line.", more: "Numb, furious, fine, then not fine. Mixing the reactions keeps a grieving character from standing still.", source: "frese" },
+              { say: "Give the scene something outside the grief.", more: "A friend who needs an answer, or a bill that\u2019s due. Outside pressure shows the inner state better than reflection alone.", source: "frese" },
+              { say: "Quiet scenes still turn.", more: "It can be tiny: she opens the letter, washes the cup or tells someone. Something is true at the end that wasn\u2019t at the start." }
+            ],
+            sentences: [
+              "State the worst fact plainly and move on.",
+              "Let small actions run a little longer than they need to. The attention is the feeling.",
+              "Repeat a word on purpose. Grief circles, and prose can too.",
+              "Go easy on metaphors for the feeling itself. Put them on the light, the street or the coat.",
+              "End on an object or an action instead of a realisation."
+            ],
+            fixes: [
+              ["It\u2019s sentimental.", "Cut the sentence that tells us what it means. It\u2019s often the last one in the paragraph."],
+              ["Nothing happens.", "Give her one thing to get done, and make it harder than it should be."],
+              ["It drags.", "Skip time. Leave out the hours in between and land on the next moment that matters."],
+              ["We don\u2019t miss the person who\u2019s gone.", "Give one specific, slightly annoying habit of theirs, and let her catch herself expecting it."],
+              ["It\u2019s too heavy to read.", "Let something be funny, or let someone be kind in a clumsy way."]
+            ],
+            examples: ["dead-snow", "dubois-eventide"],
+            drills: [
+              { drill: "interiority", why: "Find the buried feeling and the tell that gives it away." },
+              { drill: "metaphor-forge", why: "Push past the first image to a stranger, truer one." }
+            ]
+          }
+        ];
+        const guide = (id) => GUIDES.find((g) => g.id === id) || null;
+        return { GUIDES, SOURCES, PASSAGES, guide };
+      });
+    }
+  });
+
   // aicontext.js
   var require_aicontext = __commonJS({
     "aicontext.js"(exports, module) {
@@ -13107,6 +13520,7 @@ ${line}`;
       var Thesaurus = require_thesaurus();
       var { parseEpub } = require_epub();
       var Study = require_study();
+      var Craft = require_craft();
       var AIContext = require_aicontext();
       var ChatGPT = require_chatgpt_web();
       var BackupMerge = require_backup_merge();
@@ -23052,40 +23466,50 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
           return [];
         }
       });
-      ipcMain2.handle("save-stylelab-passage", (_, { author, source, text }) => {
+      ipcMain2.handle("save-stylelab-passage", (_, { author, source, text, guides }) => {
         const f = getSavedPassagesFile();
-        let arr = [];
-        try {
-          if (fs.existsSync(f)) arr = JSON.parse(fs.readFileSync(f, "utf8")) || [];
-        } catch {
-          arr = [];
-        }
-        if (!Array.isArray(arr)) arr = [];
+        let arr = readJsonForUpdate(f, { list: true });
         const cleanText = (text || "").trim();
         if (!cleanText) return { ok: false, error: "empty" };
         const existing = arr.find((p) => (p.text || "").trim() === cleanText);
-        if (existing) return { ok: true, id: existing.id, deduped: true };
+        const tags = Array.isArray(guides) ? guides.filter((id2) => Craft.guide(id2)) : [];
+        if (existing) {
+          if (tags.length) {
+            existing.guides = [.../* @__PURE__ */ new Set([...existing.guides || [], ...tags])];
+            atomicWriteFileSync(f, JSON.stringify(arr, null, 2), "utf8");
+          }
+          return { ok: true, id: existing.id, deduped: true };
+        }
         const id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
         const entry = {
           id,
           author: (author || "Unknown").trim(),
           source: (source || "").trim(),
           text: cleanText,
-          date: localDateKey()
+          date: localDateKey(),
+          ...tags.length ? { guides: tags } : {}
         };
         arr.unshift(entry);
         atomicWriteFileSync(f, JSON.stringify(arr, null, 2), "utf8");
         return { ok: true, id };
       });
+      ipcMain2.handle("tag-stylelab-passage", (_, { id, guide, on } = {}) => {
+        if (!Craft.guide(guide)) return { ok: false, error: "That guide does not exist." };
+        const f = getSavedPassagesFile();
+        const arr = readJsonForUpdate(f, { list: true });
+        const passage = arr.find((p) => p && p.id === id);
+        if (!passage) return { ok: false, error: "That passage is no longer saved." };
+        const guides = new Set(passage.guides || []);
+        if (on) guides.add(guide);
+        else guides.delete(guide);
+        if (guides.size) passage.guides = [...guides];
+        else delete passage.guides;
+        atomicWriteFileSync(f, JSON.stringify(arr, null, 2), "utf8");
+        return { ok: true, guides: [...guides] };
+      });
       ipcMain2.handle("delete-stylelab-passage", (_, { id }) => {
         const f = getSavedPassagesFile();
-        let arr = [];
-        try {
-          if (fs.existsSync(f)) arr = JSON.parse(fs.readFileSync(f, "utf8")) || [];
-        } catch {
-          arr = [];
-        }
-        if (!Array.isArray(arr)) arr = [];
+        let arr = readJsonForUpdate(f, { list: true });
         const before = arr.length;
         arr = arr.filter((p) => p.id !== id);
         atomicWriteFileSync(f, JSON.stringify(arr, null, 2), "utf8");
@@ -24443,7 +24867,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T05:45:24.839Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T17:48:25.203Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

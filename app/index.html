@@ -30,6 +30,7 @@
     <button type="button" class="rail-btn" data-rail="search" title="Search all your writing (⌘⇧F)" data-icon="search"></button>
     <button type="button" class="rail-btn" data-rail="ideas" title="Ideas" data-icon="lightbulb"></button>
     <button type="button" class="rail-btn" data-rail="stylelab" title="Style Lab" data-icon="dumbbell"></button>
+    <button type="button" class="rail-btn" data-rail="craft" title="Craft: scene guides" data-icon="book-open"></button>
     <button type="button" class="rail-btn" data-rail="author" title="Author HQ" data-icon="store"></button>
     <span class="rail-gap"></span>
     <button type="button" class="rail-btn" data-rail="theme-btn" title="Light or dark" data-icon="moon"></button>
@@ -179,7 +180,7 @@
     <button class="tb-btn" id="outline-btn" data-tip="Scene beats — the plan for this scene, beside the page" data-shortcut="beats" data-views="editor" data-kinds="novel">
       <svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="6" cy="19" r="2"/><line x1="6" y1="7" x2="6" y2="10"/><line x1="6" y1="14" x2="6" y2="17"/><line x1="11" y1="5" x2="20" y2="5"/><line x1="11" y1="12" x2="18" y2="12"/><line x1="11" y1="19" x2="16" y2="19"/></svg>
     </button>
-    <button class="tb-btn" id="split-btn" data-tip="Reference panel — characters and World Bible beside your page" data-shortcut="reference" data-views="editor chapter landing" data-kinds="novel">
+    <button class="tb-btn" id="split-btn" data-tip="Reference panel — characters, World Bible and craft guides beside your page" data-shortcut="reference" data-views="editor chapter landing" data-kinds="novel">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="18" rx="1"/><rect x="13" y="3" width="8" height="18" rx="1"/></svg>
     </button>
     <button class="tb-btn" id="board-btn" data-tip="Board — scene cards for this chapter" data-views="editor chapter landing board" data-kinds="novel">
@@ -1012,6 +1013,10 @@
 
     <div id="view-stylelab" class="view">
       <div id="stylelab-inner"></div>
+    </div>
+
+    <div id="view-craft" class="view">
+      <div id="craft-inner"></div>
     </div>
 
     <div id="view-saved-passages" class="view">
@@ -1961,6 +1966,7 @@
 <script src="toolbar.js"></script>
 <script src="dnd.js"></script>
 <script src="../unstuck.js"></script>
+<script src="../craft.js"></script>
 <script src="../release-notes.js"></script>
 <script src="help.js"></script>
 <script src="recovery-diff.js"></script>
@@ -2015,6 +2021,7 @@
 <script src="stylelab-reader.js"></script>
 <script src="stylelab-study.js"></script>
 <script src="stylelab-whatif.js"></script>
+<script src="craft.js"></script>
 <script src="concept-art.js"></script>
 <script src="merge-review.js"></script>
 <script src="xlsx-read.js"></script>

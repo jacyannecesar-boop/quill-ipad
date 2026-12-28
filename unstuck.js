@@ -28,6 +28,7 @@
     sceneNotes:  { needs: 'scene',   label: 'Scene notes' },
     characters:  { needs: 'novel',   label: 'Characters' },
     timeline:    { needs: 'novel',   label: 'Timeline' },
+    craft:       { needs: '',        label: 'Craft' },
     guide:       { needs: '',        label: 'What’s what in Quill' },
   }
 
@@ -59,6 +60,15 @@
       more: [
         { action: 'brainstorm', label: 'Talk this scene over in Brainstorm', why: 'Paste the problem and ask questions back, not fixes.' },
         { action: 'sceneNotes', label: 'Jot what’s bothering you in Scene notes', why: 'Name the problem now and come back to it fresh.' },
+      ],
+    },
+    {
+      id: 'feel',
+      label: 'I know what happens, but it falls flat on the page',
+      nudge: 'Name the feeling the reader should leave with, and what your character would notice because of it. Then check that each moment causes the next one.',
+      first: { action: 'craft', label: 'Open the Craft guides', why: 'Questions, reminders and examples for action, romance, suspense, arguments and quiet scenes.' },
+      more: [
+        { action: 'buildScene', label: 'Check what turns in Build a Scene', why: 'A flat scene often has nothing changing in it.' },
       ],
     },
     {
