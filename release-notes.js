@@ -13,6 +13,11 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Import exercises into Craft', items: [
+      'Craft has an Exercises tab. Press Import exercises… to add a file of exercises, such as ones from a craft book you own. They stay in your library.',
+      'Exercises that suit a kind of scene also show in that guide, and in the Reference panel.',
+      'Write this opens a page with the task above it. What you write is kept as you go, and Save puts it in Style Lab’s Recent reps.',
+    ] },
     { date: '2026-12-28', title: 'Turn a passage into its own scene', items: [
       'Select a passage and choose Move to new scene from the right-click menu or the ⋯ menu. It leaves the scene you’re in and becomes a new one right after it, with its formatting, comments and revision notes.',
       'With nothing selected, Split scene here moves everything after the cursor.',

@@ -188,3 +188,18 @@
 .craft.compact .craft-fold > :not(summary) { margin-top:var(--sp-2); }
 .craft.compact :is(.craft-list,.craft-reminder > summary,.craft-fixes dt,.craft-passage blockquote) { font-size:var(--fs-md); }
 .craft.compact .craft-reminder:last-child { border-bottom:0; }
+
+.craft-chapter { margin:var(--sp-5) 0 var(--sp-1); font:600 var(--fs-md) var(--ui); color:var(--muted); }
+.craft-exercise { border-bottom:1px solid var(--border); }
+.craft-exercise > summary { padding:var(--sp-2) 0; font-size:var(--fs-lg); line-height:1.5; color:var(--text); cursor:pointer; }
+.craft-exercise > :is(.craft-aim,.craft-part) { margin-left:var(--sp-4); }
+.craft-aim { margin:0 0 var(--sp-3); font-size:var(--fs-md); line-height:1.6; color:var(--muted); }
+.craft-part { margin-bottom:var(--sp-4); }
+.craft-part h4 { margin:0 0 var(--sp-1); font:600 var(--fs-md) var(--ui); color:var(--text); }
+.craft-part p { margin:0 0 var(--sp-2); font-size:var(--fs-md); line-height:1.6; color:var(--text); }
+.craft-part .hint { color:var(--muted); }
+[data-craft-all] { margin-top:var(--sp-5); }
+.craft-empty { margin-top:var(--sp-5); font-size:var(--fs-md); }
+.craft-import { margin-top:var(--sp-5); }
+.field.craft-writer { min-height:300px; margin-bottom:var(--sp-3); padding:var(--sp-4); font:var(--fs-lg)/1.8 var(--prose, var(--heading)); }
+.craft.compact .craft-exercise > summary { font-size:var(--fs-md); }

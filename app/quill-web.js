@@ -3697,6 +3697,9 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
         setVoiceReference: (args) => ipcRenderer2.invoke("set-voice-reference", args),
         getStyleLabPassages: () => ipcRenderer2.invoke("get-stylelab-passages"),
         saveStyleLabPassage: (args) => ipcRenderer2.invoke("save-stylelab-passage", args),
+        craftPacks: () => ipcRenderer2.invoke("craft-packs"),
+        craftImportPack: (args) => ipcRenderer2.invoke("craft-import-pack", args),
+        craftRemovePack: (args) => ipcRenderer2.invoke("craft-remove-pack", args),
         tagStyleLabPassage: (args) => ipcRenderer2.invoke("tag-stylelab-passage", args),
         deleteStyleLabPassage: (args) => ipcRenderer2.invoke("delete-stylelab-passage", args),
         // style study
@@ -12355,7 +12358,74 @@ wait $child
           }
         ];
         const guide = (id) => GUIDES.find((g) => g.id === id) || null;
-        return { GUIDES, SOURCES, PASSAGES, guide };
+        const PACK_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+        const LINE = 200, TEXT = 4e3, MOST = 200, FEW = 12;
+        function checkPack(data) {
+          const fail = (error) => {
+            throw new Error(error);
+          };
+          const text = (value, where, { most = LINE, need = false, line = true } = {}) => {
+            if (value === void 0 || value === null) value = "";
+            if (typeof value === "number") value = String(value);
+            if (typeof value !== "string") fail(`${where} should be text.`);
+            const clean2 = (line ? value.replace(/\s+/g, " ") : value.replace(/\r\n?/g, "\n")).trim();
+            if (need && !clean2) fail(`${where} is missing.`);
+            if (clean2.length > most) fail(`${where} is too long (${most} characters at most).`);
+            return clean2;
+          };
+          const list2 = (value, where, most, need = false) => {
+            if (value === void 0 && !need) return [];
+            if (!Array.isArray(value)) fail(`${where} should be a list.`);
+            if (need && !value.length) fail(`${where} is empty.`);
+            if (value.length > most) fail(`${where} is too long (${most} at most).`);
+            return value;
+          };
+          const object = (value, where) => value && typeof value === "object" && !Array.isArray(value) ? value : fail(`${where} isn\u2019t an exercise Quill can read.`);
+          const newId = (value, where, used) => {
+            if (typeof value !== "string" || !PACK_ID.test(value)) fail(`${where} needs an id of small letters, numbers and hyphens.`);
+            if (used.has(value)) fail(`Two exercises have the id \u201C${value}\u201D.`);
+            used.add(value);
+            return value;
+          };
+          try {
+            if (!data || typeof data !== "object" || data.quillCraft !== 1) fail("This isn\u2019t a Craft exercises file.");
+            const used = /* @__PURE__ */ new Set();
+            const pack = {
+              quillCraft: 1,
+              id: newId(data.id, "The set", /* @__PURE__ */ new Set()),
+              title: text(data.title, "The set\u2019s title", { need: true }),
+              author: text(data.author, "The author")
+            };
+            pack.exercises = list2(data.exercises, "The list of exercises", MOST, true).map((raw, i2) => {
+              const ex = object(raw, `Exercise ${i2 + 1}`);
+              const where = `Exercise ${i2 + 1}`;
+              return {
+                id: newId(ex.id, where, used),
+                title: text(ex.title, `${where}\u2019s title`, { need: true }),
+                chapter: text(ex.chapter, `${where}\u2019s chapter`),
+                page: text(ex.page, `${where}\u2019s page`),
+                aim: text(ex.aim, `${where}\u2019s aim`, { most: TEXT }),
+                guides: [...new Set(list2(ex.guides, `${where}\u2019s guides`, FEW).filter(guide))],
+                parts: list2(ex.parts, `${where}\u2019s parts`, FEW, true).map((rawPart, j) => {
+                  const at = `${where}, part ${j + 1}`;
+                  const part = object(rawPart, at);
+                  return {
+                    title: text(part.title, `${at}: the title`),
+                    task: text(part.task, `${at}: the task`, { most: TEXT, need: true, line: false }),
+                    words: text(part.words, `${at}: the length`),
+                    subject: text(part.subject, `${at}: the subject`, { most: TEXT }),
+                    ask: list2(part.ask, `${at}: the questions`, FEW).map((q) => text(q, `${at}: a question`, { most: 600, need: true })),
+                    optional: part.optional === true
+                  };
+                })
+              };
+            });
+            return { ok: true, pack };
+          } catch (error) {
+            return { ok: false, error: error.message };
+          }
+        }
+        return { GUIDES, SOURCES, PASSAGES, PACK_ID, guide, checkPack };
       });
     }
   });
@@ -23647,6 +23717,67 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
         atomicWriteFileSync(f, JSON.stringify(arr, null, 2), "utf8");
         return { ok: true, deleted: before - arr.length };
       });
+      var MAX_CRAFT_BYTES = 1024 * 1024;
+      function craftDir() {
+        ensureStyleLabStructure();
+        const dir = path5.join(ROOT, "Style Lab", ".craft");
+        fs.mkdirSync(dir, { recursive: true });
+        if (fs.lstatSync(dir).isSymbolicLink()) throw new Error("The Craft exercises folder is a symbolic link.");
+        return dir;
+      }
+      function readCraftPack(file) {
+        if (fs.statSync(file).size > MAX_CRAFT_BYTES) return { ok: false, error: "That file is too large to be a set of exercises." };
+        let data;
+        try {
+          data = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+        } catch {
+          return { ok: false, error: "That file isn\u2019t readable as a Craft exercises file." };
+        }
+        return Craft.checkPack(data);
+      }
+      ipcMain2.handle("craft-packs", () => {
+        const dir = craftDir();
+        return fs.readdirSync(dir).filter((name2) => name2.endsWith(".json")).sort().flatMap((name2) => {
+          const file = path5.join(dir, name2);
+          try {
+            if (fs.lstatSync(file).isSymbolicLink()) return [];
+            const read = readCraftPack(file);
+            return read.ok && `${read.pack.id}.json` === name2 ? [read.pack] : [];
+          } catch {
+            return [];
+          }
+        });
+      });
+      ipcMain2.handle("craft-import-pack", async (_, { filePath, replace = false } = {}) => {
+        let file = filePath;
+        if (!file) {
+          const { filePaths, canceled } = await dialog2.showOpenDialog({
+            title: "Import exercises into Craft",
+            defaultPath: path5.join(os.homedir(), "Downloads"),
+            filters: [{ name: "Craft exercises", extensions: ["json"] }],
+            properties: ["openFile"]
+          });
+          if (canceled || !filePaths?.length) return { ok: false, canceled: true };
+          file = filePaths[0];
+        }
+        let read;
+        try {
+          read = readCraftPack(file);
+        } catch {
+          return { ok: false, error: "Could not read that file." };
+        }
+        if (!read.ok) return read;
+        const { pack } = read;
+        const target2 = path5.join(craftDir(), `${pack.id}.json`);
+        if (fs.existsSync(target2) && !replace) return { ok: false, exists: true, title: pack.title, filePath: file };
+        atomicWriteFileSync(target2, JSON.stringify(pack, null, 2), "utf8");
+        return { ok: true, id: pack.id, title: pack.title, count: pack.exercises.length };
+      });
+      ipcMain2.handle("craft-remove-pack", (_, { id } = {}) => {
+        if (!Craft.PACK_ID.test(String(id || ""))) return { ok: false, error: "That set does not exist." };
+        fs.rmSync(path5.join(craftDir(), `${id}.json`), { force: true });
+        return { ok: true };
+      });
       var BOOK_ID = /^bk_[A-Za-z0-9]{6,32}$/;
       var MAX_EPUB_BYTES = 300 * 1024 * 1024;
       function bookshelfDir() {
@@ -24999,7 +25130,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:09:37.146Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T20:16:26.944Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {

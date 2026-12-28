@@ -384,5 +384,77 @@
 
   const guide = id => GUIDES.find(g => g.id === id) || null
 
-  return { GUIDES, SOURCES, PASSAGES, guide }
+  /* Exercise packs: sets of exercises the writer imports as a JSON file. They live only in the
+   * library (Style Lab/.craft), never in this repo, because they usually come from a book.
+   *   { quillCraft: 1, id, title, author, exercises: [
+   *     { id, title, chapter, page, aim, guides: [guide ids], parts: [
+   *       { title, task, words, subject, ask: [questions], optional }] }] }
+   * checkPack returns { ok, pack } with only the fields above, or { ok: false, error }.
+   */
+  const PACK_ID = /^[a-z0-9][a-z0-9-]{0,59}$/
+  const LINE = 200, TEXT = 4000, MOST = 200, FEW = 12
+
+  function checkPack(data) {
+    const fail = error => { throw new Error(error) }
+    const text = (value, where, { most = LINE, need = false, line = true } = {}) => {
+      if (value === undefined || value === null) value = ''
+      if (typeof value === 'number') value = String(value)
+      if (typeof value !== 'string') fail(`${where} should be text.`)
+      const clean = (line ? value.replace(/\s+/g, ' ') : value.replace(/\r\n?/g, '\n')).trim()
+      if (need && !clean) fail(`${where} is missing.`)
+      if (clean.length > most) fail(`${where} is too long (${most} characters at most).`)
+      return clean
+    }
+    const list = (value, where, most, need = false) => {
+      if (value === undefined && !need) return []
+      if (!Array.isArray(value)) fail(`${where} should be a list.`)
+      if (need && !value.length) fail(`${where} is empty.`)
+      if (value.length > most) fail(`${where} is too long (${most} at most).`)
+      return value
+    }
+    const object = (value, where) => (value && typeof value === 'object' && !Array.isArray(value) ? value : fail(`${where} isn’t an exercise Quill can read.`))
+    const newId = (value, where, used) => {
+      if (typeof value !== 'string' || !PACK_ID.test(value)) fail(`${where} needs an id of small letters, numbers and hyphens.`)
+      if (used.has(value)) fail(`Two exercises have the id “${value}”.`)
+      used.add(value)
+      return value
+    }
+    try {
+      if (!data || typeof data !== 'object' || data.quillCraft !== 1) fail('This isn’t a Craft exercises file.')
+      const used = new Set()
+      const pack = {
+        quillCraft: 1,
+        id: newId(data.id, 'The set', new Set()),
+        title: text(data.title, 'The set’s title', { need: true }),
+        author: text(data.author, 'The author'),
+      }
+      pack.exercises = list(data.exercises, 'The list of exercises', MOST, true).map((raw, i) => {
+        const ex = object(raw, `Exercise ${i + 1}`)
+        const where = `Exercise ${i + 1}`
+        return {
+          id: newId(ex.id, where, used),
+          title: text(ex.title, `${where}’s title`, { need: true }),
+          chapter: text(ex.chapter, `${where}’s chapter`),
+          page: text(ex.page, `${where}’s page`),
+          aim: text(ex.aim, `${where}’s aim`, { most: TEXT }),
+          guides: [...new Set(list(ex.guides, `${where}’s guides`, FEW).filter(guide))],
+          parts: list(ex.parts, `${where}’s parts`, FEW, true).map((rawPart, j) => {
+            const at = `${where}, part ${j + 1}`
+            const part = object(rawPart, at)
+            return {
+              title: text(part.title, `${at}: the title`),
+              task: text(part.task, `${at}: the task`, { most: TEXT, need: true, line: false }),
+              words: text(part.words, `${at}: the length`),
+              subject: text(part.subject, `${at}: the subject`, { most: TEXT }),
+              ask: list(part.ask, `${at}: the questions`, FEW).map(q => text(q, `${at}: a question`, { most: 600, need: true })),
+              optional: part.optional === true,
+            }
+          }),
+        }
+      })
+      return { ok: true, pack }
+    } catch (error) { return { ok: false, error: error.message } }
+  }
+
+  return { GUIDES, SOURCES, PASSAGES, PACK_ID, guide, checkPack }
 })

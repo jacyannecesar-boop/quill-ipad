@@ -3,6 +3,7 @@
  * The words are in ../craft.js (window.QuillCraft). One renderer draws both places:
  *   Craft.open()                     the page, on the guide used last
  *   Craft.mount(el, { compact })     a guide inside any element (the panel passes compact)
+ * Exercises come from sets the writer imports (../craft.js, checkPack); Quill ships with none.
  * Your passages are Style Lab's saved passages with this guide's id in their `guides` list.
  */
 const Craft = (() => {
@@ -13,10 +14,12 @@ const Craft = (() => {
   const prose = text => esc(text).split(/\n\n+/).map(p => `<p>${p.replace(/_([^_]+)_/g, '<em>$1</em>')}</p>`).join('')
   let draft = { author: '', source: '', text: '' }   // a half-typed passage survives changing guides
 
+  let writing = null   // { pack, exercise, part } while an exercise is open to write
+
   function lastGuide() {
     let id = ''
     try { id = localStorage.getItem(LAST_KEY) || '' } catch {}
-    return window.QuillCraft.guide(id) ? id : GUIDES[0].id
+    return id === 'exercises' || window.QuillCraft.guide(id) ? id : GUIDES[0].id
   }
   function remember(id) { try { localStorage.setItem(LAST_KEY, id) } catch {} }
 
@@ -52,10 +55,151 @@ const Craft = (() => {
       </div>
     </article>`
 
+  // ── Exercises ───────────────────────────────────────────────
+  const packs = () => window.quill.craftPacks().catch(() => [])
+  const draftKey = w => `quill_craft_draft:${w.pack.id}:${w.exercise.id}:${w.part}`
+  const readDraft = w => { try { return localStorage.getItem(draftKey(w)) || '' } catch { return '' } }
+  function keepDraft(w, text) {
+    try { if (text) localStorage.setItem(draftKey(w), text); else localStorage.removeItem(draftKey(w)); return true } catch { return false }
+  }
+  const taskHTML = text => esc(text).split(/\n+/).map(p => `<p>${p}</p>`).join('')
+  const whereHTML = (pack, ex) => `<span class="craft-credit">${pack.author ? `${esc(pack.author)}, ` : ''}<em>${esc(pack.title)}</em>${ex.chapter ? `, “${esc(ex.chapter)}”` : ''}${ex.page ? `, ${esc(ex.page)}` : ''}</span>`
+
+  const partHTML = (part, i, ex, pack) => `
+    <div class="craft-part">
+      ${part.title || part.optional ? `<h4>${esc(part.title)}${part.optional ? ' <span class="hint">Optional</span>' : ''}</h4>` : ''}
+      ${taskHTML(part.task)}
+      ${part.words ? `<p class="hint">Length: ${esc(part.words)}</p>` : ''}
+      ${part.subject ? `<p class="hint">Try: ${esc(part.subject)}</p>` : ''}
+      <button type="button" class="btn sm" data-write="${esc(`${pack.id} ${ex.id} ${i}`)}">${readDraft({ pack, exercise: ex, part: i }) ? 'Keep writing' : 'Write this'}</button>
+    </div>`
+
+  const exerciseHTML = (ex, pack) => `
+    <details class="craft-exercise" data-exercise="${esc(ex.id)}">
+      <summary>${esc(ex.title)}</summary>
+      ${ex.aim ? `<p class="craft-aim">${esc(ex.aim)}</p>` : ''}
+      ${ex.parts.map((part, i) => partHTML(part, i, ex, pack)).join('')}
+      ${whereHTML(pack, ex)}
+    </details>`
+
+  function wireWriting(box, all) {
+    box.querySelectorAll('[data-write]').forEach(b => {
+      b.onclick = () => {
+        const [packId, exerciseId, part] = b.dataset.write.split(' ')
+        const pack = all.find(p => p.id === packId)
+        writing = { pack, exercise: pack.exercises.find(x => x.id === exerciseId), part: Number(part), from: lastGuide() }
+        App.openCraft()
+      }
+    })
+  }
+
+  // In a scene guide: the exercises that suit it. The section stays hidden until there are some.
+  async function renderMatching(el, id) {
+    const all = await packs()
+    const box = el.querySelector('[data-craft-exercises]')
+    if (!box?.isConnected) return
+    const html = all.flatMap(pack => pack.exercises.filter(ex => ex.guides.includes(id)).map(ex => exerciseHTML(ex, pack))).join('')
+    box.innerHTML = html
+    box.closest('[data-craft-section]').hidden = !html
+    wireWriting(box, all)
+  }
+
+  // The Exercises tab: every imported set, in its own order, under its chapters.
+  async function renderExercises(box, compact, message = '') {
+    const all = await packs()
+    if (!box.isConnected) return
+    const sets = all.map(pack => {
+      let chapter = null
+      const items = pack.exercises.map(ex => {
+        const head = ex.chapter && ex.chapter !== chapter ? `<h3 class="craft-chapter">${esc(ex.chapter)}</h3>` : ''
+        chapter = ex.chapter
+        return head + exerciseHTML(ex, pack)
+      }).join('')
+      return `<section class="section" data-pack="${esc(pack.id)}">
+        <h2 class="section-label">${esc(pack.title)}${compact ? '' : `<span class="section-actions"><button type="button" class="btn ghost sm" data-remove="${esc(pack.id)}">Remove…</button></span>`}</h2>${items}</section>`
+    }).join('')
+    box.innerHTML = `
+      ${all.length ? '' : '<p class="hint craft-empty">No exercises yet. Import a file of exercises, for example from a craft book you own. They’re kept in your library and nowhere else.</p>'}
+      ${sets}
+      ${compact ? '' : `<div class="btn-row craft-import"><button type="button" class="btn${all.length ? '' : ' primary'}" data-import>Import exercises…</button><span class="hint" role="status" data-import-status>${esc(message)}</span></div>`}`
+    wireWriting(box, all)
+    if (compact) return
+    const status = text => { box.querySelector('[data-import-status]').textContent = text }
+    box.querySelector('[data-import]').onclick = async () => {
+      try {
+        let result = await window.quill.craftImportPack({})
+        if (result.exists) {
+          if (!confirm(`You already have “${result.title}”. Replace it with this file? Your writing is kept.`)) return
+          result = await window.quill.craftImportPack({ filePath: result.filePath, replace: true })
+        }
+        if (result.canceled) return
+        if (!result.ok) { status(`Not imported. ${result.error}`); return }
+        renderExercises(box, compact, `Imported ${result.count} exercise${result.count === 1 ? '' : 's'}.`)
+      } catch (error) { status(`Not imported. ${error.message}`) }
+    }
+    box.querySelectorAll('[data-remove]').forEach(b => {
+      b.onclick = async () => {
+        const pack = all.find(p => p.id === b.dataset.remove)
+        if (!confirm(`Remove “${pack.title}” from Craft? What you’ve saved in Recent reps stays.`)) return
+        try { await window.quill.craftRemovePack({ id: pack.id }); renderExercises(box, compact) } catch (error) { status(`Not removed. ${error.message}`) }
+      }
+    })
+  }
+
+  function renderWriting(el) {
+    const w = writing
+    const part = w.exercise.parts[w.part]
+    const name = [w.exercise.title, part.title].filter(Boolean).join(': ')
+    el.className = 'craft'
+    el.dataset.guide = 'writing'
+    el.innerHTML = `
+      <button type="button" class="btn ghost sm page-back" data-back>‹ Craft</button>
+      <div class="page-head"><h1 class="page-title it long">${esc(name)}</h1></div>
+      <div class="craft-part">${taskHTML(part.task)}
+        ${part.subject ? `<p class="hint">Try: ${esc(part.subject)}</p>` : ''}</div>
+      <textarea class="field craft-writer" data-writer spellcheck="true" aria-label="Your writing" placeholder="Write here. It’s kept as you go."></textarea>
+      <div class="btn-row">
+        <button type="button" class="btn primary" data-save>Save to Recent reps</button>
+        <button type="button" class="btn ghost" data-clear>Clear</button>
+        <span class="hint" data-count></span><span class="hint" role="status" data-status></span>
+      </div>
+      ${part.ask.length ? `<section class="section"><h2 class="section-label">When you’ve finished</h2><ul class="craft-list">${part.ask.map(q => `<li>${esc(q)}</li>`).join('')}</ul></section>` : ''}
+      ${whereHTML(w.pack, w.exercise)}`
+    const $ = s => el.querySelector(s)
+    const area = $('[data-writer]')
+    const count = () => {
+      const n = area.value.trim() ? area.value.trim().split(/\s+/).length : 0
+      $('[data-count]').textContent = `${n} word${n === 1 ? '' : 's'}${part.words ? ` · Length: ${part.words}` : ''}`
+    }
+    area.value = readDraft(w)
+    count()
+    area.oninput = () => { count(); $('[data-status]').textContent = keepDraft(w, area.value) ? '' : 'This device is out of space for drafts. Save before you leave.' }
+    $('[data-back]').onclick = () => { writing = null; mount(el, { id: w.from }) }
+    $('[data-clear]').onclick = () => {
+      if (!area.value || !confirm('Clear what you’ve written here?')) return
+      area.value = ''; keepDraft(w, ''); count()
+    }
+    $('[data-save]').onclick = async () => {
+      const userText = area.value.trim()
+      if (!userText) { $('[data-status]').textContent = 'Write something first.'; return }
+      $('[data-save]').disabled = true
+      try {
+        const result = await window.quill.saveStyleLabRep({ drill: name, prompt: part.task, userText, feedback: '' })
+        if (!result?.ok) throw new Error(result?.error || 'It could not be saved.')
+        StyleLab.kit.bumpStats()
+        if (area.value.trim() === userText) { area.value = ''; keepDraft(w, ''); count() }
+        $('[data-status]').innerHTML = 'Saved. <button type="button" class="btn ghost sm" data-open-rep>Open it</button>'
+        $('[data-open-rep]').onclick = () => { writing = null; App.openFile(result.path) }
+      } catch (error) { $('[data-status]').textContent = `Not saved. ${error.message}` }
+      $('[data-save]').disabled = false
+    }
+    area.focus()
+  }
+
   function section(name, title, body, { compact, open }) {
     return compact
-      ? `<details class="craft-fold" data-craft-section="${name}"${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`
-      : `<section class="section" data-craft-section="${name}"><h2 class="section-label">${title}</h2>${body}</section>`
+      ? `<details class="craft-fold" data-craft-section="${name}"${name === 'exercises' ? ' hidden' : ''}${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`
+      : `<section class="section" data-craft-section="${name}"${name === 'exercises' ? ' hidden' : ''}><h2 class="section-label">${title}</h2>${body}</section>`
   }
 
   function guideHTML(g, compact) {
@@ -67,6 +211,7 @@ const Craft = (() => {
       part('fixes', 'When it isn’t working', `<dl class="craft-fixes">${g.fixes.map(([sign, cure]) => `<div><dt>${esc(sign)}</dt><dd>${esc(cure)}</dd></div>`).join('')}</dl>`),
       part('examples', 'Examples', g.examples.map(classicHTML).join('')),
       part('own', 'Your passages', '<div data-craft-own></div>'),
+      part('exercises', 'Exercises', '<div data-craft-exercises></div>'),
       part('practise', 'Practise this', `
         <div class="craft-practise">${g.drills.map(d => `
           <div><button type="button" class="btn sm" data-drill="${esc(d.drill)}">${esc(StyleLab.kit.DRILLS[d.drill].name)}</button><span class="hint">${esc(d.why)}</span></div>`).join('')}
@@ -77,16 +222,17 @@ const Craft = (() => {
 
   function mount(el, { compact = false, id = lastGuide() } = {}) {
     const g = window.QuillCraft.guide(id)
+    const tabs = [...GUIDES, { id: 'exercises', title: 'Exercises' }]
     remember(id)
     el.classList.add('craft')
     el.classList.toggle('compact', compact)
     el.dataset.guide = id
     const picker = compact
-      ? `<select class="field" data-craft-pick aria-label="Craft guide">${GUIDES.map(x => `<option value="${esc(x.id)}"${x.id === id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`
+      ? `<select class="field" data-craft-pick aria-label="Craft guide">${tabs.map(x => `<option value="${esc(x.id)}"${x.id === id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>`
       : `<div class="page-head"><h1 class="page-title">Craft</h1><p class="page-sub">What to think about before a scene, and what to try when it isn’t working. To keep a guide beside your writing, open the Reference panel (⌘R) and choose Craft.</p></div>
-         <div class="chip-row" role="group" aria-label="Craft guides">${GUIDES.map(x => `<button type="button" class="chip" data-craft-guide="${esc(x.id)}" aria-pressed="${x.id === id}">${esc(x.title)}</button>`).join('')}</div>
-         <p class="craft-line">${esc(g.line)}</p>`
-    el.innerHTML = picker + guideHTML(g, compact)
+         <div class="chip-row" role="group" aria-label="Craft guides">${tabs.map(x => `<button type="button" class="chip" data-craft-guide="${esc(x.id)}" aria-pressed="${x.id === id}">${esc(x.title)}</button>`).join('')}</div>
+         ${g ? `<p class="craft-line">${esc(g.line)}</p>` : ''}`
+    el.innerHTML = picker + (g ? guideHTML(g, compact) : '<div data-craft-all></div>')
 
     const go = next => {
       mount(el, { compact, id: next })
@@ -95,6 +241,7 @@ const Craft = (() => {
     el.querySelectorAll('[data-craft-guide]').forEach(b => { b.onclick = () => go(b.dataset.craftGuide) })
     const pick = el.querySelector('[data-craft-pick]')
     if (pick) pick.onchange = () => go(pick.value)
+    if (!g) return renderExercises(el.querySelector('[data-craft-all]'), compact)
     el.querySelectorAll('[data-drill]').forEach(b => {
       b.onclick = async () => { await App.openFolder('Style Lab', 'stylelab'); StyleLab.openDrill(b.dataset.drill) }
     })
@@ -102,7 +249,7 @@ const Craft = (() => {
       const why = await QuillHelp.run('buildScene')
       if (why) el.querySelector('[data-build-hint]').textContent = `${why}, then come back to this.`
     }
-    return renderOwn(el, id, compact)
+    return Promise.all([renderOwn(el, id, compact), renderMatching(el, id)])
   }
 
   async function renderOwn(el, id, compact) {
@@ -151,7 +298,10 @@ const Craft = (() => {
     }
   }
 
-  const open = () => mount(document.getElementById('craft-inner'))
+  function open() {
+    const el = document.getElementById('craft-inner')
+    return writing ? renderWriting(el) : mount(el)
+  }
 
   return { open, mount }
 })()
