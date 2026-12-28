@@ -13,6 +13,14 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-27', title: 'Saving on the iPad is safer', items: [
+      'Fixed: after a while in the background, the iPad could cut Quill off from its storage. Backups failed with a “database connection is closing” message, and new writing wasn’t being saved. Quill now reconnects by itself.',
+      'If saving ever does stop working, Quill tells you and offers a backup. Back Up Now works even then, and Quill won’t reload for an update while anything is unsaved.',
+      'Fixed: Restore ZIP… in the Recovery Center opened its window behind the Recovery Center.',
+    ] },
+    { date: '2026-12-27', title: 'Daily word counts on every dashboard', items: [
+      'Commonplace and Night desk: point at any bar in the last two weeks, or tap it on the iPad, to see that day’s word count. It works for the last six months too, as it does in Classic.',
+    ] },
     { date: '2026-12-27', title: 'Clearer planning pages', items: [
       'Structure shows your whole story at once: the acts side by side, with every beat in view. Tap a beat to write in it. 3-act, Romance arc and Fantasy romance are at the top, and Fantasy romance runs the quest and the romance across all four acts.',
       'Revision notes has its own page, where Manuscript Audit was. Your notes are on the left, and the one you pick opens in full with the passage it belongs to. Mark it done and the next one opens. The automatic checks are under Checks.',

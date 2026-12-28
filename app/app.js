@@ -1465,6 +1465,7 @@ const App = (() => {
     const modal = document.getElementById('archive-restore-modal')
     const content = document.getElementById('archive-restore-content')
     const status = document.getElementById('archive-restore-status')
+    closeRecoveryCenter()   // it sits above this window and would hide it
     modal.classList.add('show')
     status.classList.toggle('error', !result?.ok)
     status.textContent = result?.ok ? 'Archive verified. Nothing has been changed yet.' : (result?.error || 'This backup could not be inspected.')
@@ -3846,20 +3847,32 @@ ${fileContext}`
       </svg>
       <div class="hm-legend"><span>less</span>${[0, 1, 2, 3, 4].map(lvl => `<i class="hm-${lvl}"></i>`).join('')}<span>more</span></div>
       <div class="hm-tip" hidden></div>`
-    const tipEl = el.querySelector('.hm-tip')
-    el.querySelector('svg').addEventListener('mouseover', event => {
-      const rect = event.target.closest('rect')
-      if (!rect) { tipEl.hidden = true; return }
-      tipEl.textContent = rect.dataset.tip
-      tipEl.hidden = false
-      const box = rect.getBoundingClientRect(), host = el.getBoundingClientRect()
-      tipEl.style.left = `${box.left - host.left + box.width / 2}px`
-      tipEl.style.top = `${box.top - host.top}px`
-    })
-    el.querySelector('svg').addEventListener('mouseleave', () => { tipEl.hidden = true })
+    dayTips(el, 'rect')
   }
 
-  // The last 14 days as bars, one hue, with the best day labelled and the rest in the tooltip.
+  // A day's word count, the moment the pointer is over it, or on a tap (the iPad has no hover).
+  // `mark` is the part of the day the label sits above.
+  function dayTips(host, mark) {
+    const tip = host.querySelector('.hm-tip')
+    const hide = () => { tip.hidden = true }
+    host.onpointerover = event => {
+      const day = event.target.closest('[data-tip]')
+      if (!day) return hide()
+      tip.textContent = day.dataset.tip
+      tip.hidden = false
+      const box = (day.matches(mark) ? day : day.querySelector(mark)).getBoundingClientRect(), frame = host.getBoundingClientRect()
+      const half = tip.offsetWidth / 2
+      tip.style.left = `${Math.max(half, Math.min(frame.width - half, box.left - frame.left + box.width / 2))}px`
+      tip.style.top = `${box.top - frame.top}px`
+    }
+    // Lifting a finger also counts as leaving; after a tap the label stays until the next one.
+    host.onpointerleave = event => { if (event.pointerType === 'mouse') hide() }
+  }
+  document.addEventListener('pointerdown', event => {
+    document.querySelectorAll('.hm-tip').forEach(tip => { if (!tip.parentElement.contains(event.target)) tip.hidden = true })
+  })
+
+  // The last 14 days as bars, one hue, with the best day labelled and every day's count on hover or tap.
   function renderFortnight(stats) {
     const el = document.getElementById('dash-fortnight')
     const days = (Array.isArray(stats.heatmap) ? stats.heatmap : []).slice(-14)
@@ -3874,10 +3887,11 @@ ${fileContext}`
       const date = new Date(day.date + 'T12:00:00')
       const when = date.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })
       const what = day.words ? `${day.words.toLocaleString()} words` : day.active ? 'revision only' : 'no writing'
-      return `<span class="fn-day${day.date === stats.today ? ' today' : ''}" title="${esc(`${when}: ${what}`)}">
+      return `<span class="fn-day${day.date === stats.today ? ' today' : ''}" data-tip="${esc(`${when} · ${what}`)}">
         <span class="fn-track">${index === peak && max ? `<b>${max.toLocaleString()}</b>` : ''}<i data-height="${max ? Math.max(day.words ? 4 : 0, Math.round(day.words / max * 100)) : 0}"></i></span>
         <small>${date.toLocaleDateString('en-US', { weekday:'narrow' })}</small></span>`
-    }).join('')
+    }).join('') + '<div class="hm-tip" hidden></div>'
+    dayTips(el, 'i')
     // The best day leaves room above it for its label; every other bar is in proportion to that.
     el.querySelectorAll('i').forEach(bar => { bar.style.height = `calc((100% - 18px) * ${bar.dataset.height / 100})` })
     const heat = document.getElementById('dash-writing'), toggle = document.getElementById('dash-heat-toggle')

@@ -213,7 +213,7 @@ html.web-phone[data-look=common] #project-workspace-header{padding:var(--sp-2) v
 
 /* Stats and the last two weeks. */
 :is([data-look=common],[data-look=night]) .dash-stat b{font:var(--hw) var(--fs-2xl)/1.25 var(--heading)}
-:is([data-look=common],[data-look=night]) #dash-fortnight:not([hidden]){display:grid;grid-template-columns:repeat(14,1fr);gap:var(--sp-1);margin-top:var(--sp-5)}
+:is([data-look=common],[data-look=night]) #dash-fortnight:not([hidden]){position:relative;display:grid;grid-template-columns:repeat(14,1fr);gap:var(--sp-1);margin-top:var(--sp-5)}
 .fn-day{display:flex;flex-direction:column;gap:var(--sp-1);text-align:center}
 .fn-track{height:88px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--border2)}
 .fn-track i{width:100%;max-width:34px;background:var(--accent);border-radius:var(--r-sm) var(--r-sm) 0 0;flex-shrink:0}

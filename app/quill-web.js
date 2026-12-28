@@ -2232,6 +2232,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
     baselineOf: () => baselineOf,
     changedSinceExportPaths: () => changedSinceExportPaths,
     changesSinceLastExport: () => changesSinceLastExport,
+    dropConnection: () => dropConnection,
     flush: () => flush,
     forgetChanges: () => forgetChanges,
     fsError: () => fsError,
@@ -2244,6 +2245,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
     move: () => move,
     norm: () => norm,
     onChange: () => onChange,
+    onSaveState: () => onSaveState,
     pendingWrites: () => pendingWrites,
     remove: () => remove,
     walk: () => walk,
@@ -2426,12 +2428,57 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
   function openDB() {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      let created = false, late = false;
+      const timer = setTimeout(() => {
+        late = true;
+        reject(new Error("iPad storage did not answer."));
+      }, OPEN_TIMEOUT_MS);
+      req.onupgradeneeded = () => {
+        created = true;
+        req.result.createObjectStore(STORE);
+      };
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        const opened2 = req.result;
+        if (late) {
+          opened2.close();
+          return;
+        }
+        opened2.onclose = () => {
+          if (db === opened2) db = null;
+        };
+        opened2.onversionchange = () => {
+          opened2.close();
+          if (db === opened2) db = null;
+        };
+        resolve({ opened: opened2, created });
+      };
+      req.onerror = () => {
+        clearTimeout(timer);
+        reject(req.error);
+      };
     });
   }
-  function tx(mode, fn) {
+  function reopen() {
+    reopening ||= (async () => {
+      try {
+        db?.close();
+      } catch {
+      }
+      db = null;
+      const { opened: opened2, created } = await openDB();
+      db = opened2;
+      if (created) {
+        for (const p of nodes.keys()) if (isSaved(p)) dirty.add(p);
+        for (const p of baseline.keys()) baselineDirty.add(p);
+        scheduleFlush();
+      }
+    })().finally(() => {
+      reopening = null;
+    });
+    return reopening;
+  }
+  function attempt(mode, fn) {
     return new Promise((resolve, reject) => {
       const t = db.transaction(STORE, mode);
       const store = t.objectStore(STORE);
@@ -2441,13 +2488,25 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
       t.onabort = () => reject(t.error || new Error("Save to iPad storage was aborted."));
     });
   }
+  async function tx(mode, fn) {
+    if (db) {
+      try {
+        return await attempt(mode, fn);
+      } catch (error) {
+        console.warn("iPad storage failed, reconnecting:", error);
+      }
+    }
+    await reopen();
+    return attempt(mode, fn);
+  }
   function localMeta(key, value) {
     if (value === void 0) return meta[key];
     meta[key] = value;
-    if (db) tx("readwrite", (store) => store.put(meta, META_KEY)).catch(console.error);
+    if (loaded) tx("readwrite", (store) => store.put(meta, META_KEY)).catch(console.error);
   }
   async function load() {
-    db = await openDB();
+    db = (await openDB()).opened;
+    loaded = true;
     const all = await new Promise((resolve, reject) => {
       const t = db.transaction(STORE, "readonly");
       const store = t.objectStore(STORE);
@@ -2484,42 +2543,72 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
     children.set(p, /* @__PURE__ */ new Set());
     link(p);
   }
-  function scheduleFlush() {
+  function scheduleFlush(delay = 250) {
     clearTimeout(flushTimer);
-    flushTimer = setTimeout(() => flush().catch((err2) => console.error("Saving to iPad storage failed:", err2)), 250);
+    flushTimer = setTimeout(() => flush().catch(() => {
+    }), delay);
+  }
+  function onSaveState(fn) {
+    saveWatchers.add(fn);
+    return () => saveWatchers.delete(fn);
+  }
+  function reportSave(error) {
+    const was = failures;
+    failures = error ? failures + 1 : 0;
+    if (error) console.error("Saving to iPad storage failed:", error);
+    if (failures === 2 || !failures && was >= 2) for (const fn of saveWatchers) fn({ failed: failures > 0, error });
   }
   function flush() {
     clearTimeout(flushTimer);
-    if (!db || !dirty.size && !baselineDirty.size) return flushing || Promise.resolve();
-    const batch = [...dirty];
-    const bases = [...baselineDirty];
-    dirty.clear();
-    baselineDirty.clear();
-    meta.changedSinceExport = [...changedSinceExport];
-    const run2 = () => tx("readwrite", (store) => {
-      for (const p of batch) {
-        const node2 = nodes.get(p);
-        if (!node2) store.delete(p);
-        else store.put(node2.dir ? { dir: true, mtimeMs: node2.mtimeMs } : { data: node2.data, mtimeMs: node2.mtimeMs }, p);
+    if (!loaded || !dirty.size && !baselineDirty.size) return flushing || Promise.resolve();
+    const run2 = async () => {
+      const batch = [...dirty];
+      const bases = [...baselineDirty];
+      if (!batch.length && !bases.length) return;
+      dirty.clear();
+      baselineDirty.clear();
+      saving = batch.length;
+      meta.changedSinceExport = [...changedSinceExport];
+      try {
+        await tx("readwrite", (store) => {
+          for (const p of batch) {
+            const node2 = nodes.get(p);
+            if (!node2) store.delete(p);
+            else store.put(node2.dir ? { dir: true, mtimeMs: node2.mtimeMs } : { data: node2.data, mtimeMs: node2.mtimeMs }, p);
+          }
+          for (const p of bases) {
+            if (baseline.has(p)) store.put({ data: baseline.get(p) }, BASE_PREFIX + p);
+            else store.delete(BASE_PREFIX + p);
+          }
+          store.put(meta, META_KEY);
+        });
+        reportSave(null);
+      } catch (error) {
+        batch.forEach((p) => dirty.add(p));
+        bases.forEach((p) => baselineDirty.add(p));
+        reportSave(error);
+        scheduleFlush(Math.min(3e4, 1e3 * 2 ** Math.min(failures, 5)));
+        throw error;
+      } finally {
+        saving = 0;
       }
-      for (const p of bases) {
-        if (baseline.has(p)) store.put({ data: baseline.get(p) }, BASE_PREFIX + p);
-        else store.delete(BASE_PREFIX + p);
-      }
-      store.put(meta, META_KEY);
-    }).catch((err2) => {
-      batch.forEach((p) => dirty.add(p));
-      bases.forEach((p) => baselineDirty.add(p));
-      throw err2;
-    });
-    flushing = (flushing || Promise.resolve()).catch(() => {
+    };
+    const mine = (flushing || Promise.resolve()).catch(() => {
     }).then(run2);
-    return flushing;
+    flushing = mine;
+    mine.catch(() => {
+    }).then(() => {
+      if (flushing === mine) flushing = null;
+    });
+    return mine;
   }
   function pendingWrites() {
-    return dirty.size;
+    return dirty.size + saving;
   }
-  var import_path_browserify, DB_NAME, STORE, SAVED, nodes, children, dirty, listeners, db, flushTimer, flushing, changedSinceExport, baseline, baselineDirty, BASE_PREFIX, BASELINE_MAX_BYTES, textLike, isSaved, norm, META_KEY, meta;
+  function dropConnection() {
+    db?.close();
+  }
+  var import_path_browserify, DB_NAME, STORE, SAVED, nodes, children, dirty, listeners, db, loaded, flushTimer, flushing, changedSinceExport, baseline, baselineDirty, BASE_PREFIX, BASELINE_MAX_BYTES, textLike, isSaved, norm, OPEN_TIMEOUT_MS, reopening, META_KEY, meta, failures, saveWatchers, saving;
   var init_vfs = __esm({
     "web/vfs.js"() {
       import_path_browserify = __toESM(require_path_browserify());
@@ -2531,6 +2620,7 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
       dirty = /* @__PURE__ */ new Set();
       listeners = /* @__PURE__ */ new Set();
       db = null;
+      loaded = false;
       flushTimer = null;
       flushing = null;
       changedSinceExport = /* @__PURE__ */ new Set();
@@ -2546,8 +2636,13 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
       };
       nodes.set("/", { dir: true, mtimeMs: Date.now() });
       children.set("/", /* @__PURE__ */ new Set());
+      OPEN_TIMEOUT_MS = 8e3;
+      reopening = null;
       META_KEY = "\0meta";
       meta = {};
+      failures = 0;
+      saveWatchers = /* @__PURE__ */ new Set();
+      saving = 0;
     }
   });
 
@@ -2810,16 +2905,16 @@ var __quillProcess={env:{QUILL_LIBRARY_ROOT:"/Quill",QUILL_DEVICE_NAME:Math.min(
   function printFrame() {
     const frame = el("iframe", { class: "web-print-frame", "aria-hidden": "true" });
     document.body.append(frame);
-    const loaded = () => new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
+    const loaded2 = () => new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
     const contents = {
       loadURL(url) {
-        const done = loaded();
+        const done = loaded2();
         if (url.startsWith("data:text/html")) frame.srcdoc = decodeURIComponent(url.slice(url.indexOf(",") + 1));
         else frame.src = url;
         return done;
       },
       load(p) {
-        const done = loaded();
+        const done = loaded2();
         frame.srcdoc = get(p) ? new TextDecoder().decode(get(p).data) : "";
         return done;
       },
@@ -16219,8 +16314,8 @@ ${sceneRaw}`;
         }
         const available = PROJECT_COLORS.find((color) => !used.has(color.toLowerCase()));
         if (available) return available;
-        for (let attempt = 0; attempt < 256; attempt++) {
-          const digest = crypto2.createHash("sha256").update(`${projectId}:${attempt}`).digest();
+        for (let attempt2 = 0; attempt2 < 256; attempt2++) {
+          const digest = crypto2.createHash("sha256").update(`${projectId}:${attempt2}`).digest();
           const channels = [0, 1, 2].map((index) => 70 + digest[index] % 121);
           const candidate = "#" + channels.map((channel) => channel.toString(16).padStart(2, "0")).join("");
           if (!used.has(candidate)) return candidate;
@@ -21888,7 +21983,7 @@ ${sc.text}`);
         const RESUMES = 3;
         (async () => {
           try {
-            for (let attempt = 0; ; attempt++) {
+            for (let attempt2 = 0; ; attempt2++) {
               let outcome = null;
               const parser = ChatGPT.responsesStream({
                 onText: (delta) => {
@@ -21926,7 +22021,7 @@ ${sc.text}`);
                 return;
               }
               const cut = outcome.code === "stream_cut";
-              if (!cut || attempt >= RESUMES) {
+              if (!cut || attempt2 >= RESUMES) {
                 logChatGPTUsage({ model: requestBody.model, error: outcome.code || "stream_failed" });
                 finishError(!cut ? outcome.message : !text ? CHATGPT_STILL_THINKING : dropped ? `ChatGPT's reply was cut off (${dropped}).` : outcome.message);
                 return;
@@ -23289,7 +23384,8 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
     return data;
   }
   async function exportLibrary() {
-    await flush();
+    await flush().catch(() => {
+    });
     const file = `Quill-${name}-${stamp()}.zip`;
     let data;
     try {
@@ -23304,7 +23400,8 @@ blockquote{border-left:2px solid #2d6a4f;padding:2px 16px;color:#666;font-style:
     if (!saved) return backupStatus({ ok: false, error: "The backup was not saved.", canceled: true });
     localMeta("lastExport", { at: (/* @__PURE__ */ new Date()).toISOString(), file, bytes: data.byteLength });
     markExported();
-    await flush();
+    await flush().catch(() => {
+    });
     return backupStatus({ ok: true });
   }
   function pruneSafetyArchives() {
@@ -24221,13 +24318,28 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   function saveNow() {
     try {
       if (typeof App !== "undefined") App.flushPendingWork?.().catch(() => {
-      }).finally(() => flush());
+      }).then(() => flush()).catch(() => {
+      });
     } catch {
     }
-    flush().catch((error) => console.error("Saving to iPad storage failed:", error));
+    flush().catch(() => {
+    });
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") saveNow();
+    else flush().catch(() => {
+    });
+  });
+  onSaveState(async ({ failed }) => {
+    if (!failed) return;
+    const { response } = await messageBox({
+      message: `Quill can\u2019t save to this ${name} right now`,
+      detail: "Please don\u2019t close Quill. Your writing is still here, and Quill keeps trying to save it. Back up now to keep a copy in iCloud Drive.",
+      buttons: ["Keep Writing", "Back Up Now"],
+      defaultId: 1,
+      cancelId: 0
+    });
+    if (response === 1) await handlerFor("backup-cloud-library")({});
   });
   window.addEventListener("pagehide", saveNow);
   window.addEventListener("beforeunload", (event2) => {
@@ -24255,7 +24367,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-27T08:07:13.039Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T05:37:03.235Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
@@ -24272,8 +24384,17 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
         if (typeof App !== "undefined") await App.flushPendingWork?.();
       } catch {
       }
-      await flush().catch(() => {
-      });
+      try {
+        await flush();
+      } catch {
+      }
+      if (pendingWrites()) {
+        await messageBox({
+          message: "Quill didn\u2019t reload",
+          detail: `Some of your work couldn\u2019t be saved on this ${name}, and reloading would lose it. Back up in Settings \u2192 Backups first, then close and reopen Quill.`
+        });
+        return;
+      }
       location.reload();
     }, { once: true });
   }
