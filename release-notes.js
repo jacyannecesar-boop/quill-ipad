@@ -13,6 +13,10 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'Smoother typewriter scrolling', items: [
+      'Fixed: with typewriter scrolling on, adding to the middle of a scene made the page crawl while you typed and lurch when you paused. The line you’re on now glides to its place and stays there.',
+      'Fixed: at some window widths, the page hopped down a row and back each time Quill saved.',
+    ] },
     { date: '2026-12-28', title: 'Craft guides for the scene you’re writing', items: [
       'Craft has six guides: action and fights, emotional register, romance and intimacy, suspense and dread, dialogue and arguments, and quiet and grief scenes. Open it from the open book in the strip at the left.',
       'Each has questions to ask before you write, reminders, what to try when it isn’t working, and short passages from classic novels with notes on how they work.',

@@ -5702,6 +5702,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 /* Keep every tool in the header. Wrap at narrow widths instead of hiding commands. */
 #toolbar{height:auto;min-height:40px;flex-wrap:wrap;row-gap:4px;padding-top:6px;padding-bottom:6px}
 #toolbar > button,#toolbar > select,#toolbar > .font-size-stepper,#tb-right{flex-shrink:0}
+/* One width for every message: a longer one could wrap the toolbar and push the page down on each save. */
+#toolbar #save-indicator{min-width:52px;text-align:right}
 body.focus #toolbar{height:0;min-height:0;padding-top:0;padding-bottom:0}
 #name-location{margin:14px 0 6px}
 #name-location[hidden],#name-act-row[hidden],#name-chapter-row[hidden]{display:none}

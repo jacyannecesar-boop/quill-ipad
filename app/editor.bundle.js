@@ -21615,20 +21615,48 @@ ${prefix}
     });
     return new Slice(Fragment.fromArray(blocks3), 0, 0);
   }
-  function scrollTypewriter(view) {
+  function typewriterOffset(view, wrap2) {
     try {
-      if (globalThis.localStorage?.getItem("quill_typewriter") !== "on") return;
+      if (!wrap2 || view.isDestroyed || globalThis.localStorage?.getItem("quill_typewriter") !== "on") return null;
       const active = document.activeElement;
-      if (active && active !== view.dom && view.dom.contains(active)) return;
-      const wrap2 = document.getElementById("editor-wrap");
-      if (!wrap2) return;
-      const coords = view.coordsAtPos(view.state.selection.head);
+      if (active && active !== view.dom && view.dom.contains(active)) return null;
       const rect = wrap2.getBoundingClientRect();
-      if (!rect.height) return;
-      const delta = coords.top - (rect.top + rect.height * 0.4);
-      if (Math.abs(delta) > 5) wrap2.scrollBy({ top: delta, behavior: "smooth" });
+      if (!rect.height) return null;
+      return view.coordsAtPos(view.state.selection.head).top - (rect.top + rect.height * 0.4);
     } catch {
+      return null;
     }
+  }
+  var GLIDE_MS = 60;
+  function typewriterGlide(view) {
+    let frame = null;
+    let last = 0;
+    const stop = () => {
+      if (frame != null) cancelAnimationFrame(frame);
+      frame = null;
+    };
+    const step = (now) => {
+      frame = null;
+      const wrap2 = document.getElementById("editor-wrap");
+      const offset = typewriterOffset(view, wrap2);
+      if (offset == null || Math.abs(offset) < (last ? 1 : 5)) return;
+      const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const elapsed = last ? Math.min(now - last, 50) : 16;
+      last = now;
+      const eased = Math.abs(offset) * (1 - Math.exp(-elapsed / GLIDE_MS));
+      const before = wrap2.scrollTop;
+      wrap2.scrollTop = before + Math.sign(offset) * (still ? Math.abs(offset) : Math.min(Math.abs(offset), Math.max(1, eased)));
+      if (!still && wrap2.scrollTop !== before) frame = requestAnimationFrame(step);
+    };
+    return {
+      start() {
+        if (frame == null) {
+          last = 0;
+          frame = requestAnimationFrame(step);
+        }
+      },
+      stop
+    };
   }
   var SCROLLERS = "#editor-wrap, #chapter-scroll, .versions-scroll";
   function scrollCaretOnWeb(view) {
@@ -21693,15 +21721,8 @@ ${prefix}
           }
         },
         view(view) {
-          let frame = null;
+          const glide = typewriterGlide(view);
           let pointerActive = false;
-          const schedule = () => {
-            if (frame != null) cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => {
-              frame = null;
-              scrollTypewriter(view);
-            });
-          };
           let releaseTimer = null;
           const onPointerDown = () => {
             clearTimeout(releaseTimer);
@@ -21722,19 +21743,24 @@ ${prefix}
           window.addEventListener("touchend", onPointerUp, capture);
           window.addEventListener("pointercancel", onPointerUp, capture);
           window.addEventListener("dragend", onPointerUp);
+          window.addEventListener("wheel", glide.stop, capture);
+          window.addEventListener("pointerdown", glide.stop, capture);
           return {
             update(_view, previous) {
               const docChanged = !previous.doc.eq(view.state.doc);
               const selectionChanged = !previous.selection.eq(view.state.selection);
               if (writingBehaviorKey.getState(previous) !== writingBehaviorKey.getState(view.state)) {
-                schedule();
+                glide.start();
                 return;
               }
               if (!docChanged && !selectionChanged) return;
-              if (docChanged || !pointerActive && view.state.selection.empty) schedule();
+              if (docChanged || !pointerActive && view.state.selection.empty) glide.start();
+              else glide.stop();
             },
             destroy() {
-              if (frame != null) cancelAnimationFrame(frame);
+              glide.stop();
+              window.removeEventListener("wheel", glide.stop, capture);
+              window.removeEventListener("pointerdown", glide.stop, capture);
               clearTimeout(releaseTimer);
               view.dom.removeEventListener("mousedown", onPointerDown);
               view.dom.removeEventListener("pointerdown", onPointerDown, capture);
