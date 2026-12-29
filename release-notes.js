@@ -13,6 +13,9 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-28', title: 'A Craft guide for mystery scenes', items: [
+      'Choose “a mystery scene” in Craft for cards on planting clues, false leads, interviews, talking through a theory, and playing fair. Its examples are from The Moonstone and Sherlock Holmes.',
+    ] },
     { date: '2026-12-28', title: 'Craft is a deck of cards', items: [
       'Say what you’re writing, pick a pile (Ask yourself, Remember, Fix it, Examples or Practise) and read one card at a time. Move with the buttons, the arrow keys or a swipe.',
       'Example cards highlight the phrases their notes talk about.',

@@ -14,7 +14,7 @@ const Craft = (() => {
   const { GUIDES, SOURCES, PASSAGES } = window.QuillCraft
   const PILES = [['ask', 'Ask yourself'], ['remember', 'Remember'], ['fix', 'Fix it'], ['examples', 'Examples'], ['practise', 'Practise']]
   // How each guide finishes “I'm writing…”.
-  const WRITING = { action: 'an action scene', register: 'a scene with a strong mood', romance: 'a romantic scene', erotic: 'an erotic scene', suspense: 'a suspenseful scene', dialogue: 'an argument', quiet: 'a quiet scene' }
+  const WRITING = { action: 'an action scene', register: 'a scene with a strong mood', romance: 'a romantic scene', erotic: 'an erotic scene', suspense: 'a suspenseful scene', mystery: 'a mystery scene', dialogue: 'an argument', quiet: 'a quiet scene' }
   const esc = s => escapeHtml(String(s == null ? '' : s))
   // Classic texts mark italics with _underscores_, as Project Gutenberg does.
   const paragraphs = html => html.split(/\n\n+/).map(p => `<p>${p.replace(/_([^_]+)_/g, '<em>$1</em>')}</p>`).join('')

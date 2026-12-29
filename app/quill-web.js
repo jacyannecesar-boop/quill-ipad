@@ -12025,6 +12025,11 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
           lithubsex: { author: "Lit Hub", title: "How to Write a Good Sex Scene" },
           miller: { author: "Beth Miller", title: "8 Dos and Don\u2019ts of How to Write Sex Scenes That Work" },
           harrington: { author: "R. K. Harrington", title: "Heart-Racing Scenes: What Do Suspense and Sex Scenes Have in Common?" },
+          calvin: { author: "Kris Calvin", title: "Planting Clues: Red Herrings That Fool but Don\u2019t Frustrate Your Readers" },
+          craven: { author: "Jen Craven", title: "How to Plant Clues Without Giving Away the Ending" },
+          martin: { author: "Tiffany Yates Martin", title: "The Big Reveal" },
+          smith: { author: "Carrie Smith", title: "6 Tips for Writing a Great Police Procedural" },
+          berry: { author: "Connie Berry", title: "Dark Secrets and Dastardly Lies: Ramping Up a Killer Plot" },
           simmonds: { author: "Natali Simmonds", title: "How to Write Intimate Scenes Without the Cringe" },
           morrissey: { author: "Bridget Morrissey", title: "3 Tips for Writing an Effective Love Scene" },
           child: { author: "Lee Child", title: "A Simple Way to Create Suspense" },
@@ -12033,6 +12038,28 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
           frese: { author: "Heather Frese", title: "5 Tips for Writing About Grief" }
         };
         const PASSAGES = {
+          "moonstone-smear": {
+            author: "Wilkie Collins",
+            work: "The Moonstone",
+            where: "First Period, Chapter 11, 1868",
+            text: "\u201CNow, then, you women, go downstairs again, every one of you. I won\u2019t have you here. Look!\u201D says Mr. Superintendent, suddenly pointing to a little smear of the decorative painting on Miss Rachel\u2019s door, at the outer edge, just under the lock. \u201CLook what mischief the petticoats of some of you have done already. Clear out! clear out!\u201D Rosanna Spearman, who was nearest to him, and nearest to the little smear on the door, set the example of obedience, and slipped off instantly to her work. The rest followed her out.",
+            notes: [
+              { at: "suddenly pointing to a little smear", note: "The clue is shown to everyone in the room, and to us. Nothing is held back." },
+              { at: "Look what mischief the petticoats of some of you have done already", note: "It arrives with a wrong explanation attached. We take the explanation and stop looking at the smear." },
+              { at: "nearest to him, and nearest to the little smear on the door", note: "A second detail about the smear, tucked inside a sentence about who leaves first." }
+            ]
+          },
+          "holmes-steps": {
+            author: "Arthur Conan Doyle",
+            work: "A Scandal in Bohemia",
+            where: "The Adventures of Sherlock Holmes, 1892",
+            text: "\u201CQuite so,\u201D he answered, lighting a cigarette, and throwing himself down into an armchair. \u201CYou see, but you do not observe. The distinction is clear. For example, you have frequently seen the steps which lead up from the hall to this room.\u201D\n\n\u201CFrequently.\u201D\n\n\u201CHow often?\u201D\n\n\u201CWell, some hundreds of times.\u201D\n\n\u201CThen how many are there?\u201D\n\n\u201CHow many? I don\u2019t know.\u201D\n\n\u201CQuite so! You have not observed. And yet you have seen. That is just my point. Now, I know that there are seventeen steps, because I have both seen and observed.\u201D",
+            notes: [
+              { at: "You see, but you do not observe", note: "The idea comes in seven words, and then he proves it on something ordinary." },
+              { at: "How many? I don\u2019t know.", note: "We don\u2019t know either. The detective gets ahead of us fairly, using something we could have noticed." },
+              { at: "I know that there are seventeen steps", note: "An exact number. One hard fact shows his skill better than a page of praise." }
+            ]
+          },
           "awakening-lamp": {
             author: "Kate Chopin",
             work: "The Awakening",
@@ -12400,6 +12427,50 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
             drills: [
               { drill: "pacing-gym", why: "Stretch one moment without adding events." },
               { drill: "sensory-anchor", why: "Build the threat from sound, smell and touch." }
+            ]
+          },
+          {
+            id: "mystery",
+            title: "Mystery and clues",
+            line: "Show the reader everything. Just don\u2019t tell them which part matters.",
+            questions: [
+              "What does the reader learn here that they didn\u2019t know before?",
+              "What does each person in the scene want to keep quiet?",
+              "Which detail will matter later, and what is drawing the eye away from it?",
+              "What does your detective believe at the end of this scene, and are they right?",
+              "What new question sends us into the next scene?"
+            ],
+            reminders: [
+              { say: "Know the answer before you plant the clue.", more: "Work backwards from the truth. Ask what a reader would need to have seen for the ending to feel earned.", source: "craven" },
+              { say: "Make the clue look unimportant.", more: "Bury it under tension, a joke or something more pressing, so it only matters in hindsight.", source: "craven" },
+              { say: "Give everyone a secret.", more: "Most of them have nothing to do with the crime. Know why each person is hiding theirs, and their evasions will ring true.", source: "calvin" },
+              { say: "Let witnesses disagree.", more: "Two people can see the same thing and tell it differently. The reader has to wonder who is lying and who is only mistaken.", source: "craven" },
+              { say: "Make a false lead move the story.", more: "A red herring shouldn\u2019t just waste time. Chasing it should turn up something, or change something.", source: "smith" },
+              { say: "Use dead ends to narrow the field.", more: "Each secret that turns out to be innocent leaves fewer people who could have done it.", source: "berry" },
+              { say: "Bring the culprit in early.", more: "Readers want a fair chance to guess. Let them meet the guilty person in the first third, along with everyone else.", source: "smith" },
+              { say: "Don\u2019t make everything a mystery.", more: "Give us enough to know who these people are and what\u2019s at stake. A few missing pieces pull us on. Too many leave us nothing to hold.", source: "martin" }
+            ],
+            sentences: [
+              "Put the clue in the middle of a list or a paragraph. First and last are where readers look.",
+              "After a clue, give us something louder: an interruption, a threat, a laugh.",
+              "Describe what your detective sees before you say what they make of it.",
+              "In an interview, let one question go unanswered, and have someone notice.",
+              "Give times, places and objects exactly. Vague evidence can\u2019t be tested.",
+              "When someone lies, let them add one detail too many."
+            ],
+            fixes: [
+              ["The clue sticks out.", "Give it a second job. It should also be showing character, setting the place or getting a laugh."],
+              ["My interview is just questions and answers.", "Give the witness something to protect and something they want from the detective. Then let them ask a question back."],
+              ["The theory scene is a lecture.", "Split the theory between two people who disagree. One builds it and the other knocks pieces off."],
+              ["The reader will guess too soon.", "Keep the clue and strengthen the wrong explanation beside it."],
+              ["The solution comes out of nowhere.", "List what points to it, then go back and plant at least three of those things in plain sight."],
+              ["My detective gets lucky.", "Make them earn it: a question nobody else asked, or two known facts put side by side."]
+            ],
+            examples: ["moonstone-smear", "holmes-steps"],
+            drills: [
+              { drill: "dialogue-spar", why: "Write an interview where one side is hiding something." },
+              { drill: "pov-lens", why: "Describe one room as two witnesses would." },
+              { drill: "interiority", why: "Find what a suspect thinks, hides and gives away." }
             ]
           },
           {
@@ -25308,7 +25379,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-28T22:47:15.777Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-29T00:51:11.983Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
