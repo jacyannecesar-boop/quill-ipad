@@ -131,4 +131,5 @@ html.web-phone #view-author .ahq-goals{grid-template-columns:1fr}
 html.web-phone #view-author .ahq-pipe{grid-auto-flow:row;grid-auto-columns:auto;overflow:visible}
 html.web-phone #view-author .ahq-col-stage{min-height:0}
 html.web-phone #view-author .ahq-col-stage:not(:has(.ahq-card)){display:none}
+html.web-phone #view-author .ahq-col-cards{display:grid;grid-template-columns:1fr 1fr}
 html.web-phone #view-author .ahq-card{cursor:default}

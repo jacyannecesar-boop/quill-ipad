@@ -329,7 +329,7 @@ const AuthorHQ = (() => {
     save(); render(); toast(`Goal added: ${t.label}`)
   }
 
-  // One column per stage; drag a card to move the book along (or use ‹ ›).
+  // One column per stage, holding square tiles; drag a tile to move the book along (or use ‹ ›).
   function pipelineHTML() {
     const books = _author.books.filter(inPen)
     const order = (a, b) => (a.series || '').localeCompare(b.series || '') || (a.seriesNo ?? 99) - (b.seriesNo ?? 99) || a.title.localeCompare(b.title)
@@ -337,8 +337,7 @@ const AuthorHQ = (() => {
       const list = books.filter(b => b.stage === s.id).sort(order)
       return `<div class="ahq-col-stage s-${s.id}" data-stage-col="${s.id}" role="listitem">
         <div class="ahq-col-head"><span>${esc(s.label)}</span><span class="ahq-col-count">${list.length || ''}</span></div>
-        <div class="ahq-col-cards">${list.map(pipeCardHTML).join('')}
-          ${s.id === 'idea' ? `<button type="button" class="ahq-pipe-add ahq-edit" data-act="new-book">+ Book</button>` : ''}</div>
+        <div class="ahq-col-cards">${list.map(pipeCardHTML).join('')}</div>
       </div>`
     }).join('')}</div>`
   }
@@ -346,21 +345,20 @@ const AuthorHQ = (() => {
   function pipeCardHTML(book) {
     const p = progressOf(book)
     const pen = penById(book.penNameId)
-    const i = p.stageIndex
+    const prev = A().STAGES[p.stageIndex - 1], next = A().STAGES[p.stageIndex + 1]
+    // One short line under the title: the column already names the stage.
+    const line = p.stagePct != null ? `${p.stagePct}% drafted`
+      : book.series ? `${book.series}${book.seriesNo != null ? ` #${book.seriesNo}` : ''}`
+      : pen && !_pen ? pen.name : ''
+    const move = (dir, stage, label) => stage ? `<button type="button" class="btn ghost sm ahq-card-move ahq-edit ${dir < 0 ? 'back' : 'on'}" data-stage-move="${esc(book.id)}" data-dir="${dir}" aria-label="Move ${esc(book.title)} to ${esc(stage.label)}" title="Move to ${esc(stage.label)}">${label}</button>` : ''
     return `<div class="ahq-card" data-book-card="${esc(book.id)}" data-color="${esc(pen?.color || '#888888')}">
-      <button type="button" class="ahq-card-open" data-open-book="${esc(book.id)}">
-        ${coverHTML(book, 'mini')}
-        <span class="ahq-card-text">
-          <span class="ahq-card-title">${esc(book.title)}</span>
-          ${book.series ? `<span class="ahq-card-meta">${esc(book.series)}${book.seriesNo != null ? ` #${book.seriesNo}` : ''}</span>` : pen && !_pen ? `<span class="ahq-card-meta">${esc(pen.name)}</span>` : ''}
-          <span class="ahq-card-line">${esc(A().progressLine(p, book))}</span>
-        </span>
+      <button type="button" class="ahq-card-open" data-open-book="${esc(book.id)}" title="${esc(book.title)}">
+        ${coverHTML(book, 'tile')}
+        <span class="ahq-card-title">${esc(book.title)}</span>
+        ${line ? `<span class="ahq-card-line">${esc(line)}</span>` : ''}
       </button>
       ${p.stagePct != null ? bar(p.stagePct) : ''}
-      <div class="ahq-card-move ahq-edit">
-        <button type="button" class="btn ghost sm" data-stage-move="${esc(book.id)}" data-dir="-1" ${i <= 0 ? 'disabled' : ''} aria-label="Back a stage" title="Back a stage">‹</button>
-        <button type="button" class="btn ghost sm" data-stage-move="${esc(book.id)}" data-dir="1" ${i >= A().STAGES.length - 1 ? 'disabled' : ''} aria-label="On a stage" title="On a stage">›</button>
-      </div>
+      ${move(-1, prev, '‹')}${move(1, next, '›')}
     </div>`
   }
 

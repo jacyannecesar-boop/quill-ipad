@@ -13,6 +13,9 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-29', title: 'Square tiles on the book pipeline', items: [
+      'In Author HQ, each book on the pipeline is now a square tile with a bigger cover and its title underneath. Drag a tile to another stage, or use the arrows beside its cover.',
+    ] },
     { date: '2026-12-29', title: 'Pirate and sea-fantasy covers for your ideas', items: [
       'Ten new drawings: a siren on the rocks, his false reflection, a merman with a pearl, a sea dragon, a kraken, a drowned god, a sunken temple, a ghost galleon, a black flag and a sea map. On an idea’s ⋯ menu, choose Change cover… and look under Pirates and the deep.',
     ] },
