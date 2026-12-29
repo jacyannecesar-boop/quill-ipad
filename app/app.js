@@ -206,7 +206,6 @@ const App = (() => {
     initSectionCollapse('ideas', 'ideas-section-caret', 'ideas-sidebar-section')
     AuthorHQ.init()
     document.getElementById('author-hq-open')?.addEventListener('click', () => openAuthorHQ())
-    initSectionCollapse('projects', 'projects-section-caret', 'projects-sidebar-heading')
 
     // tag back button
     document.getElementById('tag-back-btn').onclick = () => {

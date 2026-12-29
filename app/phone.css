@@ -22,6 +22,7 @@ html.web-phone #main{width:100%}
 /* Rows a fingertip can hit, in text a phone can read. */
 html.web-phone .folder-row,html.web-phone .file-row{min-height:44px;align-items:center;font-size:16px;padding:6px 10px}
 html.web-phone .sidebar-flush-header,html.web-phone #practice-sidebar-section>*,html.web-phone #ideas-sidebar-section>*{min-height:40px}
+html.web-phone #tree-wrap .tree-kind{min-height:44px}
 html.web-phone #sidebar .icon-btn{min-width:40px;min-height:40px}
 html.web-phone #web-sidebar-close svg{width:20px;height:20px}
 html.web-phone #sidebar-footer{justify-content:space-between}

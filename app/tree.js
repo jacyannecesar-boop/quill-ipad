@@ -94,9 +94,6 @@ const Tree = (() => {
     // import lives with New Project: it is another way to start one
     document.getElementById('np-import-btn')?.addEventListener('click', runImport)
 
-    // sidebar Projects + button
-    document.getElementById('project-new-btn-sidebar')?.addEventListener('click', showProjectModal)
-
     // idea new button in sidebar
     document.getElementById('idea-new-btn-sidebar')?.addEventListener('click', async () => {
       App.showView('ideas')
@@ -652,13 +649,12 @@ const Tree = (() => {
   }
 
   // ── Practice section: renders "STYLE LAB" as a tree-type-header
-  // (matching the NOVELS/JOURNALS subsection style under PROJECTS),
+  // (a small label, like the idea groups),
   // with three fixed children below: Recent Reps / Saved Lines / Saved Passages.
   function renderPracticeSection(wrap, openPaths) {
     const STYLELAB_KEY = 'Style Lab'
     const isOpen = openPaths.has(STYLELAB_KEY) || localStorage.getItem('quill_stylelab_expanded') !== '0'
 
-    // Subsection header — matches .tree-type-header used by Novels/Journals
     const header = document.createElement('div')
     header.className = 'tree-type-header collapsible' + (isOpen ? '' : ' collapsed')
     header.dataset.path = STYLELAB_KEY
@@ -752,30 +748,27 @@ const Tree = (() => {
       const collapsedMap = JSON.parse(localStorage.getItem('quill_sections_collapsed') || '{}')
       const renderGroup = (type) => {
         if (!groups[type] || groups[type].length === 0) return
-        const typeCount = Object.keys(groups).length
         const isCollapsed = !!collapsedMap[type]
-        if (typeCount > 1) {
-          const header = document.createElement('div')
-          header.className = 'tree-type-header collapsible' + (isCollapsed ? ' collapsed' : '')
-          header.dataset.groupType = type
-          const caret = document.createElement('span')
-          caret.className = 'section-caret'
-          caret.textContent = '▸'
-          header.appendChild(caret)
-          const label = document.createElement('span')
-          label.textContent = GROUP_LABELS[type] || type
-          header.appendChild(label)
-          header.addEventListener('click', () => {
-            const map = JSON.parse(localStorage.getItem('quill_sections_collapsed') || '{}')
-            map[type] = !map[type]
-            localStorage.setItem('quill_sections_collapsed', JSON.stringify(map))
-            header.classList.toggle('collapsed', !!map[type])
-            groupWrap.classList.toggle('collapsed', !!map[type])
-          })
-          wrap.appendChild(header)
-        }
+        const header = document.createElement('div')
+        header.className = 'tree-type-header tree-kind collapsible' + (isCollapsed ? ' collapsed' : '')
+        header.dataset.groupType = type
+        const caret = document.createElement('span')
+        caret.className = 'section-caret'
+        caret.textContent = '▸'
+        header.appendChild(caret)
+        const label = document.createElement('span')
+        label.textContent = GROUP_LABELS[type] || type
+        header.appendChild(label)
+        header.addEventListener('click', () => {
+          const map = JSON.parse(localStorage.getItem('quill_sections_collapsed') || '{}')
+          map[type] = !map[type]
+          localStorage.setItem('quill_sections_collapsed', JSON.stringify(map))
+          header.classList.toggle('collapsed', !!map[type])
+          groupWrap.classList.toggle('collapsed', !!map[type])
+        })
+        wrap.appendChild(header)
         const groupWrap = document.createElement('div')
-        groupWrap.className = 'tree-group' + (isCollapsed && typeCount > 1 ? ' collapsed' : '')
+        groupWrap.className = 'tree-group' + (isCollapsed ? ' collapsed' : '')
         groupWrap.dataset.groupType = type
         wrap.appendChild(groupWrap)
         groups[type].forEach(child => renderTreeItem(child, groupWrap, 0, 'novel', openPaths))

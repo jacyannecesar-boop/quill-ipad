@@ -13,6 +13,11 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-29', title: 'A simpler project list', items: [
+      'Novels, Journals and Scratch are now the headings in the sidebar, and each still opens and closes. The Projects heading above them is gone.',
+      'To start a project, use the folder button at the top of the sidebar.',
+      'The painted tiles now always stay at the foot of the sidebar.',
+    ] },
     { date: '2026-12-29', title: 'Square tiles on the book pipeline', items: [
       'In Author HQ, each book on the pipeline is now a square tile with a bigger cover and its title underneath. Drag a tile to another stage, or use the arrows beside its cover.',
     ] },
