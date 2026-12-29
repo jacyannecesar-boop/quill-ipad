@@ -13,6 +13,10 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-29', title: 'Craft guides for attraction and disclosures', items: [
+      'Choose “a spark of attraction” in Craft for noticing, wanting and hiding it, before anything happens between them.',
+      'Choose “a confession or a reveal” for secrets: why now, how it comes out, how much they hold back, and how the other person takes it.',
+    ] },
     { date: '2026-12-29', title: 'Craft guides for magical compulsion, openings, point of view and your world', items: [
       'Choose “a scene of magical compulsion” in Craft for cards on vampire blood, glamour, commands and bonds: the rules, how it feels from inside, resisting, desire you can’t trust, and what happens afterwards.',
       'The Skills group has three more: an opening or an ending, writing in a close point of view, and a scene that explains your world.',

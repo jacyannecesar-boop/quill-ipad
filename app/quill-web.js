@@ -12041,6 +12041,11 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
           richarddump: { author: "Moriah Richard", title: "Writing Mistakes Writers Make: Info Dumping" },
           richardworld: { author: "Moriah Richard", title: "3 Do\u2019s and Don\u2019ts of World-Building for Writers" },
           athans: { author: "Philip Athans", title: "Science Fiction Writing Tips: How to Make a Vampire Not Suck" },
+          wilson: { author: "Sariah Wilson", title: "Flying Sparks: 5 Tips for Writing \u201CClean Romance\u201D" },
+          mcelroy: { author: "Ciera Horton McElroy", title: "4 Ways To Add Spice but Not Smut in Fiction" },
+          rose: { author: "Karen Rose", title: "How to Build Romantic Tension in a Romantic Thriller Scene" },
+          cravensecrets: { author: "Jen Craven", title: "10 Secrets for Using Secrets in Your Fiction" },
+          arya: { author: "Monica Arya", title: "8 Tips for Revealing Secrets in a Thriller Novel" },
           simmonds: { author: "Natali Simmonds", title: "How to Write Intimate Scenes Without the Cringe" },
           morrissey: { author: "Bridget Morrissey", title: "3 Tips for Writing an Effective Love Scene" },
           child: { author: "Lee Child", title: "A Simple Way to Create Suspense" },
@@ -12049,6 +12054,54 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
           frese: { author: "Heather Frese", title: "5 Tips for Writing About Grief" }
         };
         const PASSAGES = {
+          "darcy-eyes": {
+            author: "Jane Austen",
+            work: "Pride and Prejudice",
+            where: "Chapter 6, 1813",
+            text: "But no sooner had he made it clear to himself and his friends that she had hardly a good feature in her face, than he began to find it was rendered uncommonly intelligent by the beautiful expression of her dark eyes. To this discovery succeeded some others equally mortifying. Though he had detected with a critical eye more than one failure of perfect symmetry in her form, he was forced to acknowledge her figure to be light and pleasing; and in spite of his asserting that her manners were not those of the fashionable world, he was caught by their easy playfulness. Of this she was perfectly unaware: to her he was only the man who made himself agreeable nowhere, and who had not thought her handsome enough to dance with.",
+            notes: [
+              { at: "hardly a good feature in her face", note: "He\u2019s just finished deciding against her. The joke is how quickly it falls apart." },
+              { at: "rendered uncommonly intelligent by the beautiful expression of her dark eyes", note: "One feature, and what he reads in it. Attraction here is a change of mind." },
+              { at: "equally mortifying", note: "He doesn\u2019t enjoy this. Being drawn to someone against your will is funny, and it\u2019s tense." },
+              { at: "Of this she was perfectly unaware", note: "The reader knows and she doesn\u2019t. That gap can feed a hundred pages." }
+            ]
+          },
+          "thornton-bracelet": {
+            author: "Elizabeth Gaskell",
+            work: "North and South",
+            where: "Chapter 10, 1855",
+            text: "She looked as if she was not attending to the conversation, but solely busy with the tea-cups, among which her round ivory hands moved with pretty, noiseless, daintiness. She had a bracelet on one taper arm, which would fall down over her round wrist. Mr. Thornton watched the replacing of this troublesome ornament with far more attention than he listened to her father. It seemed as if it fascinated him to see her push it up impatiently until it tightened her soft flesh; and then to mark the loosening\u2014the fall. He could almost have exclaimed\u2014\u201CThere it goes again!\u201D",
+            notes: [
+              { at: "solely busy with the tea-cups", note: "She isn\u2019t doing anything to attract him. She\u2019s making tea." },
+              { at: "would fall down over her round wrist", note: "One small thing that keeps moving. His eye goes to it, and so does ours." },
+              { at: "with far more attention than he listened to her father", note: "Someone is talking to him, and he\u2019s lost the thread. We can measure how far gone he is." },
+              { at: "\u201CThere it goes again!\u201D", note: "He nearly says it aloud. A stern man is delighted by a bracelet, and that tells us everything." }
+            ]
+          },
+          "tess-confession": {
+            author: "Thomas Hardy",
+            work: "Tess of the d\u2019Urbervilles",
+            where: "Chapter 34, 1891",
+            text: "\u201CIt cannot\u2014O no, it cannot!\u201D She jumped up joyfully at the hope. \u201CNo, it cannot be more serious, certainly,\u201D she cried, \u201Cbecause \u2019tis just the same! I will tell you now.\u201D\n\nShe sat down again.\n\nTheir hands were still joined. The ashes under the grate were lit by the fire vertically, like a torrid waste. Imagination might have beheld a Last Day luridness in this red-coaled glow, which fell on his face and hand, and on hers, peering into the loose hair about her brow, and firing the delicate skin underneath. A large shadow of her shape rose upon the wall and ceiling. She bent forward, at which each diamond on her neck gave a sinister wink like a toad\u2019s; and pressing her forehead against his temple she entered on her story of her acquaintance with Alec d\u2019Urberville and its results, murmuring the words without flinching, and with her eyelids drooping down.",
+            notes: [
+              { at: "She jumped up joyfully at the hope", note: "He has just confessed the same thing, so she thinks she\u2019s safe. Hope makes the telling worse to watch." },
+              { at: "Their hands were still joined.", note: "We\u2019re made to notice it now, because we\u2019re waiting to see who lets go." },
+              { at: "each diamond on her neck gave a sinister wink", note: "The room knows before she does. The dread is in the light and the jewels." },
+              { at: "entered on her story", note: "We don\u2019t hear a word of it. The reader already knows, so Hardy saves the room for what comes after." }
+            ]
+          },
+          "lanyon-jekyll": {
+            author: "Robert Louis Stevenson",
+            work: "Strange Case of Dr Jekyll and Mr Hyde",
+            where: "Chapter 9, 1886",
+            text: "\u201CO God!\u201D I screamed, and \u201CO God!\u201D again and again; for there before my eyes\u2014pale and shaken, and half fainting, and groping before him with his hands, like a man restored from death\u2014there stood Henry Jekyll!\n\nWhat he told me in the next hour, I cannot bring my mind to set on paper. I saw what I saw, I heard what I heard, and my soul sickened at it; and yet now when that sight has faded from my eyes, I ask myself if I believe it, and I cannot answer.",
+            notes: [
+              { at: "\u201CO God!\u201D I screamed, and \u201CO God!\u201D again and again", note: "The reaction comes first. We hear the scream before we\u2019re told what he saw." },
+              { at: "groping before him with his hands", note: "The secret is out, and the man who kept it looks weak. It has cost him too." },
+              { at: "there stood Henry Jekyll!", note: "The fact itself, in four words, at the very end of the sentence." },
+              { at: "I cannot bring my mind to set on paper", note: "Then he refuses to repeat the explanation. What we get instead is what it did to him." }
+            ]
+          },
           "mina-hinder": {
             author: "Bram Stoker",
             work: "Dracula",
@@ -12481,6 +12534,48 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
             ]
           },
           {
+            id: "attraction",
+            title: "Romantic attraction",
+            line: "Notice one thing too many about someone, and try to act as if you hadn\u2019t.",
+            questions: [
+              "What do they notice about this person that nobody else in the room would?",
+              "Why is it a bad idea to want them?",
+              "What do they do to hide it, and how does it leak out?",
+              "Does the other person know?",
+              "What does it make them do badly: talk, listen, drive, fight?"
+            ],
+            reminders: [
+              { say: "Let it show in the body.", more: "A racing heart, a dry mouth, words that won\u2019t come. We feel the pull through what it does to the person feeling it.", source: "wilson" },
+              { say: "Make them want to act on it.", more: "Being drawn to someone isn\u2019t enough. They want to do something about it, and you give them a good reason not to.", source: "wilson" },
+              { say: "Leave out the touching.", more: "A scene can be full of longing with no contact at all, as long as we know what they want.", source: "mcelroy" },
+              { say: "Let a value do the attracting.", more: "Kindness to a stranger, courage, being very good at something. It gives the good looks something to stand on.", source: "rose" },
+              { say: "Choose one detail, and go back to it.", more: "A bracelet, a scar, a way of rolling up sleeves. The second look is the one that gives them away." },
+              { say: "Spoil their concentration.", more: "They lose the thread, miss the turning, answer the wrong question. Attraction is most fun when it\u2019s inconvenient." },
+              { say: "Let them argue with it.", more: "\u201CHe was trouble\u201D is more fun when the next sentence is about his hands." },
+              { say: "Give each of them a different tell.", more: "One goes quiet and the other talks too much. The reader enjoys knowing both." }
+            ],
+            sentences: [
+              "Swap \u201Che was handsome\u201D for the thing they can\u2019t stop looking at.",
+              "Put the noticing in half a sentence, in the middle of something else.",
+              "Follow a long look with a very ordinary remark.",
+              "Let the thought and the spoken line disagree.",
+              "Cut any sentence that could describe any good-looking stranger."
+            ],
+            fixes: [
+              ["It reads like a list of features.", "Keep one feature and say what it does to the person looking."],
+              ["There\u2019s no spark.", "Give them something to disagree about, and let one of them enjoy it."],
+              ["It\u2019s insta-love.", "Let them want the person before they like them, or like them before they want them. Keep the two apart for a while."],
+              ["My heroine seems silly around him.", "Let her stay good at her job. The attraction can annoy her, slow her down or make her sharper, and she can still win the scene."],
+              ["It repeats every time they meet.", "Change what they notice. First looks, then habits, then the thing he\u2019d hate her to have seen."]
+            ],
+            examples: ["darcy-eyes", "thornton-bracelet"],
+            drills: [
+              { drill: "sensory-anchor", why: "Find the one detail they keep going back to." },
+              { drill: "interiority", why: "Write what they\u2019re thinking while they talk about something else." },
+              { drill: "dialogue-spar", why: "Give two people a disagreement they\u2019re enjoying." }
+            ]
+          },
+          {
             id: "romance",
             title: "Romance and intimacy",
             line: "Two people want something from each other and aren\u2019t sure it\u2019s safe to ask.",
@@ -12685,6 +12780,48 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
             drills: [
               { drill: "dialogue-spar", why: "Two characters, conflicting wants, no monologues." },
               { drill: "voice-match", why: "Check that a character sounds like themselves." }
+            ]
+          },
+          {
+            id: "disclosure",
+            title: "Secrets and disclosures",
+            line: "Someone says the thing they\u2019ve been hiding, and can\u2019t take it back.",
+            questions: [
+              "Why are they telling it now, and not yesterday?",
+              "What are they afraid will happen when it\u2019s said?",
+              "Is it offered, traded, guessed or forced out of them?",
+              "How much do they still hold back?",
+              "What does the other person do in the first three seconds?"
+            ],
+            reminders: [
+              { say: "Tell it when it matters most.", more: "A secret does the most work at a turning point, when the truth changes what everyone will do next.", source: "cravensecrets" },
+              { say: "Know what it costs.", more: "Work out what breaks, and for whom, once it\u2019s known. A secret with no fallout is only information.", source: "cravensecrets" },
+              { say: "You can tell the reader early.", more: "Sometimes the best tension isn\u2019t what the secret is. It\u2019s watching someone carry it, and waiting for the other person to find out.", source: "martin" },
+              { say: "Let it raise a new question.", more: "Answer one thing and open another: who else knows, or why they lied.", source: "arya" },
+              { say: "Make it personal.", more: "The same fact hurts more when it\u2019s been kept from a friend, a sister or a lover.", source: "arya" },
+              { say: "Let them say it badly.", more: "People circle, joke, start in the middle, or blurt it out. A smooth confession sounds rehearsed." },
+              { say: "The listener is half the scene.", more: "Silence, a practical question, the wrong joke. How they take it is what we\u2019ll remember." },
+              { say: "Being told is a kind of trust.", more: "What someone does with a secret in the next hour can bring two people closer than a kiss." }
+            ],
+            sentences: [
+              "Put the secret in the plainest words in the scene.",
+              "Give their hands something to do while they say it.",
+              "Break off just before the word, and let someone else finish.",
+              "After it\u2019s out, let there be one line of nothing: a clock, a cup, the rain.",
+              "Let the first reply be short."
+            ],
+            fixes: [
+              ["It turns into a speech.", "Let the other person interrupt, guess, or ask the wrong question."],
+              ["The reader already knows, so it\u2019s dull.", "Skip the telling. Go straight to the face of the person hearing it."],
+              ["It comes out of nowhere.", "Go back and plant two small moments when they nearly said it, or lied to cover it."],
+              ["Everyone takes it too well.", "Find the one part they can\u2019t forgive. It\u2019s often the hiding, and not the secret."],
+              ["I don\u2019t know how much to reveal.", "Tell one true thing and keep back the worst one. The part they leave out is your next scene."]
+            ],
+            examples: ["tess-confession", "lanyon-jekyll"],
+            drills: [
+              { drill: "dialogue-spar", why: "Try getting a secret out of someone who won\u2019t say it." },
+              { drill: "interiority", why: "Write what they\u2019re afraid of just before they speak." },
+              { drill: "pov-lens", why: "Tell it from the person who\u2019s hearing it." }
             ]
           },
           {
@@ -25848,7 +25985,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-29T04:19:54.257Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-29T04:29:08.640Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
