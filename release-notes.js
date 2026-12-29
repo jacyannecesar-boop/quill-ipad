@@ -13,6 +13,10 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-29', title: 'Craft guides for magical compulsion, openings, point of view and your world', items: [
+      'Choose “a scene of magical compulsion” in Craft for cards on vampire blood, glamour, commands and bonds: the rules, how it feels from inside, resisting, desire you can’t trust, and what happens afterwards.',
+      'The Skills group has three more: an opening or an ending, writing in a close point of view, and a scene that explains your world.',
+    ] },
     { date: '2026-12-29', title: 'Craft guides for setting, character and pacing', items: [
       'The “I’m writing” menu in Craft has a new Skills group: a vivid setting, a memorable character and a well-paced scene. Each has its own questions, reminders, fixes, examples and practice.',
     ] },

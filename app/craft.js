@@ -14,7 +14,8 @@ const Craft = (() => {
   const { GUIDES, SOURCES, PASSAGES } = window.QuillCraft
   const PILES = [['ask', 'Ask yourself'], ['remember', 'Remember'], ['fix', 'Fix it'], ['examples', 'Examples'], ['practise', 'Practise']]
   // How each guide finishes “I'm writing…”.
-  const WRITING = { action: 'an action scene', register: 'a scene with a strong mood', romance: 'a romantic scene', erotic: 'an erotic scene', suspense: 'a suspenseful scene', mystery: 'a mystery scene', dialogue: 'an argument', quiet: 'a quiet scene', setting: 'a vivid setting', character: 'a memorable character', pacing: 'a well-paced scene' }
+  const WRITING = { action: 'an action scene', register: 'a scene with a strong mood', romance: 'a romantic scene', erotic: 'an erotic scene', suspense: 'a suspenseful scene', mystery: 'a mystery scene', dialogue: 'an argument', quiet: 'a quiet scene', setting: 'a vivid setting', character: 'a memorable character', pacing: 'a well-paced scene',
+    compulsion: 'a scene of magical compulsion', opening: 'an opening or an ending', pov: 'in a close point of view', world: 'a scene that explains my world' }
   // Kinds of scene first, then the skills every scene needs.
   const choices = id => [['Kinds of scene', g => g.group !== 'skill'], ['Skills', g => g.group === 'skill']].map(([label, on]) =>
     `<optgroup label="${label}">${GUIDES.filter(on).map(g => `<option value="${esc(g.id)}"${g.id === id ? ' selected' : ''}>${esc(WRITING[g.id] || g.title)}</option>`).join('')}</optgroup>`).join('')
