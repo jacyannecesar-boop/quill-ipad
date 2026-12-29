@@ -14,7 +14,10 @@ const Craft = (() => {
   const { GUIDES, SOURCES, PASSAGES } = window.QuillCraft
   const PILES = [['ask', 'Ask yourself'], ['remember', 'Remember'], ['fix', 'Fix it'], ['examples', 'Examples'], ['practise', 'Practise']]
   // How each guide finishes “I'm writing…”.
-  const WRITING = { action: 'an action scene', register: 'a scene with a strong mood', romance: 'a romantic scene', erotic: 'an erotic scene', suspense: 'a suspenseful scene', mystery: 'a mystery scene', dialogue: 'an argument', quiet: 'a quiet scene' }
+  const WRITING = { action: 'an action scene', register: 'a scene with a strong mood', romance: 'a romantic scene', erotic: 'an erotic scene', suspense: 'a suspenseful scene', mystery: 'a mystery scene', dialogue: 'an argument', quiet: 'a quiet scene', setting: 'a vivid setting', character: 'a memorable character', pacing: 'a well-paced scene' }
+  // Kinds of scene first, then the skills every scene needs.
+  const choices = id => [['Kinds of scene', g => g.group !== 'skill'], ['Skills', g => g.group === 'skill']].map(([label, on]) =>
+    `<optgroup label="${label}">${GUIDES.filter(on).map(g => `<option value="${esc(g.id)}"${g.id === id ? ' selected' : ''}>${esc(WRITING[g.id] || g.title)}</option>`).join('')}</optgroup>`).join('')
   const esc = s => escapeHtml(String(s == null ? '' : s))
   // Classic texts mark italics with _underscores_, as Project Gutenberg does.
   const paragraphs = html => html.split(/\n\n+/).map(p => `<p>${p.replace(/_([^_]+)_/g, '<em>$1</em>')}</p>`).join('')
@@ -255,7 +258,7 @@ const Craft = (() => {
     el.classList.add('craft')
     el.classList.toggle('compact', compact)
     el.dataset.guide = id
-    const menu = `<select class="field auto" id="${compact ? 'craft-pick-panel' : 'craft-pick'}" data-craft-pick aria-label="What you’re writing">${GUIDES.map(x => `<option value="${esc(x.id)}"${x.id === id ? ' selected' : ''}>${esc(WRITING[x.id] || x.title)}</option>`).join('')}</select>`
+    const menu = `<select class="field auto" id="${compact ? 'craft-pick-panel' : 'craft-pick'}" data-craft-pick aria-label="What you’re writing">${choices(id)}</select>`
     const handBox = '<section class="craft-hand" data-craft-hand aria-label="Cards you’ve kept"></section>'
     el.innerHTML = `
       ${compact ? handBox : '<button type="button" class="btn ghost sm craft-imports" data-craft-imports>Imports</button>'}

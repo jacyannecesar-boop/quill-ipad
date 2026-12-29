@@ -13,6 +13,9 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-29', title: 'Craft guides for setting, character and pacing', items: [
+      'The “I’m writing” menu in Craft has a new Skills group: a vivid setting, a memorable character and a well-paced scene. Each has its own questions, reminders, fixes, examples and practice.',
+    ] },
     { date: '2026-12-28', title: 'A Craft guide for mystery scenes', items: [
       'Choose “a mystery scene” in Craft for cards on planting clues, false leads, interviews, talking through a theory, and playing fair. Its examples are from The Moonstone and Sherlock Holmes.',
     ] },

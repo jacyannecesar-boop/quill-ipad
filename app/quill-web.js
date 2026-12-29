@@ -12030,6 +12030,11 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
           martin: { author: "Tiffany Yates Martin", title: "The Big Reveal" },
           smith: { author: "Carrie Smith", title: "6 Tips for Writing a Great Police Procedural" },
           berry: { author: "Connie Berry", title: "Dark Secrets and Dastardly Lies: Ramping Up a Killer Plot" },
+          patrick: { author: "Jonelle Patrick", title: "Beyond the Five Senses: Six Powerful Tricks to Enhance a Sense of Place" },
+          corbett: { author: "David Corbett", title: "How to Craft Characters Scene by Scene" },
+          richard: { author: "Moriah Richard", title: "Writing Mistakes Writers Make: Oversimplified Characters" },
+          wells: { author: "Christine Wells", title: "8 Tools for Pacing Your Novel" },
+          markert: { author: "Tom Markert", title: "Boardroom to Bomb Threat: Thriller Pacing Like a Pro" },
           simmonds: { author: "Natali Simmonds", title: "How to Write Intimate Scenes Without the Cringe" },
           morrissey: { author: "Bridget Morrissey", title: "3 Tips for Writing an Effective Love Scene" },
           child: { author: "Lee Child", title: "A Simple Way to Create Suspense" },
@@ -12038,6 +12043,75 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
           frese: { author: "Heather Frese", title: "5 Tips for Writing About Grief" }
         };
         const PASSAGES = {
+          "bleak-fog": {
+            author: "Charles Dickens",
+            work: "Bleak House",
+            where: "Chapter 1, 1853",
+            text: "Fog everywhere. Fog up the river, where it flows among green aits and meadows; fog down the river, where it rolls defiled among the tiers of shipping and the waterside pollutions of a great (and dirty) city. Fog on the Essex marshes, fog on the Kentish heights. Fog creeping into the cabooses of collier-brigs; fog lying out on the yards and hovering in the rigging of great ships; fog drooping on the gunwales of barges and small boats. Fog in the eyes and throats of ancient Greenwich pensioners, wheezing by the firesides of their wards; fog in the stem and bowl of the afternoon pipe of the wrathful skipper, down in his close cabin; fog cruelly pinching the toes and fingers of his shivering little \u2019prentice boy on deck. Chance people on the bridges peeping over the parapets into a nether sky of fog, with fog all round them, as if they were up in a balloon and hanging in the misty clouds.",
+            notes: [
+              { at: "Fog everywhere.", note: "Two words, no verb. The place announces itself before any person arrives." },
+              { at: "flows among green aits and meadows", note: "He starts wide, with the whole river, and then moves in." },
+              { at: "cruelly pinching the toes and fingers", note: "By now the fog is doing something to someone. Weather becomes setting when it touches a body." },
+              { at: "as if they were up in a balloon", note: "One comparison, saved for the end, after a whole paragraph of plain things." }
+            ]
+          },
+          "antonia-land": {
+            author: "Willa Cather",
+            work: "My \xC1ntonia",
+            where: "Book 1, Chapter 1, 1918",
+            text: "There seemed to be nothing to see; no fences, no creeks or trees, no hills or fields. If there was a road, I could not make it out in the faint starlight. There was nothing but land: not a country at all, but the material out of which countries are made. No, there was nothing but land\u2014slightly undulating, I knew, because often our wheels ground against the brake as we went down into a hollow and lurched up again on the other side. I had the feeling that the world was left behind, that we had got over the edge of it, and were outside man\u2019s jurisdiction.",
+            notes: [
+              { at: "no fences, no creeks or trees, no hills or fields", note: "She describes a place by what isn\u2019t there. The list is what Jim was expecting to see." },
+              { at: "not a country at all, but the material out of which countries are made", note: "One big idea, in plain words, after all those small nouns." },
+              { at: "our wheels ground against the brake", note: "He can\u2019t see the hills, so he feels them through the wagon." },
+              { at: "outside man\u2019s jurisdiction", note: "The land has turned into a feeling. We know how small he is without being told." }
+            ]
+          },
+          "havisham": {
+            author: "Charles Dickens",
+            work: "Great Expectations",
+            where: "Chapter 8, 1861",
+            text: "She was dressed in rich materials,\u2014satins, and lace, and silks,\u2014all of white. Her shoes were white. And she had a long white veil dependent from her hair, and she had bridal flowers in her hair, but her hair was white. Some bright jewels sparkled on her neck and on her hands, and some other jewels lay sparkling on the table. Dresses, less splendid than the dress she wore, and half-packed trunks, were scattered about. She had not quite finished dressing, for she had but one shoe on,\u2014the other was on the table near her hand,\u2014her veil was but half arranged, her watch and chain were not put on, and some lace for her bosom lay with those trinkets, and with her handkerchief, and gloves, and some flowers, and a Prayer-Book all confusedly heaped about the looking-glass.",
+            notes: [
+              { at: "but her hair was white", note: "White three times, and then a fourth that doesn\u2019t belong. The last one makes us look again." },
+              { at: "she had but one shoe on", note: "The detail everybody remembers. It\u2019s odd, exact, and it asks a question." },
+              { at: "her veil was but half arranged", note: "She stopped partway through getting dressed. Her history is in the room, and nobody has explained it." }
+            ]
+          },
+          "bennet-verdict": {
+            author: "Jane Austen",
+            work: "Pride and Prejudice",
+            where: "Chapter 1, 1813",
+            text: "Mr. Bennet was so odd a mixture of quick parts, sarcastic humour, reserve, and caprice, that the experience of three-and-twenty years had been insufficient to make his wife understand his character. _Her_ mind was less difficult to develope. She was a woman of mean understanding, little information, and uncertain temper. When she was discontented, she fancied herself nervous. The business of her life was to get her daughters married: its solace was visiting and news.",
+            notes: [
+              { at: "so odd a mixture of quick parts, sarcastic humour, reserve, and caprice", note: "This is telling, and it works. We\u2019ve just heard them argue, so it confirms what we suspected." },
+              { at: "three-and-twenty years", note: "A whole marriage in one number." },
+              { at: "she fancied herself nervous", note: "A habit, with the narrator\u2019s opinion tucked inside \u201Cfancied\u201D." },
+              { at: "The business of her life was to get her daughters married", note: "What she wants, in one line. The plot follows from it." }
+            ]
+          },
+          "pip-graves": {
+            author: "Charles Dickens",
+            work: "Great Expectations",
+            where: "Chapter 1, 1861",
+            text: "At such a time I found out for certain that this bleak place overgrown with nettles was the churchyard; and that Philip Pirrip, late of this parish, and also Georgiana wife of the above, were dead and buried; and that Alexander, Bartholomew, Abraham, Tobias, and Roger, infant children of the aforesaid, were also dead and buried; and that the dark flat wilderness beyond the churchyard, intersected with dikes and mounds and gates, with scattered cattle feeding on it, was the marshes; and that the low leaden line beyond was the river; and that the distant savage lair from which the wind was rushing was the sea; and that the small bundle of shivers growing afraid of it all and beginning to cry, was Pip.\n\n\u201CHold your noise!\u201D cried a terrible voice, as a man started up from among the graves at the side of the church porch. \u201CKeep still, you little devil, or I\u2019ll cut your throat!\u201D",
+            notes: [
+              { at: "and that Alexander, Bartholomew, Abraham, Tobias, and Roger", note: "One long sentence, adding clause after clause. We settle into its rhythm." },
+              { at: "the small bundle of shivers growing afraid of it all", note: "The view has come in from the sea to one child. The sentence ends as close as it can get." },
+              { at: "\u201CHold your noise!\u201D", note: "Three words cut across the long sentence. The shock comes from the change of speed." }
+            ]
+          },
+          "reader-married": {
+            author: "Charlotte Bront\xEB",
+            work: "Jane Eyre",
+            where: "Chapter 38, 1847",
+            text: "Reader, I married him. A quiet wedding we had: he and I, the parson and clerk, were alone present. When we got back from church, I went into the kitchen of the manor-house, where Mary was cooking the dinner and John cleaning the knives, and I said\u2014\n\n\u201CMary, I have been married to Mr. Rochester this morning.\u201D The housekeeper and her husband were both of that decent phlegmatic order of people, to whom one may at any time safely communicate a remarkable piece of news without incurring the danger of having one\u2019s ears pierced by some shrill ejaculation, and subsequently stunned by a torrent of wordy wonderment.",
+            notes: [
+              { at: "Reader, I married him.", note: "The event we\u2019ve waited the whole book for, in four words." },
+              { at: "A quiet wedding we had", note: "The wedding itself gets one sentence. She skips what we can imagine." },
+              { at: "Mary was cooking the dinner and John cleaning the knives", note: "Then she slows right down, for a kitchen. Slow for the moment that has some life in it." }
+            ]
+          },
           "moonstone-smear": {
             author: "Wilkie Collins",
             work: "The Moonstone",
@@ -12549,6 +12623,131 @@ ${files.map((f) => `<li><a href="${f.name}">${x2(f.title)}</a></li>`).join("\n")
             drills: [
               { drill: "interiority", why: "Find the buried feeling and the tell that gives it away." },
               { drill: "metaphor-forge", why: "Push past the first image to a stranger, truer one." }
+            ]
+          },
+          {
+            id: "setting",
+            group: "skill",
+            title: "Setting and place",
+            line: "Show us the place as this person sees it, today.",
+            questions: [
+              "Who is looking, and what would they notice first?",
+              "What does this person hope or fear will happen here?",
+              "Which three details could only belong to this place?",
+              "What does the place make harder, or easier?",
+              "What is the weather, the hour and the season doing to the mood?"
+            ],
+            reminders: [
+              { say: "Let the character do the looking.", more: "A child and a tall adult see different rooms. So do a stranger and someone who comes every week.", source: "patrick" },
+              { say: "Colour it with what they expect.", more: "The same caf\xE9 feels different when you\u2019re waiting for a lover than when you\u2019re waiting for an accuser.", source: "patrick" },
+              { say: "Change the hour or the weather.", more: "Most places are different at noon and at two in the morning. Heat, cold and storms also change how people behave.", source: "patrick" },
+              { say: "Give the place a past.", more: "Knowing what happened in a room changes how everyone stands in it.", source: "patrick" },
+              { say: "Choose a few exact details.", more: "Three things nobody else would have thought of do more than a full inventory. The reader fills in the rest." },
+              { say: "Make the place do something.", more: "A door that sticks, a floor that creaks, a street with no way out. Setting matters most when it gets in the way." },
+              { say: "Describe while something is happening.", more: "Let the character move through the room, touch it, want something in it. Then the description never stops the story." }
+            ],
+            sentences: [
+              "Give the place strong verbs. Rain can needle, a street can empty, light can give out.",
+              "Go from wide to close, or close to wide. Don\u2019t jump about.",
+              "Use one comparison for the place, and make it one this character would think of.",
+              "Put in a sound, a smell or a temperature within the first few lines.",
+              "Say what\u2019s missing. An absence can be the strongest detail."
+            ],
+            fixes: [
+              ["My description stops the story.", "Break it up. Attach each detail to something the character does or decides."],
+              ["It could be anywhere.", "Cut every detail that would fit any street or any kitchen. Replace two of them with something particular."],
+              ["It reads like a list.", "Pick the one thing that matters most to this person and give it a full sentence. Drop half of the rest."],
+              ["The room is empty of feeling.", "Decide what they want before they walk in. Then describe only what helps or threatens it."],
+              ["I\u2019ve lost track of the place by page three.", "Bring back one detail from the start, changed: the fire is low, the rain has stopped."]
+            ],
+            examples: ["bleak-fog", "antonia-land"],
+            drills: [
+              { drill: "sensory-anchor", why: "Build a place without using sight." },
+              { drill: "pov-lens", why: "Describe one room through different people." },
+              { drill: "metaphor-forge", why: "Find a comparison that belongs to this place." }
+            ]
+          },
+          {
+            id: "character",
+            group: "skill",
+            title: "Character",
+            line: "We know people by what they do when it costs them something.",
+            questions: [
+              "What does this person want here, and what do they need instead?",
+              "What do they do that someone else in the scene wouldn\u2019t?",
+              "Which of their qualities don\u2019t fit together?",
+              "What do they notice first, and what do they miss?",
+              "What would they be embarrassed for us to know?"
+            ],
+            reminders: [
+              { say: "Show them choosing.", more: "What people do and say tells us more than what they think and feel, because it can\u2019t be taken back.", source: "corbett" },
+              { say: "Put them to the test.", more: "People reveal themselves most plainly under pressure. Find the scene that tries them.", source: "corbett" },
+              { say: "Separate what they want from what they need.", more: "They usually think the two are the same. The gap between them is where the story is.", source: "richard" },
+              { say: "Give them a contradiction.", more: "Someone rude to everyone who quietly notices when a friend is in trouble. It makes them surprising and real.", source: "richard" },
+              { say: "Describe them twice.", more: "Once to fall in love with them, once to dislike them. Keep what is true in both.", source: "richard" },
+              { say: "Let objects speak for them.", more: "Nail polish, a filing system, a coat worn too long. A belonging they chose says something they wouldn\u2019t." },
+              { say: "Give the narrator opinions.", more: "In close point of view, every description is also a description of the person making it." }
+            ],
+            sentences: [
+              "Choose one physical detail and make it active: what the hands do, not what colour the eyes are.",
+              "Give each person words that nobody else in the book would use.",
+              "Let them be wrong about something, and don\u2019t correct them.",
+              "If you tell us what someone is like, make the telling sharp or funny. Then prove it."
+            ],
+            fixes: [
+              ["Everyone sounds like me.", "Cover the names and read the dialogue. Change how long each person talks, what they avoid, and what they joke about."],
+              ["My heroine is just nice.", "Give her something she\u2019s vain, stubborn or petty about, and let it cost her once."],
+              ["I\u2019m explaining the character.", "Find the sentence that explains, and replace it with one small act that proves it."],
+              ["Side characters blur together.", "Give each one something they want that has nothing to do with the main character."],
+              ["The backstory arrives in a lump.", "Keep the one fact that changes this scene. Save the rest until someone needs it."]
+            ],
+            examples: ["havisham", "bennet-verdict"],
+            drills: [
+              { drill: "voice-match", why: "Check that a character sounds like themselves." },
+              { drill: "interiority", why: "Find what they think, hide and give away." },
+              { drill: "dialogue-spar", why: "Hear two people who couldn\u2019t be confused." }
+            ]
+          },
+          {
+            id: "pacing",
+            group: "skill",
+            title: "Pacing",
+            line: "Go slowly where it matters, and skip what doesn\u2019t.",
+            questions: [
+              "What does the main person want here, and what\u2019s in the way?",
+              "Which moment deserves the most room?",
+              "What could I skip without anyone missing it?",
+              "Was the last scene fast or slow, and is this one different?",
+              "What makes the reader turn the page at the end?"
+            ],
+            reminders: [
+              { say: "Vary the speed.", more: "A constant pace tires the reader, even a fast one. Leave room to breathe between the big scenes.", source: "wells" },
+              { say: "Know what the scene is for.", more: "Scenes wander when nobody in them wants anything. Name the goal and the obstacle, and cut the rest.", source: "wells" },
+              { say: "Skip the journey.", more: "If nothing much happens on the way, start when they get there.", source: "wells" },
+              { say: "Try ending mid-scene.", more: "Stop when the villain walks in, or when the question has been asked and not answered.", source: "wells" },
+              { say: "Speed comes from consequence.", more: "Short chapters don\u2019t make a book fast. Decisions that force the next decision do.", source: "markert" },
+              { say: "Pay off the ending you promise.", more: "A cliffhanger that comes to nothing feels cheap. End on a move that can\u2019t be undone.", source: "markert" },
+              { say: "Slow down for the big moment.", more: "It\u2019s tempting to rush the part we\u2019ve waited for. Give it more words, not fewer, unless the shock is the point." }
+            ],
+            sentences: [
+              "Follow a long sentence with a very short one. The change is what we feel.",
+              "Give the turn its own paragraph.",
+              "Repeat a sentence shape two or three times, then break it.",
+              "To hurry, cut the thoughts between actions. To linger, put them back.",
+              "Cover a week in a line, then a minute in a page."
+            ],
+            fixes: [
+              ["The middle drags.", "List what changes in each scene. Cut or combine any scene where the answer is nothing."],
+              ["It\u2019s all one speed.", "Mark each paragraph fast or slow. If five in a row match, change the third."],
+              ["The big moment is over too quickly.", "Stop just before it. Add one thing they notice and one thing they think, and then let it happen."],
+              ["It\u2019s fast, and I don\u2019t feel anything.", "Give them a beat afterwards. We need to see what it did to them."],
+              ["My chapters fizzle out.", "Try cutting the last paragraph. The real ending is often just above it."]
+            ],
+            examples: ["pip-graves", "reader-married"],
+            drills: [
+              { drill: "pacing-gym", why: "Write one beat at three speeds." },
+              { drill: "beat-prose", why: "Decide which beats get room and which get a line." },
+              { drill: "sentence-surgery", why: "Change the rhythm of a paragraph, sentence by sentence." }
             ]
           }
         ];
@@ -25379,7 +25578,7 @@ Tap Back Up Now in Settings \u2192 Backups and save the ZIP to iCloud Drive.`,
   });
   document.addEventListener("DOMContentLoaded", () => {
     const label = document.getElementById("web-version");
-    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-29T00:51:11.983Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    if (label) label.textContent = `Quill for ${name} \xB7 updated ${(/* @__PURE__ */ new Date("2026-12-29T03:44:29.863Z")).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   });
   navigator.serviceWorker?.register("../sw.js", { scope: "../" }).catch((error) => console.warn("Offline mode unavailable:", error));
   if (navigator.serviceWorker?.controller) {
