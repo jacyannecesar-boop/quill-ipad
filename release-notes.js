@@ -13,6 +13,9 @@
   else root.QuillReleaseNotes = api
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const NOTES = [
+    { date: '2026-12-29', title: 'Pirate and sea-fantasy covers for your ideas', items: [
+      'Ten new drawings: a siren on the rocks, his false reflection, a merman with a pearl, a sea dragon, a kraken, a drowned god, a sunken temple, a ghost galleon, a black flag and a sea map. On an idea’s ⋯ menu, choose Change cover… and look under Pirates and the deep.',
+    ] },
     { date: '2026-12-29', title: 'Craft guides for attraction and disclosures', items: [
       'Choose “a spark of attraction” in Craft for noticing, wanting and hiding it, before anything happens between them.',
       'Choose “a confession or a reveal” for secrets: why now, how it comes out, how much they hold back, and how the other person takes it.',

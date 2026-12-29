@@ -207,7 +207,7 @@ const Ideas = (() => {
   function artFor(id) {
     let hash = 7
     for (const char of String(id)) hash = (hash * 31 + char.codePointAt(0)) >>> 0
-    return QuillIdeaArt.LIST[hash % QuillIdeaArt.LIST.length].name
+    return QuillIdeaArt.ORIGINAL[hash % QuillIdeaArt.ORIGINAL.length]
   }
   function unusedArt() {
     const uses = Object.fromEntries(QuillIdeaArt.LIST.map(art => [art.name, 0]))
